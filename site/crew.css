@@ -220,7 +220,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .cw-log li{display:grid;grid-template-columns:1fr auto;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15.5px;line-height:1.35}
 .cw-log b{font-weight:600}
 .cw-log time{font-size:13.5px;color:var(--grey);white-space:nowrap}
-.cw-code{font-family:var(--display);font-size:46px;letter-spacing:.06em;text-align:center;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);user-select:all}
+.cw-code{font-family:var(--sans);font-weight:500;font-size:38px;letter-spacing:.14em;text-align:center;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);user-select:all}
 
 /* ---------- KPIs: tooltips, five headline numbers, follow ups ---------- */
 .rp .facts.five{grid-template-columns:repeat(5,1fr)}
