@@ -65,7 +65,7 @@ export default async (req, context) => {
     if (path === "feedback" && m === "POST") {
       const b = await body(req), kind = b.kind === "recommend" ? "recommend" : "rating", rating = Math.round(+b.rating);
       if (!Number.isFinite(rating) || rating < (kind === "rating" ? 1 : 0) || rating > (kind === "rating" ? 5 : 10)) return fail(400, "That rating is not valid.");
-      if ((await one(`SELECT count(*)::int AS n FROM feedback WHERE src = $1 AND created_at > now() - interval '1 hour'`, [src])).n >= 30)
+      if ((await one(`SELECT count(*)::int AS n FROM feedback WHERE src = $1 AND created_at > now() - interval '1 hour'`, [src])).n >= 300)   // a whole ship shares one address, so the limit is generous
         return fail(429, "Thank you. Please try again a little later.");
       const p = await latest(), day = Math.round(+b.day);
       await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,

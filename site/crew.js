@@ -68,7 +68,7 @@ function mount(){
     if (e.target.isContentEditable){ e.preventDefault(); const t = (e.clipboardData?.getData("text/plain") || "").replace(/\s+/g, " "); document.execCommand("insertText", false, t); }
   });
   $("#aiFile").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
-  const drop = $("#cwDrop"), hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const drop = $("#cwDrop"), hasFiles = e => !LIVE() && e.dataTransfer && [...e.dataTransfer.types].includes("Files");   // files feed the assistant, which runs in the Claude preview only
   root.addEventListener("dragover", e => { if (!hasFiles(e) || !me().edit) return; e.preventDefault(); drop.hidden = false; });
   root.addEventListener("dragleave", e => { if (!e.relatedTarget) drop.hidden = true; });
   root.addEventListener("drop", e => { if (!hasFiles(e) || !me().edit) return; e.preventDefault(); drop.hidden = true; addFiles(e.dataTransfer.files); });
@@ -134,7 +134,7 @@ function programHTML(){
           <div><dt class="caps">Photo</dt><dd><select class="in" data-df="img" aria-label="Photo"><option value="">Automatic${auto ? ", " + cap(auto) : ", brand image"}</option>${IMGS.map(k => `<option value="${k}" ${cur===k?"selected":""}>${cap(k)}</option>`).join("")}<option value="none" ${cur==="none"?"selected":""}>Brand image</option></select></dd></div></dl>
         <button class="cw-link red cw-rmday" data-c="rmday" ${N<2?"disabled":""}>Remove this day</button>
       </div>
-      <div class="g-b cw-b">${live}${sched || `<p class="cw-hint">Nothing on this day yet. Add an event, or drop your program anywhere on this page.</p>`}
+      <div class="g-b cw-b">${live}${sched || `<p class="cw-hint">${LIVE() ? "Nothing on this day yet. Add the first event below." : "Nothing on this day yet. Add an event, or drop your program anywhere on this page."}</p>`}
         <button class="cw-add" data-c="addev"><span>Add an event</span><b>+</b></button></div>
     </div>`;
 }
@@ -616,7 +616,7 @@ function onClick(ev){
   else if (c === "fbsave" || c === "fbreopen"){ const id = c === "fbsave" ? b.dataset.id : b.closest(".q").dataset.id, note = c === "fbsave" ? document.getElementById("fuNote").value : "";
     TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { const k = S.fb.findIndex(f => f.id === id); if (k >= 0) S.fb[k] = r.feedback; S.open = S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).length; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "discard"){ if (b.dataset.sure){ delete b.dataset.sure; b.textContent = "Discard"; draft = clone(TC.program); history = []; try { localStorage.removeItem(DKEY); } catch(e){} if (LIVE()) pushDraft(); renderAll(); toast("Back to what guests see."); } else { b.dataset.sure = "1"; b.textContent = "Click again to discard"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Discard"; }, 4000); } }
-  else if (c === "blank"){ history.push(JSON.stringify(draft)); delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast("Empty draft ready. Add days, or drop your program on the page."); }
+  else if (c === "blank"){ history.push(JSON.stringify(draft)); delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast(LIVE() ? "Empty draft ready. Add the days and events of the new sailing." : "Empty draft ready. Add days, or drop your program on the page."); }
   else if (c === "loadsample"){ history.push(JSON.stringify(draft)); draft = TC.sample(); dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast("Sample program loaded into your draft."); }
   else if (c === "export"){ tidy(); const bad = validate(); if (bad){ toast(bad + " Fix it, then save the file."); return; } const out = clone(draft); out.rev = Date.now();
     const txt = "/* Transcend Connect daily program. One sailing. The website shows the file named program.js. */\nwindow.TC_PROGRAM = " + JSON.stringify(out, null, 1) + ";\n";

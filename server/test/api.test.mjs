@@ -107,7 +107,7 @@ test("feedback: guests send it, the team reads it and follows up", async () => {
   const done = await ship("PATCH", "feedback/" + low.id, { note: "Spoke with the guest, room serviced" }); assert.equal(done.body.feedback.handledBy, "Simona"); assert.ok(done.body.feedback.handledAt);
   assert.equal((await ship("GET", "workspace")).body.openFollowUps, 0);
   const s = (await exec("GET", "sailings")).body.sailings[0]; assert.equal(s.n, 3); assert.equal(s.happy, 2); assert.equal(s.low, 1); assert.equal(s.rn, 2); assert.equal(s.promoters, 1); assert.equal(s.detractors, 1); assert.equal(s.title, "Live two"); assert.equal(s.guests, 50);
-  const flood = browser(); let last; for (let i = 0; i < 31; i++) last = await flood("POST", "feedback", { rating: 5, sid: "x" }, { ip: "7.7.7.7" }); assert.equal(last.status, 429);
+  const flood = browser(); let last; for (let i = 0; i < 301; i++) last = await flood("POST", "feedback", { rating: 5, sid: "x" }, { ip: "7.7.7.7" }); assert.equal(last.status, 429);
 });
 test("management: change level, reset password, remove access", async () => {
   assert.equal((await boss("PATCH", "users/" + shipId, { role: "management" })).body.users.find(u => u.id === shipId).role, "management");

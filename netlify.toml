@@ -20,3 +20,13 @@
   for = "/program.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# Basic protection for every page: no framing by other sites, no guessing of file types, no address leaks to other sites.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Strict-Transport-Security = "max-age=31536000"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

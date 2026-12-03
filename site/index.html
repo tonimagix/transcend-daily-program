@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#FAE9AC">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Your daily program on board Transcend Connect.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Transcend">
 <link rel="manifest" href="manifest.json">
@@ -675,6 +677,8 @@ async function pinSheet(){
       <p class="err" id="err" role="alert"></p><button class="btn" data-act="login">Sign in</button><p class="hint c">Forgot your password? A manager can give you a new code.</p>`);
     $("#liEmail").focus(); return;
   }
+  /* Demo PINs exist only in the Claude preview. On the live site there is no way in without a personal login. */
+  if (CAN_API && location.hostname !== "localhost") return open("Team", `<div><h2 id="dlgTitle">No <em>connection</em></h2><p class="lede">The team workspace cannot be reached right now. Check the internet connection and try again.</p></div><button class="btn out" data-act="close">Close</button>`);
   open("Team", `<div><h2 id="dlgTitle">Team <em>sign in</em></h2><p class="lede">Enter your team PIN.</p></div>
     <div class="field"><label class="caps" for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"></div>
     <p class="err" id="err" role="alert"></p><button class="btn" data-act="signin">Sign in</button>`);
