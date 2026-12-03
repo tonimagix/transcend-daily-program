@@ -68,6 +68,7 @@ body.crewmode #crew{display:block}
 .day .caps{font-size:12px}
 .day .n{font-family:var(--display);font-size:29px;line-height:1.05}
 .day .p{display:none}
+.days.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent)}
 .day[aria-selected="true"]{color:var(--navy)}
 .day.today .caps{color:var(--taupe-ink)}
 .ind{position:absolute;bottom:0;left:0;height:3px;width:calc(100%/var(--n));transform:translateX(calc(var(--i)*100%));transition:transform .38s var(--ease);pointer-events:none}
@@ -128,6 +129,9 @@ html[data-big] .facts div+div{padding-left:0;border-left:0;border-top:1px solid 
 @keyframes grow{from{transform:scaleX(0)}to{transform:none}}
 .now .ends{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;font-size:15px;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
 .now .ends b{font-weight:600;color:#fff}
+.now .ends.solo{margin-top:18px;padding-top:12px;border-top:1px solid rgba(255,255,255,.28)}
+.nowband.next>.caps i{animation:none;background:none;box-shadow:inset 0 0 0 1.5px var(--butter)}
+div.now{cursor:default}
 .quiet{padding:24px;background:var(--mist);font-family:var(--display);font-style:italic;font-size:21px;font-variant-numeric:lining-nums}
 
 /* Program: every row is one large button */
@@ -254,7 +258,7 @@ dialog.closing::backdrop{opacity:0}
   .day{padding:20px 0 18px;min-height:0;gap:2px;cursor:pointer}
   .day:hover{color:var(--navy)}
   .day .n{font-size:34px}
-  .day .p{display:block;font-size:14px;margin-top:2px}
+  .day .p{display:block;font-size:14px;margin-top:2px;max-width:100%;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dayGrid{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;grid-template-rows:auto auto 1fr;grid-template-areas:"t t" "p b" "g b";max-width:1200px;margin:0 auto;padding:52px 40px 0;align-items:start}
   #dayTitle{grid-area:t} .photo{grid-area:p} #glance{grid-area:g} #dayBody{grid-area:b}
   .dayGrid .pad{padding-left:0;padding-right:0}
@@ -282,7 +286,7 @@ dialog.closing::backdrop{opacity:0}
   .routewrap{max-width:1200px;margin:0 auto;padding:40px 40px 0}
   .routewrap .title{padding:24px 0 40px;text-align:center}
   .routewrap h1{font-size:60px}
-  .stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:40px 32px}
+  .stops{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:48px 32px}
   .stop{display:block;width:100%;margin:0;padding:0 0 18px;border:0}
   li:last-child>.stop{border:0}
   .stop .pic{width:100%;margin-bottom:16px}
@@ -330,67 +334,106 @@ const TABS = ["program","route","feedback"];
 const IMGS = ["amsterdam","basel","cochem","cologne","strasbourg"];
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M1 1l7 7-7 7"/></svg>';
-const PINS = {"2026":"ship", "3030":"management", "4040":"executive"}, KEY = "tc-daily-program-v4";  /* prototype only: the live version uses personal logins */
+const PINS = {"2026":"ship", "3030":"management", "4040":"executive"}, KEY = "tc-daily-program-v5";  /* prototype only: the live version uses personal logins */
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let n = 0;
 const ev = (t, e, title, venue, cat, note) => ({id:"e"+(++n), t, e, title, venue, cat, note: note || ""});
-/* start:null means "day 1 was yesterday", so the sample always has a live today. Crew sets a real date. */
-function sample(){ n = 0; return { title:"Rhine sample charter", start:null, guests:112, days: [
- { port:"Amsterdam", country:"Netherlands", img:"amsterdam", arrive:"", aboard:"17:30", depart:"18:00",
-   note:"Welcome aboard. Settle in, meet your team and join us on the Sun Deck for the sail away.",
+/* start:null means demo mode: today is always day 3, so the sample always has a live "today". The team sets a real date. */
+function sample(){ n = 0; const R = "Riverstone Restaurant", bf = () => ev("07:00","09:30","Breakfast",R,"dining","Buffet station plus hot dishes from the kitchen."), lu = () => ev("12:30","14:00","Lunch",R,"dining",""), di = note => ev("19:00","21:00","Dinner",R,"dining",note||"");
+ return { title:"Rhine sample charter", start:null, guests:112, days: [
+ { port:"Amsterdam", country:"Netherlands", img:"amsterdam", arrive:"", aboard:"", depart:"",
+   note:"Welcome aboard. Settle in, meet your team and join us for the welcome cocktail.",
    events:[
     ev("15:00","17:00","Embarkation","Reception","ship","Your luggage goes straight to your stateroom."),
     ev("15:00","17:00","Welcome bites","Vine Lounge","dining","Light lunch and drinks while your stateroom is prepared."),
     ev("17:30","17:50","Safety briefing","The Forum","ship","All guests, please. It takes 20 minutes."),
-    ev("18:00","18:45","Sail away","Sun Deck","show","Sparkling wine as we leave Amsterdam."),
-    ev("19:00","21:00","Welcome dinner","Riverstone Restaurant","dining","Open seating."),
+    ev("18:15","18:45","Welcome cocktail","Vine Lounge","show","Meet your captain and crew."),
+    ev("19:00","21:00","Welcome dinner",R,"dining","Open seating."),
     ev("21:15","23:00","Live piano","Vine Lounge","show","")
+ ]},
+ { port:"Amsterdam", country:"Netherlands", img:"amsterdam", arrive:"", aboard:"16:30", depart:"17:00",
+   note:"A full day in Amsterdam. We sail for Cologne at 5:00 PM, so please be back on board by 4:30 PM.",
+   events:[
+    bf(),
+    ev("09:30","12:00","Canal cruise and city walk","Gangway","ashore","Meet your guide at the gangway."),
+    lu(),
+    ev("14:00","16:00","Free time ashore","Gangway","ashore","Reception has maps and local tips."),
+    ev("16:30","16:45","All aboard","Gangway","ship","We sail for Cologne at 5:00 PM."),
+    ev("17:00","17:45","Sail away","Sun Deck","show","Sparkling wine as we leave Amsterdam."),
+    di(),
+    ev("21:15","23:00","Quiz night","Vine Lounge","show","")
  ]},
  { port:"Cologne", country:"Germany", img:"cologne", arrive:"08:00", aboard:"17:30", depart:"18:00",
    note:"We dock a short walk from the cathedral. Wear walking shoes, the old town is cobbled.",
    events:[
     ev("06:30","07:15","Morning stretch","Wellness and Fitness","wellness","All levels. Mats provided."),
-    ev("07:00","09:30","Breakfast","Riverstone Restaurant","dining","Buffet station plus hot dishes from the kitchen."),
+    bf(),
     ev("09:00","10:15","Opening session","The Forum","meet","Doors open at 8:45 AM."),
     ev("10:30","12:30","Old town and cathedral walk","Gangway","ashore","Meet your guide at the gangway. Headsets provided."),
-    ev("12:30","14:00","Lunch","Riverstone Restaurant","dining",""),
+    lu(),
     ev("14:00","17:00","Free time ashore","Gangway","ashore","Reception has maps and local tips."),
     ev("15:00","16:00","Afternoon tea","Vine Lounge","dining","Cakes, scones and a full tea menu."),
     ev("17:30","17:45","All aboard","Gangway","ship","We sail for Cochem at 6:00 PM."),
     ev("18:15","18:45","Port talk: Cochem","Vine Lounge","show","What to expect tomorrow, from your cruise director."),
-    ev("19:00","21:00","Dinner","Riverstone Restaurant","dining","Specialty dining tonight in Manhattan and Mario's. Sign up at Reception."),
+    di("Specialty dining tonight in Manhattan and Mario's. Sign up at Reception."),
     ev("21:30","23:30","Silent disco","The Forum","show","Three channels. Pick up your headphones at the door.")
  ]},
  { port:"Cochem", country:"Germany", img:"cochem", arrive:"10:00", aboard:"17:30", depart:"18:00",
    note:"We sail the Moselle valley this morning. The best views of the vineyards are from the Sun Deck.",
    events:[
-    ev("07:00","09:30","Breakfast","Riverstone Restaurant","dining",""),
+    bf(),
     ev("08:00","10:00","Moselle valley sailing","Sun Deck","show","Commentary, blankets and hot drinks on deck."),
     ev("10:30","12:30","Reichsburg castle visit","Gangway","ashore","A shuttle takes you up the hill."),
-    ev("12:30","14:00","Lunch","Riverstone Restaurant","dining",""),
+    lu(),
     ev("14:30","16:00","Breakout rooms open","The Workshop","meet",""),
     ev("15:00","16:00","Moselle wine tasting","The Salon","dining","Rieslings from the slopes around us."),
-    ev("19:00","21:00","Dinner","Riverstone Restaurant","dining",""),
+    ev("17:30","17:45","All aboard","Gangway","ship","We sail for Rüdesheim at 6:00 PM."),
+    di(),
+    ev("21:15","23:00","Live music","Vine Lounge","show","")
+ ]},
+ { port:"Rüdesheim", country:"Germany", img:"", arrive:"13:00", aboard:"18:30", depart:"19:00",
+   note:"This morning we sail the Rhine Gorge, castle after castle. The best views are from the Sun Deck.",
+   events:[
+    bf(),
+    ev("09:00","10:15","Morning session","The Forum","meet",""),
+    ev("10:30","12:30","Rhine Gorge sailing with commentary","Sun Deck","show","Blankets and hot drinks on deck."),
+    lu(),
+    ev("14:00","16:30","Vineyard cable car and viewpoint","Gangway","ashore","Bring a jacket for the ride up."),
+    ev("16:30","17:30","Rheingau wine tasting","The Salon","dining",""),
+    ev("18:30","18:45","All aboard","Gangway","ship","We sail for Strasbourg at 7:00 PM."),
+    di(),
     ev("21:15","23:15","Movie night","The Forum","show","Popcorn at the door.")
  ]},
  { port:"Strasbourg", country:"France", img:"strasbourg", arrive:"08:00", aboard:"17:30", depart:"18:00",
    note:"Half-timbered houses, canals and the best tarte flambée on the river. Take your time today.",
    events:[
     ev("06:30","07:15","Morning yoga","Sun Deck","wellness","Moves to Wellness and Fitness if it rains."),
-    ev("07:00","09:30","Breakfast","Riverstone Restaurant","dining",""),
+    bf(),
     ev("09:30","12:00","Petite France walking tour","Gangway","ashore",""),
-    ev("12:30","14:00","Lunch","Riverstone Restaurant","dining",""),
-    ev("14:30","15:30","Closing session","The Forum","meet",""),
+    lu(),
+    ev("14:00","17:00","Free time ashore","Gangway","ashore",""),
     ev("16:00","17:00","Coffee tasting","Aft Lounge","dining",""),
-    ev("18:30","19:00","Farewell cocktail","Vine Lounge","show","A toast with your captain and crew."),
-    ev("19:00","21:30","Gala dinner","Riverstone Restaurant","dining","Dress up if you like."),
+    ev("17:30","17:45","All aboard","Gangway","ship","We sail for Basel at 6:00 PM."),
+    di(),
     ev("21:45","23:30","Live band","Vine Lounge","show","")
  ]},
- { port:"Basel", country:"Switzerland", img:"basel", arrive:"07:00", aboard:"", depart:"",
+ { port:"Basel", country:"Switzerland", img:"basel", arrive:"08:00", aboard:"", depart:"",
+   note:"Our last full day together. Tonight we raise a glass at the farewell cocktail.",
+   events:[
+    bf(),
+    ev("09:30","12:00","Basel old town walk","Gangway","ashore",""),
+    lu(),
+    ev("14:30","15:30","Closing session","The Forum","meet",""),
+    ev("16:00","16:45","Disembarkation briefing","Vine Lounge","ship","Everything you need to know for tomorrow morning."),
+    ev("18:30","19:00","Farewell cocktail","Vine Lounge","show","A toast with your captain and crew."),
+    ev("19:00","21:30","Gala dinner",R,"dining","Dress up if you like."),
+    ev("21:45","23:30","Live band","Vine Lounge","show","")
+ ]},
+ { port:"Basel", country:"Switzerland", img:"basel", arrive:"", aboard:"", depart:"",
    note:"Thank you for sailing with us. Please leave your luggage outside your stateroom by 7:00 AM.",
    events:[
-    ev("06:30","09:00","Breakfast","Riverstone Restaurant","dining",""),
+    ev("06:30","09:00","Breakfast",R,"dining",""),
     ev("07:00","07:15","Luggage collection","Reception","ship","Tagged bags outside your stateroom door."),
     ev("08:00","09:30","Disembarkation","Gangway","ship","Transfers leave by group. Reception has your time.")
  ]}
@@ -413,7 +456,7 @@ const fmt = t => { if(!t) return ""; const [h,m] = t.split(":").map(Number); ret
 const dur = m => m >= 60 ? Math.floor(m/60) + (m >= 120 ? " hours" : " hour") + (m%60 ? " " + (m%60) + " min" : "") : m + " min";
 const nowM = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
 const midnight = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
-const startOf = p => { if (p.start && /^\d{4}-\d{2}-\d{2}$/.test(p.start)){ const [y,m,d] = p.start.split("-").map(Number); return new Date(y, m-1, d); } const d = midnight(); d.setDate(d.getDate()-1); return d; };
+const startOf = p => { if (p.start && /^\d{4}-\d{2}-\d{2}$/.test(p.start)){ const [y,m,d] = p.start.split("-").map(Number); return new Date(y, m-1, d); } const d = midnight(); d.setDate(d.getDate()-2); return d; };
 const dateFor = (p, i) => { const d = startOf(p); d.setDate(d.getDate()+i); return d; };
 const dateOf = i => dateFor(program, i);
 const dstr = (i, o) => dateOf(i).toLocaleDateString("en-US", o);
@@ -453,17 +496,20 @@ function bodyHTML(){
   const st = e => !isToday ? "" : endOf(e) <= m ? "past" : mins(e.t) <= m ? "now" : "";
   const now = all.filter(e => st(e) === "now"), past = all.filter(e => st(e) === "past"), rest = isToday ? all.filter(e => st(e) === "") : all;
   const tk = isToday ? ticker(d) : "";
-  let h = tk ? `<div class="ticker">${tk}</div>` : "";
+  let h = tk ? `<div class="ticker">${tk}</div>` : "", first = false;
   if (isToday && now.length) h += `<section class="nowband"><span class="caps"><i></i>Happening now</span>${now.map(e => { const s = mins(e.t), en = endOf(e), p = Math.min(100, Math.max(2, (m-s)/(en-s)*100));
       return `<button class="now" data-act="open" data-id="${esc(e.id)}"><span><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span></span>${CHEV}<div class="prog"><i style="width:${p.toFixed(1)}%"></i></div><div class="ends"><span>Started ${fmt(e.t)}</span><span>Ends in <b>${dur(en-m)}</b></span></div></button>`; }).join("")}</section>`;
+  else if (isToday && rest.length){ const e = rest.shift();
+    h += `<section class="nowband next"><span class="caps"><i></i>Up next</span><button class="now" data-act="open" data-id="${esc(e.id)}"><span><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span></span>${CHEV}<div class="ends solo"><span>Starts ${fmt(e.t)}</span><span>In <b>${dur(mins(e.t)-m)}</b></span></div></button></section>`; }
+  else if (isToday && all.length){ const nx = program.days[sel+1];
+    h += `<section class="nowband next"><span class="caps"><i></i>Today</span><div class="now"><span><h3>That is today's program</h3><span class="caps">${nx ? "Tomorrow: " + esc(nx.port) : "Thank you for sailing with us"}</span></span></div></section>`; }
   if (!all.length) return h + `<h2 class="h2">The <em>program</em></h2><div class="empty"><p>Your onboard team is putting this day together.</p></div>`;
   const periods = [["morning",0,720],["afternoon",720,1080],["evening",1080,1441]];
-  let first = isToday;
+  first = isToday && now.length > 0;
   for (const [name,a,b] of periods){
     const rows = rest.filter(e => mins(e.t)>=a && mins(e.t)<b); if (!rows.length) continue;
     h += `<h2 class="h2">${isToday?"This":"The"} <em>${name}</em></h2><ol>${rows.map(e => { const x = first ? `<span class="soon">Starts in ${dur(mins(e.t)-m)}</span>` : ""; first = false; return row(e,"",x); }).join("")}</ol>`;
   }
-  if (isToday && !rest.length && !now.length) h += `<div class="quiet">That is today's program. Tomorrow's is ready when you are.</div>`;
   if (past.length) h += `<div style="height:30px"></div><button class="more caps" data-act="earlier" aria-expanded="${showEarlier}"><span>Earlier today (${past.length})</span><b>+</b></button><div class="earlier ${showEarlier?"open":""}" id="earlier"><ol>${past.map(e => row(e,"past")).join("")}</ol></div>`;
   return h;
 }
@@ -508,7 +554,7 @@ function feedbackView(){
 function routeView(){
   const days = program.days;
   return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days.at(-1).port)}</span><h1>Your <em>itinerary</em></h1></div>
-    <ol class="stops">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d);
+    <ol class="stops" style="--cols:${days.length <= 5 ? days.length : days.length <= 8 ? 4 : 5}">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d);
       return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="goto" data-i="${i}"><span class="pic">${k?`<img src="img/${k}.jpg" alt="" loading="lazy">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h3>${esc(d.port)}</h3><p>${esc(d.country)}${tm?"<br>"+tm:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
     <div class="foot"><span>Choose a port to see its program.</span></div>`;
 }
@@ -520,10 +566,11 @@ function chrome(){
   $("#sizeBtn").setAttribute("aria-pressed", big); $("#sizeBtn span").textContent = big ? "Smaller text" : "Larger text";
 }
 /* Every page is built once and stays in place, so moving between pages is instant. */
-function buildProgram(){ T = todayIdx(); if (sel >= program.days.length) sel = program.days.length - 1; P.program.innerHTML = programShell(); shownImg = null; fillDay(null); }
+const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8); };
+function buildProgram(){ T = todayIdx(); if (sel >= program.days.length) sel = program.days.length - 1; P.program.innerHTML = programShell(); shownImg = null; fillDay(null); $("#days").addEventListener("scroll", fade, {passive:true}); fade(); }
 function buildAll(){ buildProgram(); P.route.innerHTML = routeView(); P.feedback.innerHTML = feedbackView(); chrome(); }
 function refresh(){ const y = scrollY; buildProgram(); P.route.innerHTML = routeView(); chrome(); scrollTo(0, y); }
-function goTab(t){ if (t === tab) return; if (t === "feedback" && fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); } tab = t; chrome(); scrollTo(0,0); }
+function goTab(t){ if (t === tab) return; requestAnimationFrame(fade); if (t === "feedback" && fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); } tab = t; chrome(); scrollTo(0,0); }
 function goDay(i){ if (i < 0 || i >= program.days.length || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); }
 
 /* ---------- Sheets ---------- */
@@ -569,7 +616,7 @@ function publish(p){ program = clone(p); cache(); pushProgram(); buildAll(); not
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS,
+window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS,
   on: f => listeners.push(f), exit(){ document.body.classList.remove("crewmode"); if (location.hash === "#crew") history.replaceState(null, "", location.pathname + location.search); buildAll(); scrollTo(0,0); } };
 
 document.addEventListener("click", ev => {

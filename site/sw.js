@@ -1,5 +1,5 @@
 // Transcend Connect Daily Program: keeps the app opening on weak ship Wi-Fi.
-const CACHE = "tc-daily-v2";
+const CACHE = "tc-daily-v3";
 const ASSETS = ["./", "index.html", "manifest.json", "img/amsterdam-s.jpg", "img/amsterdam.jpg", "img/basel-s.jpg", "img/basel.jpg", "img/cochem-s.jpg", "img/cochem.jpg", "img/cologne-s.jpg", "img/cologne.jpg", "img/icon-180.png", "img/icon-192.png", "img/icon-512.png", "img/logo.png", "img/mark.png", "img/strasbourg-s.jpg", "img/strasbourg.jpg", "img/water.jpg", "fonts/montserrat-latin-400-normal.woff2", "fonts/montserrat-latin-500-normal.woff2", "fonts/montserrat-latin-600-normal.woff2", "fonts/playfair-display-latin-400-italic.woff2", "fonts/playfair-display-latin-400-normal.woff2", "fonts/playfair-display-latin-500-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

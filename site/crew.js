@@ -111,6 +111,12 @@ function programHTML(){
   const evs = [...d.events].sort((a,b) => (normTime(a.t)||"") < (normTime(b.t)||"") ? -1 : 1);
   const groups = [["Needs a", "start time", e => !normTime(e.t)], ["The","morning", e => normTime(e.t) && mins(e.t) < 720], ["The","afternoon", e => normTime(e.t) && mins(e.t) >= 720 && mins(e.t) < 1080], ["The","evening", e => normTime(e.t) && mins(e.t) >= 1080]];
   const sched = groups.map(([a,b,f]) => { const rows = evs.filter(f); return rows.length ? `<h2 class="h2">${a} <em>${b}</em></h2><ol class="cw-rows">${rows.map(evRow).join("")}</ol>` : ""; }).join("");
+  /* what guests see at this moment, when the day being edited is today */
+  let live = ""; const pub = TC.program.days[dsel];
+  if (dsel === TC.today() && pub){ const m = new Date().getHours()*60 + new Date().getMinutes(), all = [...pub.events].filter(e => normTime(e.t)).sort((a,b) => mins(a.t) - mins(b.t)), end = e => e.e ? mins(e.e) : mins(e.t) + 45;
+    const on = all.filter(e => mins(e.t) <= m && end(e) > m), nx = all.find(e => mins(e.t) > m);
+    if (on.length) live = `<section class="nowband"><span class="caps"><i></i>Guests see now</span>${on.map(e => `<div class="now"><span><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span></span><div class="ends solo"><span>Started ${fmt(e.t)}</span><span>Ends <b>${fmt(e.e) || "soon"}</b></span></div></div>`).join("")}</section>`;
+    else if (nx) live = `<section class="nowband next"><span class="caps"><i></i>Up next for guests</span><div class="now"><span><h3>${esc(nx.title)}</h3><span class="caps">${esc(nx.venue)}</span></span><div class="ends solo"><span>Starts ${fmt(nx.t)}</span><span>In <b>${TC.dur(mins(nx.t) - m)}</b></span></div></div></section>`; }
   return `<div class="cw-days"><nav class="days" aria-label="Days"><div class="track" style="--n:${N};--i:${dsel}">${draft.days.map((x,i) => `<button class="day" aria-selected="${i===dsel}" data-c="dsel" data-i="${i}"><span class="caps">${dateStr(i,{weekday:"short"})}</span><span class="n">${TC.dateFor(draft,i).getDate()}</span><span class="p">${esc(x.port) || "No port yet"}</span></button>`).join("")}<i class="ind"></i></div></nav>
       <button class="cw-addday" data-c="addday"><span class="caps">Add a day</span><b>+</b></button></div>
     <div class="dayGrid cw-grid">
@@ -124,7 +130,7 @@ function programHTML(){
           <div><dt class="caps">Photo</dt><dd><select class="in" data-df="img" aria-label="Photo"><option value="">Automatic${auto ? ", " + cap(auto) : ", brand image"}</option>${IMGS.map(k => `<option value="${k}" ${cur===k?"selected":""}>${cap(k)}</option>`).join("")}<option value="none" ${cur==="none"?"selected":""}>Brand image</option></select></dd></div></dl>
         <button class="cw-link red cw-rmday" data-c="rmday" ${N<2?"disabled":""}>Remove this day</button>
       </div>
-      <div class="g-b cw-b">${sched || `<p class="cw-hint">Nothing on this day yet. Add an event, or drop your program anywhere on this page.</p>`}
+      <div class="g-b cw-b">${live}${sched || `<p class="cw-hint">Nothing on this day yet. Add an event, or drop your program anywhere on this page.</p>`}
         <button class="cw-add" data-c="addev"><span>Add an event</span><b>+</b></button></div>
     </div>`;
 }
@@ -142,7 +148,7 @@ function settingsHTML(){
   return `<div class="pg"><span class="caps">Cruise settings</span><h1>This <em>sailing</em></h1><p class="rp-lede">The basics guests and the KPIs rely on. They are part of your draft, so publish when you are done.</p>
     <div class="pg-form">
       <div class="field"><label class="caps" for="sfTitle">Cruise name</label><input id="sfTitle" data-sf="title" value="${esc(draft.title||"")}"></div>
-      <div class="field"><label class="caps" for="sfStart">First day</label><input id="sfStart" type="date" data-sf="start" value="${esc(draft.start||"")}"><small>Empty means demo mode: day 1 is always yesterday.</small></div>
+      <div class="field"><label class="caps" for="sfStart">First day</label><input id="sfStart" type="date" data-sf="start" value="${esc(draft.start||"")}"><small>Empty means demo mode: today is always day 3.</small></div>
       <div class="field"><label class="caps" for="sfGuests">Guests on board</label><input id="sfGuests" type="number" min="0" max="400" data-sf="guests" value="${esc(draft.guests ?? "")}"></div></div>
     <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change your draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn out" data-c="blank">Start with an empty program</button><button class="cw-btn out" data-c="loadsample">Load the sample program</button></div></div>`;

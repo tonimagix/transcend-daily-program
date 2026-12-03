@@ -65,6 +65,10 @@
 .cw-rmday{margin-top:18px}
 .cw-b .h2{padding:44px 0 16px;font-size:36px}
 .cw-b>.h2:first-child{padding-top:0}
+.cw-b .nowband{margin-bottom:0}
+.cw-b .nowband .now{padding:18px 28px 24px}
+.cw-b .nowband>.caps{padding:26px 28px 0}
+.cw-b .nowband+.h2{padding-top:44px}
 .er{display:grid;grid-template-columns:126px minmax(0,1fr);column-gap:10px;padding:16px 14px 17px;border-top:1px solid var(--line);align-items:start;transition:background .25s}
 .cw-rows li:last-child .er{border-bottom:1px solid var(--line)}
 .er:hover,.er:focus-within{background:#FAFAF7}
