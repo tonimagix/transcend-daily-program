@@ -122,7 +122,8 @@
 .pg h1{font-size:68px;margin-top:14px}
 .pg>.caps{color:var(--grey)}
 .pg .rp-lede{margin-bottom:8px}
-.pg-form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:36px;margin-top:44px}
+.pg-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;margin-top:44px}
+.pg-form .field:first-child{grid-column:1/-1}
 .pg-form small{font-size:13.5px;color:var(--grey);margin-top:4px}
 .pg .acts{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px}
 .pg .h2{padding:60px 0 6px;font-size:36px}

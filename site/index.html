@@ -325,23 +325,24 @@ dialog.closing::backdrop{opacity:0}
 <!-- Netlify Forms reads this hidden form at deploy time so guest feedback lands in the Netlify dashboard -->
 <form name="feedback" data-netlify="true" netlify-honeypot="bot-field" hidden><input name="bot-field"><input name="rating"><input name="topic"><textarea name="comments"></textarea><input name="port"><input name="day"></form>
 
+<script src="program.js"></script>
 <script>
-const CATS = {dining:"Dining", ashore:"Ashore", show:"Entertainment", wellness:"Wellness", meet:"Sessions", ship:"On board"};
-const VENUES = ["Riverstone Restaurant","Manhattan","Mario's","Vine Lounge","Aft Lounge","The Forum","The Salon","The Parlor","The Workshop","The Studio","Wellness and Fitness","Sun Deck","Reception","Gangway"];
+const CATS = {dining:"Dining", act:"Activities", show:"Entertainment", wellness:"Wellness", ashore:"Ashore", meet:"Sessions", ship:"On board"};
+const VENUES = ["The Restaurant","Coffee Bar","Vine Lounge","Main Lounge","The Forum","Aft Lounge","Riverview Lounge","The Studio","The Parlor","Library","Sun Deck","Lobby","Reception","Gangway","Riverstone Restaurant","Manhattan","Mario's","The Salon","The Workshop","Wellness and Fitness"];
 const TOPICS = ["Food and dining","Stateroom and cleanliness","Service and crew","Excursions","Entertainment","Something else"];
 const WORDS = ["","Poor","Fair","Good","Very good","Exceptional"];
 const TABS = ["program","route","feedback"];
-const IMGS = ["amsterdam","basel","cochem","cologne","strasbourg"];
+const IMGS = ["amsterdam","aschaffenburg","bamberg","basel","cochem","cologne","frankfurt","nurnberg","strasbourg","wertheim","wurzburg"];
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M1 1l7 7-7 7"/></svg>';
-const PINS = {"2026":"ship", "3030":"management", "4040":"executive"}, KEY = "tc-daily-program-v5";  /* prototype only: the live version uses personal logins */
+const PINS = {"2026":"ship", "3030":"management", "4040":"executive"}, KEY = "tc-daily-program-v6";  /* prototype only: the live version uses personal logins */
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let n = 0;
 const ev = (t, e, title, venue, cat, note) => ({id:"e"+(++n), t, e, title, venue, cat, note: note || ""});
 /* start:null means demo mode: today is always day 3, so the sample always has a live "today". The team sets a real date. */
 function sample(){ n = 0; const R = "Riverstone Restaurant", bf = () => ev("07:00","09:30","Breakfast",R,"dining","Buffet station plus hot dishes from the kitchen."), lu = () => ev("12:30","14:00","Lunch",R,"dining",""), di = note => ev("19:00","21:00","Dinner",R,"dining",note||"");
- return { title:"Rhine sample charter", start:null, guests:112, days: [
+ const p = { title:"Rhine sample charter", start:null, guests:112, days: [
  { port:"Amsterdam", country:"Netherlands", img:"amsterdam", arrive:"", aboard:"", depart:"",
    note:"Welcome aboard. Settle in, meet your team and join us for the welcome cocktail.",
    events:[
@@ -437,12 +438,15 @@ function sample(){ n = 0; const R = "Riverstone Restaurant", bf = () => ev("07:0
     ev("07:00","07:15","Luggage collection","Reception","ship","Tagged bags outside your stateroom door."),
     ev("08:00","09:30","Disembarkation","Gangway","ship","Transfers leave by group. Reception has your time.")
  ]}
-]};}
+]}; p.days.forEach(d => { d.by = "Your cruise director"; }); return p; }
 
 /* ---------- Data: what guests see (program) and what they send back (feedback) ---------- */
 const clone = o => JSON.parse(JSON.stringify(o));
-let program = sample(), feedback = [];
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.program && Array.isArray(s.program.days)) program = s.program; if (s && Array.isArray(s.feedback)) feedback = s.feedback; } catch(e){}
+/* The current sailing comes from program.js. A copy published later on this device, or through the shared store, wins when it is newer. */
+const FILE = window.TC_PROGRAM && Array.isArray(window.TC_PROGRAM.days) && window.TC_PROGRAM.days.length ? window.TC_PROGRAM : null;
+const revOf = p => +(p && p.rev) || 0;
+let program = FILE ? clone(FILE) : sample(), feedback = [];
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.program && Array.isArray(s.program.days) && s.program.days.length && revOf(s.program) > revOf(program)) program = s.program; if (s && Array.isArray(s.feedback)) feedback = s.feedback; } catch(e){}
 const cache = () => { try { localStorage.setItem(KEY, JSON.stringify({program, feedback})); } catch(e){} };
 let big = false; try { big = localStorage.getItem(KEY+"-big") === "1"; } catch(e){}
 const store = {db:null, shared:false}, listeners = [];
@@ -461,10 +465,11 @@ const dateFor = (p, i) => { const d = startOf(p); d.setDate(d.getDate()+i); retu
 const dateOf = i => dateFor(program, i);
 const dstr = (i, o) => dateOf(i).toLocaleDateString("en-US", o);
 const todayIdx = () => { const i = Math.round((midnight() - startOf(program)) / 864e5); return i >= 0 && i < program.days.length ? i : -1; };
-const endOf = e => e.e ? mins(e.e) : mins(e.t) + 45;
+const endOf = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };  /* an end at or before the start means it runs past midnight */
 const sorted = d => [...d.events].sort((a,b) => mins(a.t) - mins(b.t));
 const find = id => { for (const [i,d] of program.days.entries()) { const e = d.events.find(x => x.id === id); if (e) return [e,i]; } return [null,-1]; };
-const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = String(d.port||"").toLowerCase().trim(); return IMGS.includes(k) ? k : null; };
+const slug = v => String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = slug(d.port); return IMGS.includes(k) ? k : null; };
 
 let T = todayIdx(), sel = T >= 0 ? T : 0, tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
 
@@ -479,7 +484,7 @@ function ticker(d){
 function row(e, cls, extra){
   return `<li><button class="row ${cls||""}" data-act="open" data-id="${esc(e.id)}">
     <span class="tm">${fmt(e.t)}${e.e?`<small>to ${fmt(e.e)}</small>`:""}</span>
-    <span class="what"><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span>${extra||""}</span>${CHEV}</button></li>`;
+    <span class="what"><h3>${esc(e.title)}</h3>${e.venue ? `<span class="caps">${esc(e.venue)}</span>` : ""}${extra||""}</span>${CHEV}</button></li>`;
 }
 function titleHTML(){
   const d = program.days[sel], isToday = sel === T;
@@ -489,12 +494,12 @@ function titleHTML(){
 function glanceHTML(){
   const d = program.days[sel], facts = [["Arrive",d.arrive],["All aboard",d.aboard],["Depart",d.depart]].filter(f => f[1]);
   return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "")
-    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p><span class="caps">Your cruise director</span></div>` : "");
+    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "");
 }
 function bodyHTML(){
   const d = program.days[sel], all = sorted(d), m = nowM(), isToday = sel === T;
   const st = e => !isToday ? "" : endOf(e) <= m ? "past" : mins(e.t) <= m ? "now" : "";
-  const now = all.filter(e => st(e) === "now"), past = all.filter(e => st(e) === "past"), rest = isToday ? all.filter(e => st(e) === "") : all;
+  const now = all.filter(e => st(e) === "now").sort((a,b) => endOf(a) - endOf(b)), past = all.filter(e => st(e) === "past"), rest = isToday ? all.filter(e => st(e) === "") : all;
   const tk = isToday ? ticker(d) : "";
   let h = tk ? `<div class="ticker">${tk}</div>` : "", first = false;
   if (isToday && now.length) h += `<section class="nowband"><span class="caps"><i></i>Happening now</span>${now.map(e => { const s = mins(e.t), en = endOf(e), p = Math.min(100, Math.max(2, (m-s)/(en-s)*100));
@@ -598,11 +603,11 @@ const fail = (m, id) => { clearErr(); const e = $("#" + (id || "err")); e.textCo
 function eventSheet(id){
   const [e,i] = find(id); if (!e) return;
   open(CATS[e.cat] || "On board", `<h2 id="dlgTitle">${esc(e.title)}</h2>
-    <dl class="kv"><div><dt class="caps">When</dt><dd>${dstr(i,{weekday:"long"})}<br>${fmt(e.t)}${e.e?" to "+fmt(e.e):""}</dd></div><div><dt class="caps">Where</dt><dd>${esc(e.venue)}</dd></div></dl>
+    <dl class="kv"><div><dt class="caps">When</dt><dd>${dstr(i,{weekday:"long"})}<br>${fmt(e.t)}${e.e?" to "+fmt(e.e):""}</dd></div>${e.venue ? `<div><dt class="caps">Where</dt><dd>${esc(e.venue)}</dd></div>` : ""}</dl>
     ${e.note?`<p class="say">${esc(e.note)}</p>`:""}<button class="btn out" data-act="close">Close</button>`);
 }
 function pinSheet(){
-  open("Team", `<div><h2 id="dlgTitle">Team <em>sign in</em></h2><p class="lede">Enter your PIN. In this prototype the PIN decides your access: 2026 ship team, 3030 management, 4040 executive.</p></div>
+  open("Team", `<div><h2 id="dlgTitle">Team <em>sign in</em></h2><p class="lede">Enter your team PIN.</p></div>
     <div class="field"><label class="caps" for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"></div>
     <p class="err" id="err" role="alert"></p><button class="btn" data-act="signin">Sign in</button>`);
   $("#pin").focus();
@@ -612,11 +617,11 @@ function pinSheet(){
 let crewLoad = null;
 const loadCrew = () => crewLoad || (crewLoad = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "crew.css"; document.head.appendChild(l); const s = document.createElement("script"); s.src = "crew.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
 async function enterCrew(role){ try { await loadCrew(); window.TC.role = role; document.body.classList.add("crewmode"); scrollTo(0,0); window.TC.crewStart(); } catch(e){ crewLoad = null; } }
-function publish(p){ program = clone(p); cache(); pushProgram(); buildAll(); notify("program"); }
+function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgram(); buildAll(); notify("program"); }
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS,
+window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, FILE,
   on: f => listeners.push(f), exit(){ document.body.classList.remove("crewmode"); if (location.hash === "#crew") history.replaceState(null, "", location.pathname + location.search); buildAll(); scrollTo(0,0); } };
 
 document.addEventListener("click", ev => {
@@ -654,7 +659,7 @@ function sendFeedback(f){
 /* Shared store: the crew publishes on a laptop, every open phone updates by itself. */
 (async () => { try {
   if (!window.claude || !claude.use) return; const db = await claude.use("db"); if (!db) return; store.db = db; notify("sync");
-  db.doc("app/program").onSnapshot(s => { if (!s.exists) return; const d = s.data(); if (!d || !Array.isArray(d.days) || !d.days.length) return; store.shared = true;
+  db.doc("app/program").onSnapshot(s => { if (!s.exists) return; const d = s.data(); if (!d || !Array.isArray(d.days) || !d.days.length) return; store.shared = true; if (revOf(d) < revOf(program)) return;
     if (JSON.stringify(d) === JSON.stringify(program)) return; program = clone(d); cache(); if (!document.body.classList.contains("crewmode")) { const y = scrollY; buildAll(); scrollTo(0, y); } notify("program"); }, () => {});
   db.collection("feedback").orderBy("ts","desc").limit(800).onSnapshot(q => { feedback = q.docs.map(x => Object.assign({id:x.id}, x.data())); notify("feedback"); }, () => {});
 } catch(e){} })();

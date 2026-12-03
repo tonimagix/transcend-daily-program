@@ -2,12 +2,16 @@
 [build]
   publish = "site"
 
-# The offline helper and the page itself must always be fetched fresh, so guests get program updates.
+# The offline helper, the page and the sailing file must always be fetched fresh, so guests get program updates.
 [[headers]]
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
 [[headers]]
   for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/program.js"
   [headers.values]
     Cache-Control = "no-cache"
