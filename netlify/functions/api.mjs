@@ -1,0 +1,236 @@
+// Transcend Connect daily program: the server behind the app. Everything under /api/ arrives here.
+//
+// Open to everyone:   read the published program, send a rating.
+// Ship team:          edit the shared draft, publish, handle follow ups, read feedback.
+// Management:         everything the ship team can, plus add people and set their access level.
+// Executive:          read feedback and KPIs. Cannot change anything.
+//
+// The access level is checked here on every request. The browser is never trusted.
+import { q, one } from "../../server/db.mjs";
+import * as A from "../../server/auth.mjs";
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
+const fail = (status, error, extra = {}) => json({ error, ...extra }, status);
+const str = (v, max = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ISO = /^\d{4}-\d{2}-\d{2}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const time = v => (TIME.test(String(v ?? "")) ? String(v) : "");
+const ROLES = ["ship", "management", "executive"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
+const slug = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+
+async function body(req) {
+  const t = await req.text();
+  if (t.length > 600000) throw Object.assign(new Error("too large"), { status: 413 });
+  try { return t ? JSON.parse(t) : {}; } catch { return {}; }
+}
+// Only what the app understands is kept. Anything else in the request is dropped.
+function cleanProgram(p) {
+  if (!p || !Array.isArray(p.days) || !p.days.length || p.days.length > 40) return null;
+  const days = p.days.map(d => ({
+    port: str(d && d.port, 60), country: str(d && d.country, 60), img: str(d && d.img, 40),
+    arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
+    note: str(d && d.note, 400), ...(str(d && d.by, 60) ? { by: str(d.by, 60) } : {}),
+    events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({
+      id: str(e && e.id, 40) || "e" + i, t: time(e && e.t), e: time(e && e.e), title: str(e && e.title, 120),
+      venue: str(e && e.venue, 80), cat: CATS.includes(e && e.cat) ? e.cat : "ship", note: str(e && e.note, 300) })),
+  }));
+  for (const d of days) { if (!d.port) return null; for (const e of d.events) if (!e.t || !e.title) return null; }
+  const title = str(p.title, 120), start = ISO.test(p.start || "") ? p.start : null, g = Math.round(+p.guests);
+  return { sid: slug(p.sid) || slug((start || "sailing") + "-" + title) || "sailing", title, start,
+    guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), rev: Date.now(), days };
+}
+const latest = () => one(`SELECT ver, sid, program, published_name AS "by", published_at AS "at" FROM programs ORDER BY ver DESC LIMIT 1`);
+const log = (actor, kind, detail = "") => q(`INSERT INTO activity (actor, kind, detail) VALUES ($1, $2, $3)`, [str(actor, 80), kind, str(detail, 400)]);
+const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r.topic, text: r.comment, day: r.day, port: r.port, ts: new Date(r.created_at).getTime(),
+  handledAt: r.handled_at ? new Date(r.handled_at).getTime() : null, handledBy: r.handled_name, handledNote: r.handled_note });
+const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'management' AND active`)).n;
+
+export default async (req, context) => {
+  const url = new URL(req.url), path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, ""), m = req.method;
+  try {
+    // Changes are accepted only from our own pages.
+    if (m !== "GET" && m !== "HEAD") {
+      const origin = req.headers.get("origin");
+      if (req.headers.get("x-tc") !== "1" || (origin && new URL(origin).host !== url.host)) return fail(403, "This request did not come from the app.");
+    }
+    const src = A.sha((context && context.ip ? context.ip : "") + (process.env.TC_SALT || "tc")).slice(0, 16);
+
+    /* ---------- open to everyone ---------- */
+    if (path === "program" && m === "GET") {
+      const p = await latest();
+      // Guests' phones ask often. The answer is kept at the edge for 30 seconds so the database is not woken for every phone.
+      return json({ ver: p ? Number(p.ver) : 0, program: p ? p.program : null }, 200,
+        { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
+    }
+    if (path === "feedback" && m === "POST") {
+      const b = await body(req), kind = b.kind === "recommend" ? "recommend" : "rating", rating = Math.round(+b.rating);
+      if (!Number.isFinite(rating) || rating < (kind === "rating" ? 1 : 0) || rating > (kind === "rating" ? 5 : 10)) return fail(400, "That rating is not valid.");
+      if ((await one(`SELECT count(*)::int AS n FROM feedback WHERE src = $1 AND created_at > now() - interval '1 hour'`, [src])).n >= 30)
+        return fail(429, "Thank you. Please try again a little later.");
+      const p = await latest(), day = Math.round(+b.day);
+      await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [slug(b.sid) || (p ? p.sid : ""), kind, rating, str(b.topic, 60), str(b.text, 2000), Number.isFinite(day) && day > 0 && day < 60 ? day : null, str(b.port, 60), src]);
+      return json({ ok: true }, 201);
+    }
+
+    /* ---------- signing in ---------- */
+    if (path === "setup" && m === "GET") return json({ needed: (await managers()) === 0 });
+    if (path === "setup" && m === "POST") {
+      // The very first management account. Works once, and only with the setup code kept in the Netlify settings.
+      const b = await body(req), code = process.env.TC_SETUP_CODE || "";
+      if ((await managers()) > 0) return fail(409, "Setup is already done. Sign in instead.");
+      if (!code || !A.safeEqual(str(b.code, 100), code)) return fail(403, "That setup code is not right.");
+      const email = str(b.email, 200).toLowerCase(), bad = A.passwordProblem(b.password);
+      if (!EMAIL.test(email)) return fail(400, "Enter a valid email address.");
+      if (bad) return fail(400, bad);
+      const u = await one(`INSERT INTO users (email, name, role, pass, must_change) VALUES ($1, $2, 'management', $3, false)
+                           ON CONFLICT (email) DO UPDATE SET role = 'management', pass = EXCLUDED.pass, must_change = false, active = true, name = EXCLUDED.name
+                           RETURNING id, email, name, role, must_change AS "mustChange"`, [email, str(b.name, 80) || email, await A.hashPassword(b.password)]);
+      await log(u.name, "setup", "First management account created");
+      return json({ user: A.publicUser(u) }, 201, { "set-cookie": A.cookieFor(req, await A.startSession(u.id)) });
+    }
+    if (path === "login" && m === "POST") {
+      const b = await body(req), email = str(b.email, 200).toLowerCase(), wrong = "That email or password is not right.";
+      const tries = await one(`SELECT count(*) FILTER (WHERE email = $1)::int AS e, count(*) FILTER (WHERE src = $2)::int AS s
+                               FROM login_attempts WHERE NOT ok AND at > now() - interval '15 minutes'`, [email, src]);
+      if (tries.e >= 8 || tries.s >= 30) return fail(429, "Too many tries. Wait 15 minutes, then try again.");
+      const u = await one(`SELECT id, email, name, role, pass, must_change AS "mustChange" FROM users WHERE email = $1 AND active`, [email]);
+      // The check runs even when the email is unknown, so the answer takes the same time either way.
+      const ok = await A.checkPassword(String(b.password ?? ""), u ? u.pass : "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=") && !!u;
+      await q(`INSERT INTO login_attempts (email, src, ok) VALUES ($1, $2, $3)`, [email, src, ok]);
+      if (!ok) return fail(401, wrong);
+      await q(`UPDATE users SET last_login = now() WHERE id = $1`, [u.id]);
+      await q(`DELETE FROM login_attempts WHERE at < now() - interval '2 days'`);
+      return json({ user: A.publicUser(u) }, 200, { "set-cookie": A.cookieFor(req, await A.startSession(u.id)) });
+    }
+    if (path === "logout" && m === "POST") {
+      const t = A.tokenOf(req); if (t) await q(`DELETE FROM sessions WHERE token = $1`, [A.sha(t)]);
+      return json({ ok: true }, 200, { "set-cookie": A.cookieFor(req, "") });
+    }
+
+    /* ---------- everything below needs a signed-in person ---------- */
+    const me = await A.currentUser(req);
+    if (!me) return fail(401, "Please sign in.");
+    if (path === "me" && m === "GET") return json({ user: A.publicUser(me) });
+    if (path === "password" && m === "POST") {
+      const b = await body(req), row = await one(`SELECT pass FROM users WHERE id = $1`, [me.id]), bad = A.passwordProblem(b.next);
+      if (!(await A.checkPassword(String(b.current ?? ""), row.pass))) return fail(403, "Your current password is not right.");
+      if (bad) return fail(400, bad);
+      if (String(b.next) === String(b.current)) return fail(400, "Choose a password that is different from the one you were given.");
+      await q(`UPDATE users SET pass = $1, must_change = false WHERE id = $2`, [await A.hashPassword(b.next), me.id]);
+      await q(`DELETE FROM sessions WHERE user_id = $1 AND token <> $2`, [me.id, A.sha(A.tokenOf(req))]);   // signs out other devices
+      return json({ user: A.publicUser({ ...me, mustChange: false }) });
+    }
+    if (me.mustChange) return fail(403, "Choose your own password first.", { mustChange: true });
+    const can = (...roles) => roles.includes(me.role), editor = can("ship", "management");
+
+    if (path === "workspace" && m === "GET") {
+      const p = await latest(), d = editor ? await one(`SELECT draft, ver, updated_name AS "by", updated_at AS "at" FROM drafts WHERE id = 1`) : null;
+      const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
+      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [p ? p.sid : ""]);
+      return json({ user: A.publicUser(me), ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
+        draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
+        activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
+    }
+    if (path === "draft" && m === "PUT") {
+      if (!editor) return fail(403, "Your access level cannot change the program.");
+      const b = await body(req), cur = await one(`SELECT ver, updated_name AS "by" FROM drafts WHERE id = 1`);
+      if (Number(b.ver) !== Number(cur.ver)) return fail(409, `${cur.by || "Someone"} changed the draft a moment ago.`, { ver: Number(cur.ver) });
+      const draft = b.draft === null ? null : cleanDraft(b.draft);
+      const r = await one(`UPDATE drafts SET draft = $1, ver = ver + 1, updated_name = $2, updated_at = now() WHERE id = 1 RETURNING ver`, [draft === null ? null : JSON.stringify(draft), me.name]);
+      return json({ ver: Number(r.ver) });
+    }
+    if (path === "program" && m === "PUT") {
+      if (!editor) return fail(403, "Your access level cannot publish.");
+      const b = await body(req), p = cleanProgram(b.program), cur = await latest(), curVer = cur ? Number(cur.ver) : 0;
+      if (!p) return fail(400, "The program is not complete. Every day needs a port, and every event needs a title and a start time.");
+      if (Number(b.base) !== curVer) return fail(409, `${cur ? cur.by || "Someone" : "Someone"} published a newer version while you were editing.`, { ver: curVer, by: cur ? cur.by : "", at: cur ? new Date(cur.at).getTime() : null });
+      const row = await one(`INSERT INTO programs (sid, program, published_by, published_name, summary) VALUES ($1, $2, $3, $4, $5) RETURNING ver, published_at AS "at"`,
+        [p.sid, JSON.stringify(p), me.id, me.name, str(b.summary, 400)]);
+      await q(`UPDATE drafts SET draft = NULL, ver = ver + 1, updated_name = $1, updated_at = now() WHERE id = 1`, [me.name]);
+      await log(me.name, "published", str(b.summary, 400) || "Program published");
+      return json({ ver: Number(row.ver), program: p, publishedBy: me.name, publishedAt: new Date(row.at).getTime() });
+    }
+    if (path === "feedback" && m === "GET") {
+      const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : "");
+      const rows = await q(`SELECT * FROM feedback WHERE sid = $1 ORDER BY created_at DESC LIMIT 3000`, [sid]);
+      return json({ sid, feedback: rows.map(fbRow) });
+    }
+    const fbId = /^feedback\/(\d+)$/.exec(path);
+    if (fbId && m === "PATCH") {
+      if (!editor) return fail(403, "Your access level cannot change follow ups.");
+      const b = await body(req), done = b.handled !== false;
+      const r = await one(`UPDATE feedback SET handled_at = ${done ? "now()" : "NULL"}, handled_name = $1, handled_note = $2 WHERE id = $3 RETURNING *`, [done ? me.name : "", done ? str(b.note, 400) : "", fbId[1]]);
+      if (!r) return fail(404, "That rating no longer exists.");
+      if (done) await log(me.name, "followup", `${r.topic || "Rating"}, ${r.rating} of 5${str(b.note, 200) ? ": " + str(b.note, 200) : ""}`);
+      return json({ feedback: fbRow(r) });
+    }
+    if (path === "sailings" && m === "GET") {
+      const agg = await q(`SELECT sid, count(*) FILTER (WHERE kind = 'rating')::int AS n, (avg(rating) FILTER (WHERE kind = 'rating'))::float AS avg,
+          count(*) FILTER (WHERE kind = 'rating' AND rating >= 4)::int AS happy, count(*) FILTER (WHERE kind = 'rating' AND rating <= 2)::int AS low,
+          count(*) FILTER (WHERE kind = 'recommend')::int AS rn, count(*) FILTER (WHERE kind = 'recommend' AND rating >= 9)::int AS promoters,
+          count(*) FILTER (WHERE kind = 'recommend' AND rating <= 6)::int AS detractors FROM feedback GROUP BY sid`);
+      const names = await q(`SELECT DISTINCT ON (sid) sid, program->>'title' AS title, program->>'start' AS start, program->>'guests' AS guests FROM programs ORDER BY sid, ver DESC`);
+      const by = Object.fromEntries(names.map(x => [x.sid, x]));
+      return json({ sailings: agg.map(a => ({ ...a, title: by[a.sid] ? by[a.sid].title : a.sid, start: by[a.sid] ? by[a.sid].start : null, guests: by[a.sid] && by[a.sid].guests ? +by[a.sid].guests : null }))
+        .sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))) });
+    }
+
+    /* ---------- management only: the team ---------- */
+    if (path === "users" || /^users\/\d+$/.test(path)) {
+      if (!can("management")) return fail(403, "Only management can change the team.");
+      const list = async () => (await q(`SELECT id, email, name, role, active, must_change AS "mustChange", last_login AS "lastLogin" FROM users ORDER BY active DESC, role, name`))
+        .map(u => ({ ...u, id: String(u.id), lastLogin: u.lastLogin ? new Date(u.lastLogin).getTime() : null }));
+      if (path === "users" && m === "GET") return json({ users: await list() });
+      if (path === "users" && m === "POST") {
+        const b = await body(req), email = str(b.email, 200).toLowerCase(), name = str(b.name, 80), role = ROLES.includes(b.role) ? b.role : "";
+        if (!name) return fail(400, "Enter the person's name.");
+        if (!EMAIL.test(email)) return fail(400, "Enter a valid email address.");
+        if (!role) return fail(400, "Choose an access level.");
+        if (await one(`SELECT 1 AS x FROM users WHERE email = $1`, [email])) return fail(409, "That email already has a login.");
+        const code = A.tempCode();
+        await q(`INSERT INTO users (email, name, role, pass) VALUES ($1, $2, $3, $4)`, [email, name, role, await A.hashPassword(code)]);
+        await log(me.name, "user_added", `${name}, ${role}`);
+        return json({ users: await list(), code, email }, 201);
+      }
+      const id = path.split("/")[1], u = await one(`SELECT id, name, role, active FROM users WHERE id = $1`, [id]);
+      if (!u) return fail(404, "That person no longer exists.");
+      if (m === "PATCH") {
+        const b = await body(req), self = String(u.id) === String(me.id); let code = null;
+        const losesManagement = (ROLES.includes(b.role) && b.role !== "management" && u.role === "management") || (b.active === false && u.role === "management");
+        if (losesManagement && (self || (u.active && (await managers()) <= 1))) return fail(400, self ? "You cannot remove your own management access." : "There must always be one person with management access.");
+        if (ROLES.includes(b.role) && b.role !== u.role) { await q(`UPDATE users SET role = $1 WHERE id = $2`, [b.role, id]); await log(me.name, "user_changed", `${u.name}: ${u.role} to ${b.role}`); }
+        if (str(b.name, 80) && str(b.name, 80) !== u.name) await q(`UPDATE users SET name = $1 WHERE id = $2`, [str(b.name, 80), id]);
+        if (typeof b.active === "boolean" && b.active !== u.active) {
+          await q(`UPDATE users SET active = $1 WHERE id = $2`, [b.active, id]); if (!b.active) await q(`DELETE FROM sessions WHERE user_id = $1`, [id]);
+          await log(me.name, b.active ? "user_added" : "user_removed", `${u.name}${b.active ? ", access restored" : ""}`);
+        }
+        if (b.reset === true) {
+          code = A.tempCode();
+          await q(`UPDATE users SET pass = $1, must_change = true WHERE id = $2`, [await A.hashPassword(code), id]); await q(`DELETE FROM sessions WHERE user_id = $1`, [id]);
+          await q(`DELETE FROM login_attempts WHERE email = (SELECT email FROM users WHERE id = $1)`, [id]);
+          await log(me.name, "password_reset", u.name);
+        }
+        return json({ users: await list(), code });
+      }
+    }
+    return fail(404, "Not found.");
+  } catch (e) {
+    if (e && e.status === 413) return fail(413, "That is too much data in one request.");
+    console.error(e);
+    return fail(500, "Something went wrong on our side. Please try again.");
+  }
+};
+
+// A draft may be half finished, so it is only trimmed, never rejected.
+function cleanDraft(p) {
+  if (!p || !Array.isArray(p.days)) return null;
+  const g = Math.round(+p.guests);
+  return { sid: slug(p.sid), title: str(p.title, 120), start: ISO.test(p.start || "") ? p.start : null,
+    guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), ...(Number.isFinite(+p.rev) ? { rev: +p.rev } : {}),
+    days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: str(d && d.img, 40), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
+      note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}),
+      events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({ id: str(e && e.id, 40) || "e" + i, t: time(e && e.t), e: time(e && e.e), title: str(e && e.title, 120), venue: str(e && e.venue, 80), cat: CATS.includes(e && e.cat) ? e.cat : "ship", note: str(e && e.note, 300) })) })) };
+}
+
+export const config = { path: "/api/*" };
