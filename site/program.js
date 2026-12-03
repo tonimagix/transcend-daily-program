@@ -1,9 +1,10 @@
 /* Transcend Connect daily program. One sailing. The website shows the file named program.js. */
 window.TC_PROGRAM = {
+ "sid": "2026-12-05-magic",
  "title": "The Christmas Spectacular: Markets & Magic on the Rhine",
  "start": "2026-12-05",
  "guests": 53,
- "rev": 1796316156245,
+ "rev": 1796318016256,
  "days": [
   {
    "port": "Frankfurt",

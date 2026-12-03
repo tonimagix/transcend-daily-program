@@ -1,0 +1,16 @@
+{
+  "name": "transcend-daily-program",
+  "private": true,
+  "type": "module",
+  "description": "Transcend Connect daily program: guest app, team workspace, and the server behind them.",
+  "scripts": {
+    "test": "node --test server/test/api.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/database": "latest"
+  },
+  "devDependencies": {
+    "@netlify/database-dev": "latest"
+  },
+  "engines": { "node": ">=20.12.2" }
+}

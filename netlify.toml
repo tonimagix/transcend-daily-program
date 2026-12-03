@@ -1,6 +1,11 @@
-# Netlify reads this file. The site is plain files, so there is nothing to build.
+# Netlify reads this file. The site is plain files. Netlify installs the server packages and applies database changes on every deploy.
 [build]
   publish = "site"
+
+# The server: one function behind /api/, with the database Netlify provides.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
 # The offline helper, the page and the sailing file must always be fetched fresh, so guests get program updates.
 [[headers]]
@@ -15,3 +20,13 @@
   for = "/program.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# Basic protection for every page: no framing by other sites, no guessing of file types, no address leaks to other sites.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Strict-Transport-Security = "max-age=31536000"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

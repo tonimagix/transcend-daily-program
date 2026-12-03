@@ -12,8 +12,9 @@
 .cw-strip .dim{opacity:.72;font-weight:500;letter-spacing:.06em;text-transform:none;font-size:12.5px}
 .cw-strip button{color:#fff;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;text-underline-offset:3px;flex:none}
 .cw-bar{background:var(--butter);height:76px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;padding:0 max(20px,calc((100vw - 1200px)/2 + 40px));box-shadow:0 1px 0 rgba(0,23,61,.14)}
-.cw-bar img{height:34px;width:auto}
-.cw-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:124px;justify-content:start;justify-self:start;margin-left:28px;position:relative;height:76px}
+.cw-bar{grid-template-columns:max-content 1fr auto;gap:18px}
+.cw-bar img{height:34px;width:auto;flex:none}
+.cw-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:98px;justify-content:start;justify-self:start;margin-left:10px;position:relative;height:76px}
 .cw-tabs button{display:grid;place-items:center;font-size:13px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--grey);transition:color .3s var(--soft)}
 .cw-tabs button:hover,.cw-tabs button[aria-current="page"]{color:var(--navy)}
 .cw-tabs .ind{top:auto;bottom:18px;height:2px}
@@ -194,4 +195,73 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
   .er{grid-template-columns:104px minmax(0,1fr)}
   .er .side{opacity:1}
   .cw-pub .st span{display:none}
+}
+
+/* ---------- account, alerts ---------- */
+.cw-acct{display:flex;gap:22px;flex:none;overflow:visible}
+.cw-acct button{text-decoration:none}
+.cw-acct button:hover{text-decoration:underline}
+#cwBell b{display:inline-block;min-width:17px;height:17px;line-height:17px;margin-left:7px;padding:0 4px;background:var(--butter);color:var(--navy);font-size:11px;letter-spacing:0;text-align:center}
+#cwAcct{color:var(--butter)}
+#crew.live .ai{display:none}
+
+/* Sheets opened from the workspace: publish review, alerts, codes. They use the same dialog as the guest app. */
+.cw-list{margin-top:10px;border-top:1px solid var(--line)}
+.cw-list li{padding:11px 0 10px;border-bottom:1px solid var(--line);font-size:16px;line-height:1.4}
+.cw-list li.more{color:var(--grey);font-style:italic}
+.cw-list.warn li{padding-left:16px;box-shadow:inset 3px 0 0 #B8860B}
+.cw-flag{background:var(--butter);padding:14px 18px;font-size:16px;line-height:1.45}
+.cw-ok{font-family:var(--display);font-style:italic;font-size:20px;color:var(--taupe-ink)}
+.cw-alerts{border-top:1px solid var(--line)}
+.cw-alerts li{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.cw-alerts b{display:block;font-weight:500;font-size:16.5px;line-height:1.35}
+.cw-alerts small,.cw-log small{display:block;font-size:14px;line-height:1.4;color:var(--grey);margin-top:3px}
+.cw-log{margin-top:10px;border-top:1px solid var(--line)}
+.cw-log li{display:grid;grid-template-columns:1fr auto;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15.5px;line-height:1.35}
+.cw-log b{font-weight:600}
+.cw-log time{font-size:13.5px;color:var(--grey);white-space:nowrap}
+.cw-code{font-family:var(--sans);font-weight:500;font-size:38px;letter-spacing:.14em;text-align:center;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);user-select:all}
+
+/* ---------- KPIs: tooltips, five headline numbers, follow ups ---------- */
+.rp .facts.five{grid-template-columns:repeat(5,1fr)}
+.rp .facts.five dd{font-size:40px}
+.rp .facts dt{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.tip{position:relative;flex:none;width:17px;height:17px;border-radius:50%;box-shadow:inset 0 0 0 1px #9EA2A8;font:italic 600 11px/17px Georgia,serif;color:var(--grey);text-transform:none;letter-spacing:0;text-align:center}
+.tip::after{content:attr(data-tip);position:absolute;z-index:5;left:-14px;top:26px;width:290px;padding:14px 16px;background:var(--navy);color:#fff;font:400 14.5px/1.45 var(--sans);letter-spacing:0;text-transform:none;text-align:left;white-space:normal;opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .2s,transform .25s var(--ease),visibility .2s;pointer-events:none}
+.tip:hover::after,.tip:focus::after{opacity:1;visibility:visible;transform:none}
+.rp .facts div:nth-child(n+4) .tip::after{left:auto;right:-14px}
+.q small.ok{display:block;font-size:14px;line-height:1.45;color:var(--grey);margin-top:8px}
+.q>.cw-link{margin-top:4px}
+.mx small{display:block;font-weight:400;font-size:13.5px;letter-spacing:0;text-transform:none;color:var(--grey);margin-top:2px}
+.mx.sail td,.mx.sail thead th:not(:first-child){text-align:right}
+.mx.people td.r{text-align:right;white-space:nowrap}
+.mx.people td.r .cw-link{margin-left:20px}
+.mx.people tr.off th,.mx.people tr.off td{color:var(--grey)}
+.mx.people select{width:auto;min-width:150px}
+.pg-form.add{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.8fr)}
+.pg-form.add .field:first-child{grid-column:auto}
+.pg .acts{margin-top:26px}
+
+/* ---------- share: the card with the code ---------- */
+.share{display:grid;grid-template-columns:360px minmax(0,1fr);gap:72px;margin-top:48px;align-items:start}
+.share .card{background:var(--butter);padding:38px 34px 30px;text-align:center}
+.share .card img{height:30px;margin:0 auto 28px}
+.share .qr{background:#fff;padding:18px;aspect-ratio:1;display:grid;place-items:center;font-size:14px;color:var(--grey)}
+.share .qr svg{width:100%;height:100%;display:block}
+.share .qr svg path{fill:var(--navy)}
+.share .t{font-family:var(--display);font-size:30px;line-height:1.1;margin-top:26px}
+.share .s{font-family:var(--display);font-style:italic;font-size:18px;color:var(--taupe-ink);margin-top:6px}
+.share .u{font-size:12px;font-weight:600;letter-spacing:.1em;margin-top:18px;word-break:break-all}
+.share .field input{font-size:16px}
+.share .body+.field{margin-top:18px}
+.share .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.share .h2{margin-top:44px}
+
+@media (max-width:1100px){.share{grid-template-columns:1fr}.rp .facts.five{grid-template-columns:repeat(3,1fr)}.pg-form.add{grid-template-columns:1fr}}
+@media print{
+  .cw-head,.ai,.cw-toast,.rp-top .acts,.tip,.q .cw-link,.install,.tabs{display:none !important}
+  .cw-main{padding-top:0 !important}
+  body.printcard .cw-main>*{visibility:hidden}
+  body.printcard #shCard,body.printcard #shCard *{visibility:visible}
+  body.printcard #shCard{position:fixed;left:50%;top:40px;transform:translateX(-50%);width:110mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
