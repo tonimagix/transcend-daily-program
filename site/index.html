@@ -65,6 +65,9 @@ em{font-style:italic}
 :focus-visible{outline:3px solid var(--navy);outline-offset:2px}
 .caps{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;line-height:1.4}
 .app{max-width:480px;margin:0 auto;min-height:100%;background:#fff;position:relative;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+/* Nothing may stick out sideways, not even for a moment. On a phone, a few pixels of sideways overflow make the
+   whole screen a little bigger than the glass, and the tab bar drops out of view until the movement is over. */
+#view{overflow-x:hidden;overflow-x:clip}
 html[data-big] #view,html[data-big] .sh{zoom:1.15}
 #crew{display:none}
 body.crewmode .app,body.crewmode .tabs{display:none}
@@ -621,7 +624,9 @@ const FONTS = ["400 1em 'Playfair Display'", "italic 400 1em 'Playfair Display'"
 const fontsOf = l => document.fonts && document.fonts.load ? Promise.all(l.map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve();
 /* Photos are fetched and unpacked before they are shown, so a picture never appears half way. */
 const PICS = new Map();
-const pic = key => { let p = PICS.get(key); if (!p){ const im = new Image(); im.src = "img/" + key + ".jpg"; p = (im.decode ? im.decode() : new Promise(r => { im.onload = im.onerror = r; })).then(() => im, () => im); PICS.set(key, p); } return p; };
+const pic = key => { let p = PICS.get(key); if (!p){ const im = new Image(), loaded = new Promise(r => { im.onload = im.onerror = r; }); im.src = "img/" + key + ".jpg";
+    /* ready when the browser has unpacked it. A tab in the background may never report that, so a loaded photo counts as ready a moment later. */
+    p = Promise.race([im.decode ? im.decode().catch(() => {}) : loaded, loaded.then(() => wait(200))]).then(() => im); PICS.set(key, p); } return p; };
 const mins = t => { const [h,m] = String(t).split(":").map(Number); return h*60+(m||0); };
 const fmt = t => { if(!t) return ""; const [h,m] = t.split(":").map(Number); return ((h%12)||12) + ":" + String(m).padStart(2,"0") + (h<12?" AM":" PM"); };
 const dur = m => m >= 60 ? Math.floor(m/60) + (m >= 120 ? " hours" : " hour") + (m%60 ? " " + (m%60) + " min" : "") : m + " min";
@@ -692,10 +697,11 @@ function setPhoto(d, animate){
   shownImg = key;
   /* what is on screen stays until the next picture is ready, then the two cross-fade */
   const put = el => { if (shownImg !== key) return;
+    el.classList.remove("new");
     if (still || (!animate && (st.children.length || document.documentElement.classList.contains("boot")))){ st.replaceChildren(el); return; }
-    el.classList.add("new"); st.appendChild(el); setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 650); };
+    void el.offsetWidth; el.classList.add("new"); st.appendChild(el); setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 650); };
   if (!key){ const el = document.createElement("div"); el.className = "brand"; put(el); return; }
-  pic(key).then(() => { const im = new Image(); im.decoding = "sync"; im.alt = d.port; im.src = "img/" + key + ".jpg"; put(im); });
+  pic(key).then(im => { im.alt = d.port; put(im); });   /* the very picture that was unpacked is the one put on screen */
 }
 /* Changing day: the date strip answers at once. The old day leaves, and the new day arrives together with its photo.
    A redraw of the same day (the clock moving on, a newer program) touches only the lines that changed. */
