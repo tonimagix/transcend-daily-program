@@ -28,5 +28,10 @@ http.createServer(async (rq, rs) => {
     if (!file.startsWith(path.join(root, "site"))) { rs.writeHead(403); rs.end(); return; }
     const data = await readFile(file);
     rs.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" }); rs.end(data);
-  } catch (e) { rs.writeHead(e.code === "ENOENT" ? 404 : 500); rs.end(); }
+  } catch (e) {
+    // Like Netlify: an address that does not exist gets site/404.html, which sends the guest to the daily program.
+    if (e.code !== "ENOENT" && e.code !== "EISDIR") { rs.writeHead(500); rs.end(); return; }
+    const page = await readFile(path.join(root, "site", "404.html")).catch(() => null);
+    rs.writeHead(404, page ? { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } : {}); rs.end(page || undefined);
+  }
 }).listen(port, () => console.log(`Local app on http://localhost:${port}  (setup code: ${process.env.TC_SETUP_CODE})`));
