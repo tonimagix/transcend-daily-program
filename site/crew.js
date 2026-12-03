@@ -6,7 +6,7 @@
 "use strict";
 const TC = window.TC, {esc, fmt, mins, clone, CATS, VENUES, TOPICS, IMGS} = TC;
 const root = document.getElementById("crew");
-const DKEY = "tc-crew-draft-v1";
+const DKEY = "tc-crew-draft-v2";
 const $ = s => root.querySelector(s);
 const uid = () => "u" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
