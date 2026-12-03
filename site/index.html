@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FAE9AC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Transcend">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<title>Transcend Connect Daily Program</title>
+<style>
+/* Transcend's own brand, taken from transcendcruises.com: butter bar, navy ink, display serif with
+   italic accents, small spaced capitals, square photography, hairlines. No cards, no shadows, no radius.
+   Phone first for guests. From 1000px up it becomes a two-column desktop page, not a stretched phone.
+   Built for older eyes: large type, strong contrast, one clear tap target per row. */
+@font-face{font-family:"Playfair Display";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/playfair-display-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Playfair Display";font-weight:400;font-style:italic;font-display:swap;src:url(fonts/playfair-display-latin-400-italic.woff2) format("woff2")}
+@font-face{font-family:"Playfair Display";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/playfair-display-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Montserrat";font-weight:400;font-display:swap;src:url(fonts/montserrat-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Montserrat";font-weight:500;font-display:swap;src:url(fonts/montserrat-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Montserrat";font-weight:600;font-display:swap;src:url(fonts/montserrat-latin-600-normal.woff2) format("woff2")}
+:root{
+  color-scheme: light;
+  --navy:#00173D;      /* brand navy: buttons, bands */
+  --ink:#16293E;       /* brand text navy */
+  --butter:#FAE9AC;    /* brand yellow */
+  --mist:#F1F2F2;      /* brand light grey */
+  --taupe-ink:#75613F; /* brand taupe, darkened so it reads as text */
+  --grey:#55585C;      /* secondary text */
+  --line:#D5D8DC;
+  --display:"SaolDisplay-Regular","Saol Display","Playfair Display",Georgia,serif;
+  --sans:"Gotham","Gotham SSm A","Montserrat","Helvetica Neue",Arial,sans-serif;
+  --ease:cubic-bezier(.32,.72,0,1);
+  --soft:cubic-bezier(.25,.1,.25,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--mist);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:0}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit;touch-action:manipulation}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}
+ol,ul{list-style:none}
+img{display:block;max-width:100%}
+em{font-style:italic}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.caps{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;line-height:1.4}
+.app{max-width:480px;margin:0 auto;min-height:100%;background:#fff;position:relative;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+html[data-big] #view,html[data-big] .sh{zoom:1.15}
+#crew{display:none}
+body.crewmode .app,body.crewmode .tabs{display:none}
+body.crewmode #crew{display:block}
+
+/* Brand bar */
+.bar{position:sticky;top:0;z-index:6;height:60px;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 16px 0 20px;transition:box-shadow .3s}
+.bar.scrolled{box-shadow:0 1px 0 rgba(0,23,61,.16)}
+.bar img{height:28px;width:auto}
+.bar button{height:48px;display:flex;align-items:center;gap:7px;font-size:11.5px;letter-spacing:.1em}
+.bar button b{font-family:var(--display);font-weight:500;font-size:21px;letter-spacing:0;text-transform:none;line-height:1}
+
+/* Days: one underline that slides between dates */
+.days{border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.track{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:relative;min-width:calc(var(--n)*62px)}
+.day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:13px 0 12px;min-height:72px;color:var(--grey);transition:color .35s var(--soft),background .2s}
+.day:active{background:var(--mist)}
+.day .caps{font-size:12px}
+.day .n{font-family:var(--display);font-size:29px;line-height:1.05}
+.day .p{display:none}
+.day[aria-selected="true"]{color:var(--navy)}
+.day.today .caps{color:var(--taupe-ink)}
+.ind{position:absolute;bottom:0;left:0;height:3px;width:calc(100%/var(--n));transform:translateX(calc(var(--i)*100%));transition:transform .38s var(--ease);pointer-events:none}
+.ind::after{content:"";position:absolute;inset:0 20%;background:var(--navy)}
+
+/* Photo: crossfades between ports, drifts slightly on scroll */
+.photo{position:relative;aspect-ratio:758/674;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
+.photo.none{background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.6)),url(img/water.jpg) center/cover}
+.photo.none::before{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:#fff;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.92;z-index:1}
+.photo.none .stack{display:none}
+.stack{position:absolute;inset:-6% 0;will-change:transform}
+.stack img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stack img.new{animation:fade .8s var(--soft)}
+.photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgba(0,23,61,0),rgba(0,23,61,.62));z-index:1}
+.photo .cap{position:absolute;z-index:2;left:20px;right:20px;bottom:16px;display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:12.5px}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes inR{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}}
+@keyframes inL{from{opacity:0;transform:translateX(-32px)}to{opacity:1;transform:none}}
+.in-r{animation:inR .55s var(--ease)}
+.in-l{animation:inL .55s var(--ease)}
+
+/* Title block */
+.pad{padding-left:24px;padding-right:24px}
+.title{padding-top:30px;padding-bottom:26px}
+.title .caps{color:var(--grey)}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(40px,12vw,52px);line-height:1.04;color:var(--ink);margin-top:10px;text-wrap:balance}
+h1 em,.h2 em{color:var(--taupe-ink)}
+.facts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 24px}
+.facts div{padding:15px 0 14px}
+.facts div+div{padding-left:14px;border-left:1px solid var(--line)}
+.facts dt{color:var(--grey);font-size:11.5px;letter-spacing:.1em}
+.facts dd{font-family:var(--display);font-size:23px;line-height:1.2;margin-top:4px;font-variant-numeric:lining-nums;white-space:nowrap}
+html[data-big] .facts{grid-auto-flow:row}
+html[data-big] .facts div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}
+html[data-big] .facts div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+.ticker{background:var(--butter);padding:15px 24px;font-family:var(--display);font-style:italic;font-size:21px;line-height:1.3;text-align:center;font-variant-numeric:lining-nums}
+.note{padding-top:26px;padding-bottom:30px}
+.note p{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.45}
+.note .caps{color:var(--grey);margin-top:12px;display:block}
+
+/* Happening now */
+.nowband{background:var(--navy) url(img/water.jpg) center/cover;position:relative;color:#fff}
+.nowband::before{content:"";position:absolute;inset:0;background:rgba(0,23,61,.78)}
+.nowband>*{position:relative}
+.nowband>.caps{display:flex;align-items:center;gap:10px;color:var(--butter);padding:26px 24px 0}
+.nowband>.caps i{width:8px;height:8px;border-radius:50%;background:var(--butter);animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.now{display:grid;grid-template-columns:1fr 14px;column-gap:14px;align-items:center;width:100%;padding:18px 24px 24px;transition:background .25s}
+.now:active{background:rgba(255,255,255,.08)}
+.now+.now{border-top:1px solid rgba(255,255,255,.2)}
+.now h3{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.12}
+.now .caps{color:rgba(255,255,255,.86);margin-top:6px;display:block}
+.now .chev{color:#fff;opacity:.8}
+.prog{grid-column:1/-1;height:2px;background:rgba(255,255,255,.3);margin:20px 0 10px;position:relative}
+.prog i{position:absolute;left:0;top:-1px;height:4px;background:var(--butter);transform-origin:left}
+.grow .prog i{animation:grow 1.1s .15s var(--ease) both}
+@keyframes grow{from{transform:scaleX(0)}to{transform:none}}
+.now .ends{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;font-size:15px;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+.now .ends b{font-weight:600;color:#fff}
+.quiet{padding:24px;background:var(--mist);font-family:var(--display);font-style:italic;font-size:21px;font-variant-numeric:lining-nums}
+
+/* Program: every row is one large button */
+.h2{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.1;padding:36px 24px 14px}
+.row{display:grid;grid-template-columns:94px 1fr 14px;column-gap:6px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:0 10px;border-top:1px solid var(--line);min-height:76px;transition:background .25s var(--soft)}
+li:last-child>.row{border-bottom:1px solid var(--line)}
+.row:active{background:var(--mist)}
+.row .tm{align-self:start;padding:19px 0;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35}
+.row .tm small{display:block;font-weight:400;font-size:14px;color:var(--grey)}
+.row .what{padding:16px 0 17px;min-width:0}
+.row h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.2}
+.row .caps{color:var(--grey);margin-top:5px;display:block}
+.row .soon{font-family:var(--display);font-style:italic;font-size:18px;color:var(--taupe-ink);margin-top:4px;display:block;font-variant-numeric:lining-nums}
+.chev{width:9px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;color:var(--grey);justify-self:end}
+.row.past h3,.row.past .tm{color:#5E6166}
+.more{display:flex;justify-content:space-between;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:0 10px;min-height:60px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);color:var(--ink);transition:background .25s}
+.more:active{background:var(--mist)}
+.more b{font-family:var(--display);font-weight:400;font-size:28px;line-height:1;transition:transform .5s var(--ease)}
+.more[aria-expanded="true"] b{transform:rotate(45deg)}
+.earlier{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease)}
+.earlier.open{grid-template-rows:1fr}
+.earlier>ol{overflow:hidden;min-height:0}
+.earlier li:first-child>.row{border-top:0}
+
+/* Feedback band */
+.band{background:var(--butter);padding:48px 24px 46px;text-align:center;margin-top:46px}
+.band img{height:36px;margin:0 auto 16px}
+.band h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08}
+.band p{font-size:17px;max-width:28ch;margin:12px auto 26px}
+.btn{display:block;width:100%;min-height:58px;padding:19px 16px 18px;background:var(--navy);color:#fff;text-align:center;font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;transition:transform .25s var(--ease),opacity .2s}
+.btn+.btn{margin-top:12px}
+.btn:active{transform:scale(.98);opacity:.85}
+.btn small{display:block;font-size:13.5px;font-weight:400;letter-spacing:0;text-transform:none;margin-top:4px;opacity:.9}
+.btn.out{background:none;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}
+.form{padding:0 24px 44px;display:flex;flex-direction:column;gap:28px}
+.foot{padding:30px 24px 34px;text-align:center;color:var(--grey);font-size:14px}
+.foot .caps{display:block;margin-bottom:6px}
+.crewlink{display:none}
+
+/* Itinerary */
+.stop{display:grid;grid-template-columns:92px 1fr 14px;gap:16px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:16px 10px;border-top:1px solid var(--line);transition:background .25s}
+.stop:active{background:var(--mist)}
+li:last-child>.stop{border-bottom:1px solid var(--line)}
+.stop .pic{display:block;width:92px;aspect-ratio:1;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
+.stop .pic img{width:100%;height:100%;object-fit:cover}
+.stop .caps{color:var(--grey);display:block;font-size:12px}
+.stop .caps b{font-weight:600;color:var(--ink);background:var(--butter);padding:2px 7px 1px;margin-left:8px}
+.stop h3{font-family:var(--display);font-weight:400;font-size:29px;line-height:1.15;margin:3px 0 2px}
+.stop p{font-size:15px;color:var(--grey);font-variant-numeric:tabular-nums;line-height:1.35}
+.stop.gone img{filter:grayscale(1);opacity:.7}
+.empty{padding:6px 24px 30px}
+.empty p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:24px}
+
+/* Tabs: words, not icons. One line slides to the active tab */
+.tabs{position:fixed;z-index:8;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,480px);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tab{height:64px;display:grid;place-items:center;color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;transition:color .35s var(--soft),background .2s}
+.tab:active{background:var(--mist)}
+.tab[aria-current="page"]{color:var(--navy)}
+.tabs .ind{top:-1px;bottom:auto}
+.tabs .ind::after{inset:0 18%}
+
+/* Sheet: slides up, drags down, closes the way it came */
+dialog{border:0;padding:0;margin:auto auto 0;width:min(100%,480px);max-width:100%;max-height:94dvh;background:#fff;color:var(--ink);overflow:auto;overscroll-behavior:contain}
+dialog[open]{animation:up .55s var(--ease)}
+dialog.closing{animation:down .4s var(--ease) forwards}
+dialog::backdrop{background:rgba(0,23,61,.55);animation:fade .4s var(--soft);transition:opacity .35s var(--soft)}
+dialog.closing::backdrop{opacity:0}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes down{from{transform:translateY(var(--dy,0px))}to{transform:translateY(100%)}}
+@keyframes pop{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes out{to{opacity:0;transform:translateY(10px)}}
+.sh-top{position:sticky;top:0;z-index:2;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 24px;height:60px;touch-action:none;cursor:grab}
+.sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(0,23,61,.28)}
+.sh-top button{height:48px;padding:0 12px;display:flex;align-items:center;gap:9px}
+.sh-top button svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;fill:none}
+.sh{padding:30px 24px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:26px;animation:rise .5s .05s var(--ease) both}
+.sh h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08}
+.sh .lede{font-size:17px;color:var(--grey);margin-top:8px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.lg{color:var(--ink)}
+.field input,.field select,.field textarea{border:0;border-bottom:1.5px solid var(--ink);padding:10px 0 11px;background:none;width:100%;font-size:19px;min-height:50px;-webkit-appearance:none;appearance:none;transition:border-color .2s}
+.field input::placeholder,.field textarea::placeholder{color:#74777C}
+.field input:focus,.field select:focus,.field textarea:focus{outline:0;border-bottom-width:3px;padding-bottom:9.5px}
+.field textarea{min-height:84px;resize:vertical}
+.stars{display:flex;justify-content:space-between;margin-top:10px}
+.stars button{flex:1;height:64px;display:grid;place-items:center}
+.stars svg{width:min(52px,92%);height:auto;aspect-ratio:1;fill:#fff;stroke:var(--navy);stroke-width:1.15;stroke-linejoin:round;transition:fill .28s var(--soft),transform .4s var(--ease)}
+.stars button.on svg{fill:var(--navy)}
+.stars button:active svg{transform:scale(.86)}
+.ends2{display:flex;justify-content:space-between;font-size:15px;color:var(--grey);margin-top:6px;padding:0 4px}
+.word{font-family:var(--display);font-style:italic;font-size:22px;text-align:center;min-height:34px;margin-top:6px;color:var(--taupe-ink)}
+.word span{display:inline-block;animation:rise .4s var(--ease)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.opts button{min-height:60px;padding:14px 12px;font-size:16px;font-weight:500;line-height:1.3;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .3s var(--soft),color .3s var(--soft),box-shadow .3s}
+.opts button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
+.err{color:#8C2417;font-size:16px;font-weight:600;min-height:1.4em;text-align:center;margin:-8px 0}
+.err.in{min-height:0;margin:10px 0 0;text-align:left;scroll-margin:120px}
+.kv{border-top:1px solid var(--line)}
+.kv div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:15px 0;border-bottom:1px solid var(--line)}
+.kv dt{color:var(--grey)}
+.kv dd{font-family:var(--display);font-size:22px;line-height:1.3;text-align:right;font-variant-numeric:lining-nums}
+.say{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.45}
+.done{text-align:center;padding:70px 24px 60px}
+.done img{height:58px;margin:0 auto 22px;animation:bloom 1s var(--ease)}
+@keyframes bloom{from{opacity:0;transform:scale(.6) rotate(-40deg)}to{opacity:1;transform:none}}
+.done h2{font-family:var(--display);font-weight:400;font-size:46px;line-height:1.08}
+.done p{font-family:var(--display);font-style:italic;font-size:22px;margin:10px 0 34px;color:var(--taupe-ink)}
+
+/* ---------- Desktop: a real two-column page ---------- */
+@media (min-width:1000px){
+  body{background:#fff}
+  .app{max-width:none;padding-bottom:0}
+  .bar{height:76px;padding:0 max(40px,calc((100vw - 1200px)/2 + 40px))}
+  .bar img{height:34px}
+  .bar button{font-size:12px}
+  .tabs{top:0;bottom:auto;width:440px;height:76px;background:none;border:0;padding:0}
+  .tab{height:76px;font-size:13px;letter-spacing:.13em}
+  .tab:hover{color:var(--navy)}
+  .tab:active{background:none}
+  .tabs .ind{top:auto;bottom:18px;height:2px}
+  .tabs .ind::after{inset:0 24%}
+  .days{border-bottom:1px solid var(--line)}
+  .track{max-width:1120px;margin:0 auto}
+  .day{padding:20px 0 18px;min-height:0;gap:2px;cursor:pointer}
+  .day:hover{color:var(--navy)}
+  .day .n{font-size:34px}
+  .day .p{display:block;font-size:14px;margin-top:2px}
+  .dayGrid{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;grid-template-rows:auto auto 1fr;grid-template-areas:"t t" "p b" "g b";max-width:1200px;margin:0 auto;padding:52px 40px 0;align-items:start}
+  #dayTitle{grid-area:t} .photo{grid-area:p} #glance{grid-area:g} #dayBody{grid-area:b}
+  .dayGrid .pad{padding-left:0;padding-right:0}
+  .dayGrid .title{padding:0 0 40px}
+  .dayGrid .facts{margin:0;border-top:0}
+  .dayGrid h1{font-size:68px;margin-top:12px}
+  #dayBody .ticker{margin-bottom:0}
+  #dayBody .h2{padding:44px 0 16px;font-size:36px}
+  #dayBody>.h2:first-child{padding-top:0}
+  #dayBody .nowband+.h2,#dayBody .ticker+.h2{padding-top:44px}
+  .now{padding:20px 28px 26px}
+  .nowband>.caps{padding:28px 28px 0}
+  .row,.more{width:100%;margin:0;padding:0 14px}
+  .row{grid-template-columns:120px 1fr 14px}
+  .row:hover,.more:hover,.stop:hover{background:var(--mist)}
+  .now:hover{background:rgba(255,255,255,.08)}
+  .band{margin-top:90px;padding:76px 24px 72px}
+  .band h2{font-size:46px}
+  .band p{max-width:40ch;font-size:18px}
+  .band .btn,.done .btn{width:360px;margin-left:auto;margin-right:auto}
+  .btn:hover{opacity:.9}
+  .foot{padding:36px 24px 40px;display:flex;justify-content:center;gap:28px;align-items:baseline}
+  .foot .caps{display:inline;margin:0}
+  .crewlink{display:inline;color:#8A8D92;font-size:13px;text-decoration:underline;text-underline-offset:4px}
+  .routewrap{max-width:1200px;margin:0 auto;padding:40px 40px 0}
+  .routewrap .title{padding:24px 0 40px;text-align:center}
+  .routewrap h1{font-size:60px}
+  .stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:40px 32px}
+  .stop{display:block;width:100%;margin:0;padding:0 0 18px;border:0}
+  li:last-child>.stop{border:0}
+  .stop .pic{width:100%;margin-bottom:16px}
+  .stop .chev{display:none}
+  .stop h3{font-size:32px}
+  .stop:hover{background:none}
+  .stop:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+  #p-feedback>*{max-width:640px;margin-left:auto;margin-right:auto}
+  #p-feedback .title{padding-top:64px}
+  #p-feedback h1{font-size:60px}
+  #p-feedback .form{padding-bottom:90px}
+  .stars{justify-content:flex-start;gap:6px}
+  .stars button{flex:0 0 72px;cursor:pointer}
+  .ends2{max-width:384px}
+  .word{text-align:left}
+  dialog{margin:auto;width:560px;max-height:86dvh}
+  dialog[open]{animation:pop .4s var(--ease)}
+  dialog.closing{animation:out .25s var(--soft) forwards}
+  .sh-top{cursor:default}
+  .sh-top::before{display:none}
+  .sh{padding:36px 36px 40px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button></header>
+  <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section></main>
+  <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
+    <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="feedback">Feedback</button><i class="ind"></i>
+  </nav>
+</div>
+<div id="crew"></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<!-- Netlify Forms reads this hidden form at deploy time so guest feedback lands in the Netlify dashboard -->
+<form name="feedback" data-netlify="true" netlify-honeypot="bot-field" hidden><input name="bot-field"><input name="rating"><input name="topic"><textarea name="comments"></textarea><input name="port"><input name="day"></form>
+
+<script>
+const CATS = {dining:"Dining", ashore:"Ashore", show:"Entertainment", wellness:"Wellness", meet:"Sessions", ship:"On board"};
+const VENUES = ["Riverstone Restaurant","Manhattan","Mario's","Vine Lounge","Aft Lounge","The Forum","The Salon","The Parlor","The Workshop","The Studio","Wellness and Fitness","Sun Deck","Reception","Gangway"];
+const TOPICS = ["Food and dining","Stateroom and cleanliness","Service and crew","Excursions","Entertainment","Something else"];
+const WORDS = ["","Poor","Fair","Good","Very good","Exceptional"];
+const TABS = ["program","route","feedback"];
+const IMGS = ["amsterdam","basel","cochem","cologne","strasbourg"];
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
+const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M1 1l7 7-7 7"/></svg>';
+const PINS = {"2026":"ship", "3030":"management", "4040":"executive"}, KEY = "tc-daily-program-v4";  /* prototype only: the live version uses personal logins */
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let n = 0;
+const ev = (t, e, title, venue, cat, note) => ({id:"e"+(++n), t, e, title, venue, cat, note: note || ""});
+/* start:null means "day 1 was yesterday", so the sample always has a live today. Crew sets a real date. */
+function sample(){ n = 0; return { title:"Rhine sample charter", start:null, guests:112, days: [
+ { port:"Amsterdam", country:"Netherlands", img:"amsterdam", arrive:"", aboard:"17:30", depart:"18:00",
+   note:"Welcome aboard. Settle in, meet your team and join us on the Sun Deck for the sail away.",
+   events:[
+    ev("15:00","17:00","Embarkation","Reception","ship","Your luggage goes straight to your stateroom."),
+    ev("15:00","17:00","Welcome bites","Vine Lounge","dining","Light lunch and drinks while your stateroom is prepared."),
+    ev("17:30","17:50","Safety briefing","The Forum","ship","All guests, please. It takes 20 minutes."),
+    ev("18:00","18:45","Sail away","Sun Deck","show","Sparkling wine as we leave Amsterdam."),
+    ev("19:00","21:00","Welcome dinner","Riverstone Restaurant","dining","Open seating."),
+    ev("21:15","23:00","Live piano","Vine Lounge","show","")
+ ]},
+ { port:"Cologne", country:"Germany", img:"cologne", arrive:"08:00", aboard:"17:30", depart:"18:00",
+   note:"We dock a short walk from the cathedral. Wear walking shoes, the old town is cobbled.",
+   events:[
+    ev("06:30","07:15","Morning stretch","Wellness and Fitness","wellness","All levels. Mats provided."),
+    ev("07:00","09:30","Breakfast","Riverstone Restaurant","dining","Buffet station plus hot dishes from the kitchen."),
+    ev("09:00","10:15","Opening session","The Forum","meet","Doors open at 8:45 AM."),
+    ev("10:30","12:30","Old town and cathedral walk","Gangway","ashore","Meet your guide at the gangway. Headsets provided."),
+    ev("12:30","14:00","Lunch","Riverstone Restaurant","dining",""),
+    ev("14:00","17:00","Free time ashore","Gangway","ashore","Reception has maps and local tips."),
+    ev("15:00","16:00","Afternoon tea","Vine Lounge","dining","Cakes, scones and a full tea menu."),
+    ev("17:30","17:45","All aboard","Gangway","ship","We sail for Cochem at 6:00 PM."),
+    ev("18:15","18:45","Port talk: Cochem","Vine Lounge","show","What to expect tomorrow, from your cruise director."),
+    ev("19:00","21:00","Dinner","Riverstone Restaurant","dining","Specialty dining tonight in Manhattan and Mario's. Sign up at Reception."),
+    ev("21:30","23:30","Silent disco","The Forum","show","Three channels. Pick up your headphones at the door.")
+ ]},
+ { port:"Cochem", country:"Germany", img:"cochem", arrive:"10:00", aboard:"17:30", depart:"18:00",
+   note:"We sail the Moselle valley this morning. The best views of the vineyards are from the Sun Deck.",
+   events:[
+    ev("07:00","09:30","Breakfast","Riverstone Restaurant","dining",""),
+    ev("08:00","10:00","Moselle valley sailing","Sun Deck","show","Commentary, blankets and hot drinks on deck."),
+    ev("10:30","12:30","Reichsburg castle visit","Gangway","ashore","A shuttle takes you up the hill."),
+    ev("12:30","14:00","Lunch","Riverstone Restaurant","dining",""),
+    ev("14:30","16:00","Breakout rooms open","The Workshop","meet",""),
+    ev("15:00","16:00","Moselle wine tasting","The Salon","dining","Rieslings from the slopes around us."),
+    ev("19:00","21:00","Dinner","Riverstone Restaurant","dining",""),
+    ev("21:15","23:15","Movie night","The Forum","show","Popcorn at the door.")
+ ]},
+ { port:"Strasbourg", country:"France", img:"strasbourg", arrive:"08:00", aboard:"17:30", depart:"18:00",
+   note:"Half-timbered houses, canals and the best tarte flambée on the river. Take your time today.",
+   events:[
+    ev("06:30","07:15","Morning yoga","Sun Deck","wellness","Moves to Wellness and Fitness if it rains."),
+    ev("07:00","09:30","Breakfast","Riverstone Restaurant","dining",""),
+    ev("09:30","12:00","Petite France walking tour","Gangway","ashore",""),
+    ev("12:30","14:00","Lunch","Riverstone Restaurant","dining",""),
+    ev("14:30","15:30","Closing session","The Forum","meet",""),
+    ev("16:00","17:00","Coffee tasting","Aft Lounge","dining",""),
+    ev("18:30","19:00","Farewell cocktail","Vine Lounge","show","A toast with your captain and crew."),
+    ev("19:00","21:30","Gala dinner","Riverstone Restaurant","dining","Dress up if you like."),
+    ev("21:45","23:30","Live band","Vine Lounge","show","")
+ ]},
+ { port:"Basel", country:"Switzerland", img:"basel", arrive:"07:00", aboard:"", depart:"",
+   note:"Thank you for sailing with us. Please leave your luggage outside your stateroom by 7:00 AM.",
+   events:[
+    ev("06:30","09:00","Breakfast","Riverstone Restaurant","dining",""),
+    ev("07:00","07:15","Luggage collection","Reception","ship","Tagged bags outside your stateroom door."),
+    ev("08:00","09:30","Disembarkation","Gangway","ship","Transfers leave by group. Reception has your time.")
+ ]}
+]};}
+
+/* ---------- Data: what guests see (program) and what they send back (feedback) ---------- */
+const clone = o => JSON.parse(JSON.stringify(o));
+let program = sample(), feedback = [];
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.program && Array.isArray(s.program.days)) program = s.program; if (s && Array.isArray(s.feedback)) feedback = s.feedback; } catch(e){}
+const cache = () => { try { localStorage.setItem(KEY, JSON.stringify({program, feedback})); } catch(e){} };
+let big = false; try { big = localStorage.getItem(KEY+"-big") === "1"; } catch(e){}
+const store = {db:null, shared:false}, listeners = [];
+const notify = what => listeners.forEach(f => { try { f(what); } catch(e){} });
+
+const $ = s => document.querySelector(s);
+const app = $("#app"), view = $("#view"), P = {program:$("#p-program"), route:$("#p-route"), feedback:$("#p-feedback")};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mins = t => { const [h,m] = String(t).split(":").map(Number); return h*60+(m||0); };
+const fmt = t => { if(!t) return ""; const [h,m] = t.split(":").map(Number); return ((h%12)||12) + ":" + String(m).padStart(2,"0") + (h<12?" AM":" PM"); };
+const dur = m => m >= 60 ? Math.floor(m/60) + (m >= 120 ? " hours" : " hour") + (m%60 ? " " + (m%60) + " min" : "") : m + " min";
+const nowM = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
+const midnight = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const startOf = p => { if (p.start && /^\d{4}-\d{2}-\d{2}$/.test(p.start)){ const [y,m,d] = p.start.split("-").map(Number); return new Date(y, m-1, d); } const d = midnight(); d.setDate(d.getDate()-1); return d; };
+const dateFor = (p, i) => { const d = startOf(p); d.setDate(d.getDate()+i); return d; };
+const dateOf = i => dateFor(program, i);
+const dstr = (i, o) => dateOf(i).toLocaleDateString("en-US", o);
+const todayIdx = () => { const i = Math.round((midnight() - startOf(program)) / 864e5); return i >= 0 && i < program.days.length ? i : -1; };
+const endOf = e => e.e ? mins(e.e) : mins(e.t) + 45;
+const sorted = d => [...d.events].sort((a,b) => mins(a.t) - mins(b.t));
+const find = id => { for (const [i,d] of program.days.entries()) { const e = d.events.find(x => x.id === id); if (e) return [e,i]; } return [null,-1]; };
+const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = String(d.port||"").toLowerCase().trim(); return IMGS.includes(k) ? k : null; };
+
+let T = todayIdx(), sel = T >= 0 ? T : 0, tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
+
+function ticker(d){
+  const m = nowM(), next = program.days[sel+1];
+  if (d.arrive && m < mins(d.arrive)) return `We arrive in ${esc(d.port)} in ${dur(mins(d.arrive)-m)}`;
+  if (d.aboard && m < mins(d.aboard)) return `All aboard in ${dur(mins(d.aboard)-m)}`;
+  if (d.depart && m < mins(d.depart)) return `We sail in ${dur(mins(d.depart)-m)}`;
+  if (d.depart && next) return `Now sailing to ${esc(next.port)}`;
+  return "";
+}
+function row(e, cls, extra){
+  return `<li><button class="row ${cls||""}" data-act="open" data-id="${esc(e.id)}">
+    <span class="tm">${fmt(e.t)}${e.e?`<small>to ${fmt(e.e)}</small>`:""}</span>
+    <span class="what"><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span>${extra||""}</span>${CHEV}</button></li>`;
+}
+function titleHTML(){
+  const d = program.days[sel], isToday = sel === T;
+  const lead = isToday ? "Today in" : T >= 0 && sel === T+1 ? "Tomorrow in" : T >= 0 && sel === T-1 ? "Yesterday in" : dstr(sel,{weekday:"long"}) + " in";
+  return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${lead} <em>${esc(d.port)}</em></h1></div>`;
+}
+function glanceHTML(){
+  const d = program.days[sel], facts = [["Arrive",d.arrive],["All aboard",d.aboard],["Depart",d.depart]].filter(f => f[1]);
+  return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "")
+    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p><span class="caps">Your cruise director</span></div>` : "");
+}
+function bodyHTML(){
+  const d = program.days[sel], all = sorted(d), m = nowM(), isToday = sel === T;
+  const st = e => !isToday ? "" : endOf(e) <= m ? "past" : mins(e.t) <= m ? "now" : "";
+  const now = all.filter(e => st(e) === "now"), past = all.filter(e => st(e) === "past"), rest = isToday ? all.filter(e => st(e) === "") : all;
+  const tk = isToday ? ticker(d) : "";
+  let h = tk ? `<div class="ticker">${tk}</div>` : "";
+  if (isToday && now.length) h += `<section class="nowband"><span class="caps"><i></i>Happening now</span>${now.map(e => { const s = mins(e.t), en = endOf(e), p = Math.min(100, Math.max(2, (m-s)/(en-s)*100));
+      return `<button class="now" data-act="open" data-id="${esc(e.id)}"><span><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span></span>${CHEV}<div class="prog"><i style="width:${p.toFixed(1)}%"></i></div><div class="ends"><span>Started ${fmt(e.t)}</span><span>Ends in <b>${dur(en-m)}</b></span></div></button>`; }).join("")}</section>`;
+  if (!all.length) return h + `<h2 class="h2">The <em>program</em></h2><div class="empty"><p>Your onboard team is putting this day together.</p></div>`;
+  const periods = [["morning",0,720],["afternoon",720,1080],["evening",1080,1441]];
+  let first = isToday;
+  for (const [name,a,b] of periods){
+    const rows = rest.filter(e => mins(e.t)>=a && mins(e.t)<b); if (!rows.length) continue;
+    h += `<h2 class="h2">${isToday?"This":"The"} <em>${name}</em></h2><ol>${rows.map(e => { const x = first ? `<span class="soon">Starts in ${dur(mins(e.t)-m)}</span>` : ""; first = false; return row(e,"",x); }).join("")}</ol>`;
+  }
+  if (isToday && !rest.length && !now.length) h += `<div class="quiet">That is today's program. Tomorrow's is ready when you are.</div>`;
+  if (past.length) h += `<div style="height:30px"></div><button class="more caps" data-act="earlier" aria-expanded="${showEarlier}"><span>Earlier today (${past.length})</span><b>+</b></button><div class="earlier ${showEarlier?"open":""}" id="earlier"><ol>${past.map(e => row(e,"past")).join("")}</ol></div>`;
+  return h;
+}
+function setPhoto(d, animate){
+  const st = $("#stack"), key = imgOf(d), box = $("#photo");
+  $("#capL").textContent = d.port + (d.country ? ", " + d.country : ""); $("#capR").textContent = "Day " + (sel+1) + " of " + program.days.length;
+  box.classList.toggle("none", !key);
+  if (key === shownImg && (st.children.length || !key)) return;
+  shownImg = key;
+  if (!key){ st.replaceChildren(); return; }
+  const im = new Image(); im.src = "img/" + key + ".jpg"; im.alt = d.port;
+  if (!animate || still || !st.children.length){ st.replaceChildren(im); return; }
+  im.className = "new"; st.appendChild(im);
+  setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 850);
+}
+function fillDay(dir){
+  const d = program.days[sel], tr = $("#track"), ti = $("#dayTitle"), g = $("#glance"), body = $("#dayBody");
+  tr.style.setProperty("--i", sel);
+  tr.querySelectorAll(".day").forEach((b,i) => { b.setAttribute("aria-selected", i === sel); if (i === sel){ const nav = $("#days"); if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({left: b.offsetLeft - (nav.clientWidth - b.offsetWidth)/2, behavior: dir === null || still ? "auto" : "smooth"}); } });
+  setPhoto(d, dir !== null);
+  ti.className = g.className = body.className = "";
+  ti.innerHTML = titleHTML(); g.innerHTML = glanceHTML(); body.innerHTML = bodyHTML();
+  if (dir !== null && !still){ void body.offsetWidth; const c = dir > 0 ? "in-r" : dir < 0 ? "in-l" : ""; ti.className = g.className = c; body.className = c + " grow"; }
+}
+function programShell(){
+  return `<nav class="days" id="days" role="tablist" aria-label="Cruise days"><div class="track" id="track" style="--n:${program.days.length};--i:${sel}">${program.days.map((x,i) => `<button class="day ${i===T?"today":""}" role="tab" data-act="day" data-i="${i}" aria-label="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}, ${esc(x.port)}"><span class="caps">${i===T?"Today":dstr(i,{weekday:"short"})}</span><span class="n">${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`).join("")}<i class="ind"></i></div></nav>
+    <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack"></div><div class="cap caps"><span id="capL"></span><span id="capR"></span></div></div><div id="dayTitle"></div><div id="glance"></div><div id="dayBody"></div></div>
+    <section class="band"><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
+      <button class="btn" data-act="tab" data-t="feedback">Share feedback<small>Rate your experience in a few taps</small></button></section>
+    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
+}
+function feedbackView(){
+  if (fbDone) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p>Your onboard team has it now.</p><button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
+  pick = {topic:null, rating:0};
+  return `<div class="title pad"><span class="caps">Your onboard team reads every one</span><h1>How are we <em>doing?</em></h1></div>
+    <div class="form">
+    <div><span class="caps lg">1. Tap your rating</span><div class="stars" role="group" aria-label="Rating from 1 to 5 stars">${[1,2,3,4,5].map(v=>`<button data-act="rate" data-v="${v}" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word"></p><p class="err in" id="e-rating" role="alert"></p></div>
+    <div><span class="caps lg">2. What is it about?</span><div class="opts">${TOPICS.map(t=>`<button aria-pressed="false" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
+    <div class="field"><label class="caps" for="fbText">3. Tell us more, if you like</label><textarea id="fbText" placeholder="Type here"></textarea></div>
+    <button class="btn" data-act="sendfb">Send feedback</button></div>`;
+}
+function routeView(){
+  const days = program.days;
+  return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days.at(-1).port)}</span><h1>Your <em>itinerary</em></h1></div>
+    <ol class="stops">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d);
+      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="goto" data-i="${i}"><span class="pic">${k?`<img src="img/${k}.jpg" alt="" loading="lazy">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h3>${esc(d.port)}</h3><p>${esc(d.country)}${tm?"<br>"+tm:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
+    <div class="foot"><span>Choose a port to see its program.</span></div>`;
+}
+function chrome(){
+  const t = $("#tabs"); t.style.setProperty("--i", TABS.indexOf(tab));
+  t.querySelectorAll(".tab").forEach(b => b.dataset.t === tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
+  for (const k of TABS) P[k].hidden = k !== tab;
+  document.documentElement.toggleAttribute("data-big", big);
+  $("#sizeBtn").setAttribute("aria-pressed", big); $("#sizeBtn span").textContent = big ? "Smaller text" : "Larger text";
+}
+/* Every page is built once and stays in place, so moving between pages is instant. */
+function buildProgram(){ T = todayIdx(); if (sel >= program.days.length) sel = program.days.length - 1; P.program.innerHTML = programShell(); shownImg = null; fillDay(null); }
+function buildAll(){ buildProgram(); P.route.innerHTML = routeView(); P.feedback.innerHTML = feedbackView(); chrome(); }
+function refresh(){ const y = scrollY; buildProgram(); P.route.innerHTML = routeView(); chrome(); scrollTo(0, y); }
+function goTab(t){ if (t === tab) return; if (t === "feedback" && fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); } tab = t; chrome(); scrollTo(0,0); }
+function goDay(i){ if (i < 0 || i >= program.days.length || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); }
+
+/* ---------- Sheets ---------- */
+const dlg = $("#dlg");
+const open = (label, html) => { dlg.innerHTML = `<div class="sh-top"><span class="caps">${label}</span><button class="caps" data-act="close">Close<svg viewBox="0 0 13 13" aria-hidden="true"><path d="M1 1l11 11M12 1L1 12"/></svg></button></div><div class="sh">${html}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
+let closing = false;
+function close(dy){
+  if (!dlg.open || closing) return;
+  dlg.style.transition = dlg.style.transform = "";
+  if (still){ dlg.close(); return; }
+  closing = true; dlg.style.setProperty("--dy", (dy||0) + "px"); dlg.classList.add("closing");
+  setTimeout(() => { dlg.close(); dlg.classList.remove("closing"); closing = false; }, 400);
+}
+dlg.addEventListener("cancel", e => { e.preventDefault(); close(); });
+dlg.addEventListener("click", e => { if (e.target === dlg) close(); });
+let drag = null;
+dlg.addEventListener("pointerdown", e => { const top = e.target.closest(".sh-top"); if (!top || e.target.closest("button") || closing || innerWidth >= 1000) return; drag = {y:e.clientY, t:performance.now(), dy:0}; top.setPointerCapture(e.pointerId); dlg.style.transition = "none"; });
+dlg.addEventListener("pointermove", e => { if (!drag) return; drag.dy = Math.max(0, e.clientY - drag.y); dlg.style.transform = `translateY(${drag.dy}px)`; });
+const endDrag = () => { if (!drag) return; const dy = drag.dy, v = dy / Math.max(1, performance.now() - drag.t), far = dy > 120 || (dy > 40 && v > .5); drag = null;
+  if (far) close(dy); else { dlg.style.transition = "transform .45s cubic-bezier(.32,.72,0,1)"; dlg.style.transform = ""; } };
+dlg.addEventListener("pointerup", endDrag); dlg.addEventListener("pointercancel", endDrag);
+const clearErr = () => document.querySelectorAll(".err").forEach(e => e.textContent = "");
+const fail = (m, id) => { clearErr(); const e = $("#" + (id || "err")); e.textContent = m; (id ? e.parentElement : e).scrollIntoView({block: id ? "center" : "nearest", behavior: still ? "auto" : "smooth"}); };
+
+function eventSheet(id){
+  const [e,i] = find(id); if (!e) return;
+  open(CATS[e.cat] || "On board", `<h2 id="dlgTitle">${esc(e.title)}</h2>
+    <dl class="kv"><div><dt class="caps">When</dt><dd>${dstr(i,{weekday:"long"})}<br>${fmt(e.t)}${e.e?" to "+fmt(e.e):""}</dd></div><div><dt class="caps">Where</dt><dd>${esc(e.venue)}</dd></div></dl>
+    ${e.note?`<p class="say">${esc(e.note)}</p>`:""}<button class="btn out" data-act="close">Close</button>`);
+}
+function pinSheet(){
+  open("Team", `<div><h2 id="dlgTitle">Team <em>sign in</em></h2><p class="lede">Enter your PIN. In this prototype the PIN decides your access: 2026 ship team, 3030 management, 4040 executive.</p></div>
+    <div class="field"><label class="caps" for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"></div>
+    <p class="err" id="err" role="alert"></p><button class="btn" data-act="signin">Sign in</button>`);
+  $("#pin").focus();
+}
+
+/* ---------- Crew workspace: loaded only after sign in, guests never download it ---------- */
+let crewLoad = null;
+const loadCrew = () => crewLoad || (crewLoad = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "crew.css"; document.head.appendChild(l); const s = document.createElement("script"); s.src = "crew.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
+async function enterCrew(role){ try { await loadCrew(); window.TC.role = role; document.body.classList.add("crewmode"); scrollTo(0,0); window.TC.crewStart(); } catch(e){ crewLoad = null; } }
+function publish(p){ program = clone(p); cache(); pushProgram(); buildAll(); notify("program"); }
+let writing = false, pending = null;
+async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
+  while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
+window.TC = { role:"ship", get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS,
+  on: f => listeners.push(f), exit(){ document.body.classList.remove("crewmode"); if (location.hash === "#crew") history.replaceState(null, "", location.pathname + location.search); buildAll(); scrollTo(0,0); } };
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]"); if (!b || b.closest("#crew")) return;
+  const a = b.dataset.act;
+  if (a==="day") goDay(+b.dataset.i);
+  else if (a==="tab") goTab(b.dataset.t);
+  else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); }
+  else if (a==="goto"){ sel = +b.dataset.i; showEarlier = false; fillDay(null); goTab("program"); }
+  else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
+  else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); }
+  else if (a==="close") close();
+  else if (a==="open") eventSheet(b.dataset.id);
+  else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => s.classList.toggle("on", i < pick.rating)); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr(); }
+  else if (a==="pick"){ pick[b.dataset.g] = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o===b)); clearErr(); }
+  else if (a==="sendfb"){
+    if (!pick.rating) return fail("Please tap a star to rate.", "e-rating");
+    if (!pick.topic) return fail("Please choose what it is about.", "e-topic");
+    const di = T >= 0 ? T : sel;
+    sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim().slice(0,2000), port:program.days[di].port, day:di+1, ts:Date.now()});
+    fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0);
+  }
+  else if (a==="crew") pinSheet();
+  else if (a==="signin"){ const role = PINS[$("#pin").value.trim()]; if (role){ close(); enterCrew(role); } else fail("That PIN is not right. Please try again."); }
+});
+dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "pin"){ e.preventDefault(); dlg.querySelector('[data-act="signin"]').click(); } });
+
+/* Feedback goes to the shared store when there is one, and to Netlify Forms on the live site. */
+const LIVE = location.protocol === "https:" && !/claude|anthropic/.test(location.hostname);
+function sendFeedback(f){
+  if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
+  else { feedback.push(f); cache(); notify("feedback"); }
+  if (LIVE) try { fetch("/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams({"form-name":"feedback", rating:String(f.rating), topic:f.topic, comments:f.text, port:f.port, day:String(f.day)}).toString()}).catch(() => {}); } catch(e){}
+}
+/* Shared store: the crew publishes on a laptop, every open phone updates by itself. */
+(async () => { try {
+  if (!window.claude || !claude.use) return; const db = await claude.use("db"); if (!db) return; store.db = db; notify("sync");
+  db.doc("app/program").onSnapshot(s => { if (!s.exists) return; const d = s.data(); if (!d || !Array.isArray(d.days) || !d.days.length) return; store.shared = true;
+    if (JSON.stringify(d) === JSON.stringify(program)) return; program = clone(d); cache(); if (!document.body.classList.contains("crewmode")) { const y = scrollY; buildAll(); scrollTo(0, y); } notify("program"); }, () => {});
+  db.collection("feedback").orderBy("ts","desc").limit(800).onSnapshot(q => { feedback = q.docs.map(x => Object.assign({id:x.id}, x.data())); notify("feedback"); }, () => {});
+} catch(e){} })();
+try { if (LIVE && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e){}
+
+/* Swipe left or right on the program to change day */
+let sw = null;
+view.addEventListener("touchstart", e => { sw = e.touches.length === 1 && !e.target.closest(".days") ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : null; }, {passive:true});
+view.addEventListener("touchend", e => { if (!sw || tab !== "program" || dlg.open) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; sw = null;
+  if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 2) goDay(sel + (dx < 0 ? 1 : -1)); }, {passive:true});
+/* The photo drifts slower than the page on phones; the bar gains a hairline once you scroll */
+let tick = false;
+addEventListener("scroll", () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; const y = scrollY;
+  $("#bar").classList.toggle("scrolled", y > 4);
+  const st = $("#stack"); if (st && !still) st.style.transform = innerWidth < 1000 && y < 700 ? `translate3d(0,${(y * .22).toFixed(1)}px,0)` : ""; }); }, {passive:true});
+addEventListener("hashchange", () => { if (location.hash === "#crew" && !document.body.classList.contains("crewmode")) pinSheet(); });
+
+buildAll();
+if (location.hash === "#crew") pinSheet();
+setInterval(() => { if (!dlg.open && !drag && tab === "program" && !document.body.classList.contains("crewmode")){ if (todayIdx() !== T) refresh(); else if (sel === T){ const y = scrollY; fillDay(null); scrollTo(0, y); } } }, 30000);
+</script>
+</body>
+</html>
