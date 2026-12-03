@@ -127,7 +127,8 @@ export default async (req, context) => {
     if (path === "workspace" && m === "GET") {
       const p = await latest(), d = editor ? await one(`SELECT draft, ver, updated_name AS "by", updated_at AS "at" FROM drafts WHERE id = 1`) : null;
       const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
-      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [p ? p.sid : ""]);
+      // Before the first publish the app still runs on the sailing file, so the browser says which sailing it shows.
+      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [slug(url.searchParams.get("sid")) || (p ? p.sid : "")]);
       return json({ user: A.publicUser(me), ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
         activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });

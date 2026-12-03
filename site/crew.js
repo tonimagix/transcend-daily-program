@@ -18,18 +18,18 @@ const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M
 
 /* Three access levels. In this prototype the PIN picks the level; the live version reads it from the person's login. */
 const ROLES = {
-  ship:       {label:"Ship team",  sections:["program","feedback"],                   edit:true},
-  management: {label:"Management", sections:["program","feedback","settings","team"], edit:true},
+  ship:       {label:"Ship team",  sections:["program","feedback","share"],                   edit:true},
+  management: {label:"Management", sections:["program","feedback","settings","team","share"], edit:true},
   executive:  {label:"Executive",  sections:["feedback"],                             edit:false}
 };
-const TABS = {program:"Program", feedback:"KPIs", settings:"Sailing", team:"Team"};
+const TABS = {program:"Program", feedback:"KPIs", settings:"Sailing", team:"Team", share:"Share"};
 const me = () => ROLES[TC.role] || ROLES.ship;
 
 let draft = null, section = "program", dsel = 0, mounted = false, aiOpen = false;
 let history = [], msgs = [], chat = [], files = [], busy = null, fbDay = "all", saveT = null, toastT = null, waitT = null, before = null;
 
-const dirty = () => JSON.stringify(draft) !== JSON.stringify(TC.program);
-const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(DKEY, JSON.stringify({base:+TC.program.rev || 0, draft})); } catch(e){} }, 400); };
+const dirty = () => canon(draft) !== canon(TC.program);
+const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; if (LIVE()) pushDraft(); else try { localStorage.setItem(DKEY, JSON.stringify({base:+TC.program.rev || 0, draft})); } catch(e){} }, LIVE() ? 1200 : 400); };
 const dateStr = (i, o) => TC.dateFor(draft, i).toLocaleDateString("en-US", o);
 function toast(t){ const el = $("#cwToast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3800); }
 
@@ -37,7 +37,7 @@ function toast(t){ const el = $("#cwToast"); el.textContent = t; el.hidden = fal
 function mount(){
   root.innerHTML = `<div class="cw" id="cw">
     <div class="cw-head">
-      <div class="cw-strip"><span><b id="cwRole"></b>&nbsp;&nbsp;Team workspace</span><span class="dim" id="cwNote"></span><button data-c="exit">Back to the guest app</button></div>
+      <div class="cw-strip"><span><b id="cwRole"></b>&nbsp;&nbsp;Team workspace</span><span class="dim" id="cwNote"></span><span class="cw-acct"><button data-c="bell" id="cwBell"></button><button data-c="acct" id="cwAcct"></button><button data-c="exit">Guest app</button></span></div>
       <header class="cw-bar"><img src="img/logo.png" alt="Transcend"><nav class="cw-tabs" id="cwNav" aria-label="Workspace"></nav>
         <div class="cw-pub"><div class="st" id="cwStatus"></div><button class="cw-link" data-c="discard" id="cwDiscard">Discard</button><button class="cw-btn" data-c="publish" id="cwPublish">Publish to guests</button></div></header>
     </div>
@@ -72,25 +72,29 @@ function mount(){
   root.addEventListener("dragover", e => { if (!hasFiles(e) || !me().edit) return; e.preventDefault(); drop.hidden = false; });
   root.addEventListener("dragleave", e => { if (!e.relatedTarget) drop.hidden = true; });
   root.addEventListener("drop", e => { if (!hasFiles(e) || !me().edit) return; e.preventDefault(); drop.hidden = true; addFiles(e.dataTransfer.files); });
-  TC.on(what => { if (!document.body.classList.contains("crewmode")) return; renderHead(); if (what === "feedback" && section === "feedback") renderMain(); });
+  TC.on(what => { if (!document.body.classList.contains("crewmode") || !draft) return; renderHead(); if (what === "feedback" && section === "feedback") renderMain(); });
 }
 
 function renderHead(){
   const r = me(), ed = r.edit, d = ed && dirty();
   if (!r.sections.includes(section)) section = r.sections[0];
   $("#cwRole").textContent = r.label + " access";
-  $("#cwNote").textContent = (ed ? "You are editing a draft. Guests see nothing until you publish." : "View only.") + (TC.store.db ? "" : " Preview: saved on this device only.");
+  $("#cwNote").textContent = !ed ? "View only." : LIVE() ? (d ? `Draft${S.draftBy ? ", last change by " + S.draftBy + " " + dayClock(S.draftAt) : ""}. Guests do not see it until you publish.` : S.at ? `Guests see the version ${S.by ? S.by + " published " : "published "}${dayClock(S.at)}.` : "Guests see the program that came with the app. Nothing has been published from here yet.")
+    : "You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only.");
+  const al = alerts().length; $("#cwBell").innerHTML = `Alerts${al ? `<b>${al}</b>` : ""}`; $("#cwBell").classList.toggle("on", al > 0);
+  $("#cwAcct").textContent = who() || "Account"; root.classList.toggle("live", LIVE());
   const st = $("#cwStatus"); st.className = "st" + (d ? " dirty" : "");
   st.innerHTML = ed ? `<i></i><span>${d ? "Changes not published" : "All published"}</span>` : "";
   $("#cwDiscard").hidden = $("#cwPublish").hidden = $("#aiAttach").hidden = !ed;
   $("#cwDiscard").disabled = !d; $("#cwPublish").disabled = !d;
   $("#aiText").placeholder = ed ? "Ask the assistant, or drop a file to build the program" : "Ask about guest feedback";
   const nav = $("#cwNav"), n = TC.feedback.length; nav.style.setProperty("--n", r.sections.length); nav.style.setProperty("--i", r.sections.indexOf(section));
-  nav.innerHTML = r.sections.map(k => `<button data-c="nav" data-s="${k}" ${k===section?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && n ? " (" + n + ")" : ""}</button>`).join("") + `<i class="ind"></i>`;
+  nav.innerHTML = r.sections.map(k => `<button data-c="nav" data-s="${k}" ${k===section?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && (LIVE() ? S.open : n) ? " (" + (LIVE() ? S.open : n) + ")" : ""}</button>`).join("") + `<i class="ind"></i>`;
 }
 function renderMain(focus){
   if (dsel >= draft.days.length) dsel = draft.days.length - 1;
-  $("#cwMain").innerHTML = section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : settingsHTML();
+  $("#cwMain").innerHTML = section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : settingsHTML();
+  if (section === "share") drawQr();
   if (focus){ const el = root.querySelector(focus); if (el) el.focus(); }
 }
 function renderAll(){ renderHead(); renderMain(); renderLog(); renderFiles(); }
@@ -165,9 +169,8 @@ function teamHTML(){
       <tr><th>Assistant answers questions about feedback</th>${y}${y}${y}</tr>
       <tr><th>Cruise settings</th>${n}${y}${n}</tr>
       <tr><th>Add people and set their level</th>${n}${y}${n}</tr></tbody></table>
-    <h2 class="h2">How people <em>sign in</em></h2>
-    <p class="body"><b>In this prototype</b> the PIN decides the level: 2026 ship team, 3030 management, 4040 executive.</p>
-    <p class="body"><b>In the live version</b> every person signs in with their own email and password. You add them here and choose their level. That needs the database, which is the next step.</p>
+    ${LIVE() ? `<h2 class="h2">The <em>team</em></h2>${peopleHTML()}`
+      : `<h2 class="h2">How people <em>sign in</em></h2><p class="body"><b>In this preview</b> a demo PIN decides the level.</p><p class="body"><b>On the live site</b> every person signs in with their own email and password. Management adds people on this page and chooses their level. Each person gets a one-time code and then chooses a password.</p>`}
     <p class="body">Sign in is hidden from guests on phones. Add <b>#crew</b> to the end of the guest address, or use the small Team link at the bottom of the page on a laptop.</p></div>`;
 }
 
@@ -183,7 +186,8 @@ function demoFeedback(){
   const out = [], seen = new Set(), days = TC.program.days, last = Math.max(1, Math.min(days.length, TC.today() >= 0 ? TC.today() + 1 : days.length));
   for (let i = 0; i < 46; i++){ const x = r(), rating = x < .5 ? 5 : x < .78 ? 4 : x < .9 ? 3 : x < .97 ? 2 : 1, day = 1 + Math.floor(r() * last), topic = TOPICS[Math.floor(r() * 5)];
     let text = pool[topic][rating] || ""; if ((rating >= 4 && r() < .35) || seen.has(text)) text = ""; if (text) seen.add(text);
-    out.push({sample:true, rating, topic, text, day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
+    out.push({sample:true, id:"s" + i, rating, topic, text, day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
+  for (let i = 0; i < 19; i++){ const x = r(), day = 1 + Math.floor(r() * last); out.push({sample:true, kind:"recommend", rating: x < .62 ? (r() < .5 ? 10 : 9) : x < .85 ? (r() < .5 ? 8 : 7) : 3 + Math.floor(r() * 4), topic:"", text:"", day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
   return out.sort((a,b) => b.ts - a.ts);
 }
 function stats(list){
@@ -193,33 +197,58 @@ function stats(list){
 }
 const starsTxt = r => "★".repeat(r) + "☆".repeat(5-r);
 const when = ts => ts ? new Date(ts).toLocaleString("en-US",{weekday:"short",hour:"numeric",minute:"2-digit"}) : "";
-function kpiHTML(){
-  const real = TC.feedback, isDemo = !real.length, all = isDemo ? demoFeedback() : real;
-  const list = fbDay === "all" ? all : all.filter(f => String(f.day) === fbDay), st = stats(list), days = TC.program.days, g = TC.program.guests;
-  const bar = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip)}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
-  const topics = Object.entries(st.byTopic).sort((a,b) => b[1].s/b[1].n - a[1].s/a[1].n);
-  const dayRows = days.map((d,i) => [i+1, d, st.byDay[i+1]]).filter(x => x[2]), maxDist = Math.max(1, ...st.dist.slice(1));
-  const q = f => `<div class="q"><span class="caps"><span><b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>&nbsp; ${esc(f.topic)}</span><span>Day ${esc(f.day||"")}${f.port?", "+esc(f.port):""}</span></span>${f.text?`<p>${esc(f.text)}</p>`:""}</div>`;
-  const lows = list.filter(f => +f.rating <= 2).sort((a,b) => (b.text ? 1 : 0) - (a.text ? 1 : 0)).slice(0, 8), latest = list.filter(f => f.text).slice(0, 12), half = Math.ceil(latest.length/2);
-  const scope = fbDay === "all" ? "this sailing" : "day " + fbDay;
-  return `<div class="rp"><div class="rp-top"><span class="caps">${esc(TC.program.title || "This sailing")}</span>
-      <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
-        <button class="cw-link" data-c="fbcopy">Copy as table</button><button class="cw-link" data-c="fbai">Summarize</button></div></div>
-    ${!st.n ? `<h1>No ratings for <em>${scope}</em> yet</h1>` : `<h1>Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em></h1>
-    <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${Math.round(st.happy*100)}% gave 4 or 5 stars. ${st.low ? st.low + (st.low===1 ? " rating needs" : " ratings need") + " follow up." : "Nothing needs follow up."}</p>
-    ${isDemo ? `<p class="rp-flag"><b>Sample data.</b> No guest has sent a rating yet. Real feedback replaces these numbers with the first rating.</p>` : ""}
-    <dl class="facts"><div><dt class="caps">Average rating</dt><dd>${st.avg.toFixed(1)}<small>of 5</small></dd></div><div><dt class="caps">Happy guests</dt><dd>${Math.round(st.happy*100)}%<small>4 or 5 stars</small></dd></div>
-      <div><dt class="caps">Ratings received</dt><dd>${st.n}</dd></div><div class="${st.low?"warn":""}"><dt class="caps">Need follow up</dt><dd>${st.low}<small>1 or 2 stars</small></dd></div></dl>
-    <div class="rp-cols">
-      <section><h2 class="h2">By <em>topic</em></h2>${topics.map(([t,v]) => bar(t, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${v.n}</small>`, `${t}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`)).join("")}</section>
-      <section><h2 class="h2">How guests <em>rated</em></h2>${[5,4,3,2,1].map(r => bar(r + (r===1?" star":" stars"), st.dist[r], maxDist, `${st.dist[r]}<small>${Math.round(st.dist[r]/st.n*100)}%</small>`, `${st.dist[r]} ratings of ${r}`)).join("")}</section>
-      <section><h2 class="h2">By <em>day</em></h2>${dayRows.map(([n,d,v]) => bar(`Day ${n}, ${d.port}`, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${v.n}</small>`, `Day ${n}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`)).join("")}</section>
-      <section><h2 class="h2">Need <em>follow up</em></h2>${lows.length ? lows.map(q).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars.</p>`}</section></div>
-    <section><h2 class="h2">Latest <em>comments</em></h2>${latest.length ? `<div class="rp-quotes"><div>${latest.slice(0,half).map(q).join("")}</div><div>${latest.slice(half).map(q).join("")}</div></div>` : `<p class="cw-hint">No written comments yet.</p>`}</section>`}</div>`;
+const TIP = t => `<button class="tip" type="button" aria-label="${esc(t)}" data-tip="${esc(t)}">i</button>`;
+const TIPS = {
+  sat:"The share of ratings that are 4 or 5 stars. This is the classic guest satisfaction score, also called CSAT.",
+  avg:"All star ratings added up and divided by how many there are. 5 is the best.",
+  nps:"Guests answer one question: how likely are you to recommend us, from 0 to 10. The score is the share who answer 9 or 10, minus the share who answer 0 to 6. It runs from -100 to +100. Also called NPS.",
+  n:"How many star ratings guests have sent. More ratings make every other number here more reliable.",
+  open:"Ratings of 1 or 2 stars that nobody on the team has marked as handled yet. Reaching the guest while still on board is what turns these around."};
+function fbData(){
+  if (LIVE()){ if (!S.fb) return {loading:true}; return S.fb.length || !S.example ? {all:S.fb, demo:false} : {all:demoFeedback(), demo:true}; }
+  return TC.feedback.length ? {all:TC.feedback, demo:false} : {all:demoFeedback(), demo:true};
 }
-function fbTable(){
-  const all = TC.feedback.length ? TC.feedback : demoFeedback();
-  return ["Day\tPort\tRating\tTopic\tComment\tWhen", ...all.map(f => [f.day, f.port, f.rating, f.topic, String(f.text||"").replace(/[\t\n\r]+/g," "), when(f.ts)].join("\t"))].join("\n");
+const npsOf = l => l.length ? Math.round((l.filter(f => +f.rating >= 9).length - l.filter(f => +f.rating <= 6).length) / l.length * 100) : null;
+const signed = v => (v > 0 ? "+" : "") + v;
+function kpiHTML(){
+  const data = fbData(); if (data.loading){ loadFeedback(); return `<div class="rp"><p class="cw-hint">Loading guest feedback</p></div>`; }
+  const isDemo = data.demo, inDay = f => fbDay === "all" || String(f.day) === fbDay, days = TC.program.days, g = TC.program.guests;
+  const list = data.all.filter(f => f.kind !== "recommend" && inDay(f)), rl = data.all.filter(f => f.kind === "recommend" && inDay(f)), st = stats(list), nps = npsOf(rl);
+  const canHandle = LIVE() && me().edit && !isDemo, lows = list.filter(f => +f.rating <= 2), open = lows.filter(f => !f.handledAt), handled = lows.filter(f => f.handledAt);
+  const bar = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip)}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
+  const topics = Object.entries(st.byTopic).sort((a,b) => b[1].s/b[1].n - a[1].s/a[1].n), maxDist = Math.max(1, ...st.dist.slice(1));
+  const dn = Object.keys(st.byDay).map(Number).filter(Boolean).sort((a,b) => a - b), dAvg = n => st.byDay[n].s / st.byDay[n].n;
+  const delta = fbDay === "all" && dn.length > 1 ? dAvg(dn.at(-1)) - dAvg(dn.at(-2)) : null;
+  const trend = delta === null ? "" : Math.abs(delta) < .05 ? ` Day ${dn.at(-1)} is level with day ${dn.at(-2)}.` : ` Day ${dn.at(-1)} is ${delta > 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} on day ${dn.at(-2)}.`;
+  const head = f => `<span class="caps"><span><b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>&nbsp; ${esc(f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}`;
+  const q = f => `<div class="q">${head(f)}</div>`;
+  const fu = f => `<div class="q" data-id="${esc(f.id||"")}">${head(f)}${f.handledAt ? `<small class="ok">Handled by ${esc(f.handledBy || "the team")}, ${esc(dayClock(f.handledAt))}${f.handledNote ? ". " + esc(f.handledNote) : ""}${canHandle ? ` <button class="cw-link" data-c="fbreopen">Reopen</button>` : ""}</small>` : canHandle ? `<button class="cw-link" data-c="fbdone">Mark as handled</button>` : ""}</div>`;
+  const latest = list.filter(f => f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this sailing" : "day " + fbDay;
+  const sail = LIVE() && !isDemo && S.sailings && S.sailings.length ? S.sailings : null;
+  const top = `<div class="rp-top"><span class="caps">${esc(TC.program.title || "This sailing")}</span>
+      <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
+        <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
+  if (!st.n && !rl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}</div>`;
+  return `<div class="rp">${top}
+    <h1>${st.n ? `Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em>` : `Guests on <em>${scope}</em>`}</h1>
+    <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${st.n ? Math.round(st.happy*100) + "% gave 4 or 5 stars." : ""}${trend} ${open.length ? open.length + (open.length===1 ? " low rating is" : " low ratings are") + " waiting for follow up." : lows.length ? "Every low rating has been handled." : "No low ratings."}</p>
+    ${isDemo ? `<p class="rp-flag"><b>Example numbers.</b> These are not from guests. Real ratings replace them with the first one.${LIVE() ? ` <button class="cw-link" data-c="fbexample">Hide the example</button>` : ""}</p>` : ""}
+    <dl class="facts five"><div><dt class="caps">Satisfaction ${TIP(TIPS.sat)}</dt><dd>${st.n ? Math.round(st.happy*100) + "%" : "n/a"}<small>4 or 5 stars</small></dd></div>
+      <div><dt class="caps">Average rating ${TIP(TIPS.avg)}</dt><dd>${st.n ? st.avg.toFixed(1) : "n/a"}<small>of 5</small></dd></div>
+      <div><dt class="caps">Recommend score ${TIP(TIPS.nps)}</dt><dd>${nps === null ? "n/a" : signed(nps)}<small>${rl.length} ${rl.length===1?"answer":"answers"}</small></dd></div>
+      <div><dt class="caps">Ratings received ${TIP(TIPS.n)}</dt><dd>${st.n}${g && fbDay === "all" ? `<small>${(st.n / g).toFixed(1)} per guest</small>` : ""}</dd></div>
+      <div class="${open.length?"warn":""}"><dt class="caps">Open follow ups ${TIP(TIPS.open)}</dt><dd>${open.length}<small>${handled.length} handled</small></dd></div></dl>
+    <div class="rp-cols">
+      <section><h2 class="h2">By <em>department</em></h2>${topics.map(([t,v]) => bar(t, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${v.n}</small>`, `${t}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`)).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
+      <section><h2 class="h2">How guests <em>rated</em></h2>${st.n ? [5,4,3,2,1].map(r => bar(r + (r===1?" star":" stars"), st.dist[r], maxDist, `${st.dist[r]}<small>${Math.round(st.dist[r]/st.n*100)}%</small>`, `${st.dist[r]} ratings of ${r}`)).join("") : `<p class="cw-hint">No star ratings yet.</p>`}</section>
+      <section><h2 class="h2">Day by <em>day</em></h2>${dn.map((n, k) => { const v = st.byDay[n], d = days[n-1], dl = k ? dAvg(n) - dAvg(dn[k-1]) : 0; return bar(`Day ${n}${d ? ", " + d.port : ""}`, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${k && Math.abs(dl) >= .05 ? (dl > 0 ? "up " : "down ") + Math.abs(dl).toFixed(1) : v.n}</small>`, `Day ${n}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`); }).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
+      <section><h2 class="h2">Follow <em>up</em></h2>${lows.length ? open.map(fu).join("") + handled.map(fu).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars.</p>`}</section></div>
+    <section><h2 class="h2">Latest <em>comments</em></h2>${latest.length ? `<div class="rp-quotes"><div>${latest.slice(0,half).map(q).join("")}</div><div>${latest.slice(half).map(q).join("")}</div></div>` : `<p class="cw-hint">No written comments yet.</p>`}</section>
+    ${sail ? `<section><h2 class="h2">Sailing by <em>sailing</em></h2><table class="mx sail"><thead><tr><th>Sailing</th><th>Ratings</th><th>Average</th><th>Satisfaction</th><th>Recommend</th></tr></thead><tbody>${sail.map(x => `<tr><th>${esc(x.title || x.sid)}<small>${x.start ? new Date(x.start + "T12:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}) : ""}</small></th><td>${x.n}</td><td>${x.n ? x.avg.toFixed(1) : "n/a"}</td><td>${x.n ? Math.round(x.happy / x.n * 100) + "%" : "n/a"}</td><td>${x.rn ? signed(Math.round((x.promoters - x.detractors) / x.rn * 100)) : "n/a"}</td></tr>`).join("")}</tbody></table>${sail.length < 2 ? `<p class="cw-hint">Every sailing adds a line here. The trend starts with your second sailing.</p>` : ""}</section>` : ""}</div>`;
+}
+function fbCsv(){
+  const d = fbData(), all = d.all || [], cell = v => `"${String(v ?? "").replace(/"/g, '""').replace(/[\r\n]+/g, " ")}"`;
+  return ["Day,Port,Question,Score,Department,Comment,When,Handled by,Handled note", ...all.map(f => [f.day, f.port, f.kind === "recommend" ? "Recommend 0 to 10" : "Stars 1 to 5", f.rating, f.topic, f.text, when(f.ts), f.handledBy, f.handledNote].map(cell).join(","))].join("\r\n");
 }
 
 /* ---------- assistant ---------- */
@@ -280,7 +309,7 @@ function applyOps(ops){
   for (const op of ops.slice(0, 400)){ if (!op || typeof op !== "object") continue;
     try {
       if (op.op === "replace_program" && Array.isArray(op.days) && op.days.length){
-        draft.days = op.days.slice(0, 30).map(d => mkDay(d, skipped)); if (ISO.test(op.start||"")) draft.start = op.start; if (str(op.title)) draft.title = str(op.title, 80); dsel = 0;
+        draft.days = op.days.slice(0, 30).map(d => mkDay(d, skipped)); if (ISO.test(op.start||"")){ if (op.start !== draft.start) delete draft.sid; draft.start = op.start; } if (str(op.title)) draft.title = str(op.title, 80); dsel = 0;
         done.push(`Replaced the whole program: ${draft.days.length} days, ${draft.days.reduce((a,d) => a + d.events.length, 0)} events`);
       } else if (op.op === "add_day" && op.day){ const at = Number.isInteger(op.after) && op.after >= 0 && op.after <= draft.days.length ? op.after : draft.days.length; const d = mkDay(op.day, skipped); draft.days.splice(at, 0, d); dsel = at; done.push(`Added day ${at+1}: ${d.port || "no port yet"} with ${d.events.length} events`);
       } else if (op.op === "update_day" && dayOk(op.day) && op.set){ const d = draft.days[op.day-1], ch = [];
@@ -375,10 +404,192 @@ async function send(text){
   } finally { clearInterval(waitT); busy = null; renderLog(); }
 }
 
+/* ---------- the live site: the server keeps the program, the shared draft, the team and the ratings ---------- */
+const LIVE = () => TC.store.api === true;
+const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false};
+const who = () => (TC.store.user && TC.store.user.name) || "";
+const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
+const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
+/* The same program with its fields always in the same order, so "is anything different" never trips over formatting. */
+const canon = p => JSON.stringify({title:str(p.title,120), start:p.start||null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"",
+  events:(d.events||[]).map(e => ({id:e.id, t:e.t||"", e:e.e||"", title:e.title||"", venue:e.venue||"", cat:e.cat||"ship", note:e.note||""}))}))});
+
+async function loadWorkspace(first, force){
+  const r = await TC.api("GET", "workspace?sid=" + encodeURIComponent(TC.sidOf(TC.program))), prevVer = S.ver, prevOpen = S.open;
+  TC.store.user = r.user; TC.role = r.user.role;
+  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps});
+  if (r.program && (first || r.ver !== prevVer)) TC.setProgram(r.program, r.ver);
+  const sd = r.draft || {}, theirs = sd.draft && Array.isArray(sd.draft.days) && sd.draft.days.length ? sd.draft : null;
+  if (first || force || sd.ver > S.draftVer){
+    if (!first && theirs && sd.by && sd.by !== who()) toast(`${sd.by} changed the draft. You now see their version.`);
+    draft = theirs || clone(TC.program); S.draftVer = sd.ver || 0; S.draftBy = theirs ? sd.by || "" : ""; S.draftAt = theirs ? sd.at || null : null;
+  }
+  if (!first && r.ver !== prevVer && r.publishedBy && r.publishedBy !== who()) toast(`${r.publishedBy} published a new version. Guests see it now.`);
+  if (!first && r.openFollowUps > prevOpen) toast("A new low rating needs follow up.");
+}
+let saving = false, saveAgain = false;
+async function pushDraft(){
+  if (saving){ saveAgain = true; return; } saving = true;
+  try { const r = await TC.api("PUT", "draft", {draft: dirty() ? draft : null, ver:S.draftVer}); S.draftVer = r.ver; S.draftBy = dirty() ? who() : ""; S.draftAt = dirty() ? Date.now() : null; }
+  catch(e){ if (e.status === 409){ try { await loadWorkspace(false, true); renderMain(); } catch(x){} } else if (e.status === 401) return signedOut(); else toast("The draft could not be saved. Check the connection."); }
+  saving = false; if (saveAgain){ saveAgain = false; pushDraft(); } else renderHead();
+}
+function signedOut(){ saving = false; toast("You were signed out. Please sign in again."); TC.exit(); location.hash = "#crew"; }
+async function loadFeedback(){
+  try { const [f, s] = await Promise.all([TC.api("GET", "feedback?sid=" + encodeURIComponent(TC.sidOf(TC.program))), TC.api("GET", "sailings")]); S.fb = f.feedback; S.sailings = s.sailings; }
+  catch(e){ if (e.status === 401) return signedOut(); S.fb = S.fb || []; toast("Guest feedback could not be loaded."); }
+  renderHead(); if (section === "feedback") renderMain();
+}
+async function loadUsers(){ try { S.users = (await TC.api("GET", "users")).users; } catch(e){ S.users = []; toast(e.message); } if (section === "team") renderMain(); }
+/* Every 45 seconds the workspace looks for news: a publish by a colleague, a changed draft, a new low rating. */
+setInterval(async () => {
+  if (!LIVE() || document.hidden || !document.body.classList.contains("crewmode") || saving || saveT) return;
+  try { const before = draft ? canon(draft) : ""; await loadWorkspace(false); renderHead(); if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); }
+  catch(e){ if (e.status === 401) signedOut(); }
+}, 45000);
+
+/* ---------- checks before publishing, and what changed ---------- */
+function checks(p){
+  const out = [], today = new Date(); today.setHours(0,0,0,0);
+  if (!p.start) out.push({t:"No first day is set, so the app runs in demo mode.", s:"settings"});
+  else if (TC.dateFor(p, p.days.length - 1) < today) out.push({t:"This sailing has already ended. Time to load the next one?", s:"settings"});
+  p.days.forEach((d, i) => { const L = `Day ${i+1}, ${d.port || "no port"}`, seen = new Set();
+    if (!d.events.length) out.push({t:`${L}: no events yet.`, d:i});
+    if (d.depart && !d.aboard) out.push({t:`${L}: no all aboard time.`, d:i});
+    const nv = d.events.filter(e => !e.venue).length; if (nv) out.push({t:`${L}: ${nv} ${nv === 1 ? "event has" : "events have"} no venue.`, d:i});
+    for (const e of d.events){ const k = e.t + "|" + String(e.title).toLowerCase(); if (seen.has(k)) out.push({t:`${L}: "${e.title}" at ${fmt(e.t)} is listed twice.`, d:i}); seen.add(k);
+      if (e.e && e.t && mins(e.e) < mins(e.t) && mins(e.e) > 360) out.push({t:`${L}: "${e.title}" ends before it starts.`, d:i}); }
+  });
+  return out;
+}
+function changes(a, b){
+  const out = [], n = Math.max(a.days.length, b.days.length);
+  if ((a.title||"") !== (b.title||"")) out.push("Cruise name changed");
+  if ((a.start||"") !== (b.start||"")) out.push("First day of the sailing changed");
+  for (let i = 0; i < n; i++){ const x = a.days[i], y = b.days[i], L = `Day ${i+1}`;
+    if (!x){ out.push(`${L} added: ${y.port || "no port"}, ${y.events.length} events`); continue; }
+    if (!y){ out.push(`${L} removed: ${x.port}`); continue; }
+    const P = `${L}, ${y.port || "no port"}`;
+    if (x.port !== y.port) out.push(`${L}: port ${x.port || "empty"} is now ${y.port || "empty"}`);
+    for (const [k, lab] of [["arrive","arrival"],["aboard","all aboard"],["depart","departure"]]) if ((x[k]||"") !== (y[k]||"")) out.push(`${P}: ${lab} ${x[k] ? fmt(x[k]) : "empty"} is now ${y[k] ? fmt(y[k]) : "empty"}`);
+    if ((x.note||"") !== (y.note||"") || (x.by||"") !== (y.by||"")) out.push(`${P}: day note changed`);
+    if ((x.img||"") !== (y.img||"")) out.push(`${P}: photo changed`);
+    const xm = new Map(x.events.map(e => [e.id, e])), ym = new Map(y.events.map(e => [e.id, e]));
+    for (const e of y.events){ const o = xm.get(e.id);
+      if (!o){ out.push(`${P}: added ${e.title || "an event"}${e.t ? " at " + fmt(e.t) : ""}`); continue; }
+      const ch = []; if (o.t !== e.t) ch.push(`start ${fmt(o.t)} is now ${fmt(e.t)}`); if ((o.e||"") !== (e.e||"")) ch.push(`end is now ${e.e ? fmt(e.e) : "empty"}`); if (o.title !== e.title) ch.push("new title"); if ((o.venue||"") !== (e.venue||"")) ch.push(`venue is now ${e.venue || "empty"}`); if ((o.note||"") !== (e.note||"")) ch.push("note changed"); if (o.cat !== e.cat) ch.push("type changed");
+      if (ch.length) out.push(`${P}: ${e.title || o.title}: ${ch.join(", ")}`); }
+    for (const e of x.events) if (!ym.has(e.id)) out.push(`${P}: removed ${e.title}${e.t ? " at " + fmt(e.t) : ""}`);
+  }
+  return out;
+}
+const lis = (a, max) => a.slice(0, max).map(x => `<li>${esc(x)}</li>`).join("") + (a.length > max ? `<li class="more">and ${a.length - max} more</li>` : "");
+function publishSheet(note){
+  tidy(); const bad = validate(); if (bad){ renderMain(); toast(bad + " Fix it, then publish."); return; }
+  const ch = changes(TC.program, draft), warn = checks(draft);
+  TC.sheet("Publish", `<div><h2 id="dlgTitle">Publish to <em>guests?</em></h2><p class="lede">${LIVE() ? "Every guest phone shows the new program within a minute." : "Guests see the new program right away."}</p></div>
+    ${note ? `<p class="cw-flag">${esc(note)}</p>` : ""}
+    <div><span class="caps">What changes for guests (${ch.length})</span><ul class="cw-list">${lis(ch, 10) || "<li>Nothing guests can see.</li>"}</ul></div>
+    ${warn.length ? `<div><span class="caps">Worth a look first (${warn.length})</span><ul class="cw-list warn">${lis(warn.map(w => w.t), 8)}</ul></div>` : `<p class="cw-ok">All checks passed.</p>`}
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn" data-c="publishgo">${warn.length ? "Publish anyway" : "Yes, publish now"}</button><button class="btn out" data-act="close">Not yet, keep editing</button>`);
+}
+async function publishGo(b){
+  if (b.disabled) return; b.disabled = true; b.textContent = "Publishing";
+  const ch = changes(TC.program, draft), summary = ch.length ? ch.slice(0, 3).join("; ") + (ch.length > 3 ? `; and ${ch.length - 3} more` : "") : "Published with no visible changes";
+  try {
+    if (LIVE()){ clearTimeout(saveT); saveT = null; const r = await TC.api("PUT", "program", {program:draft, base:S.ver, summary}); TC.setProgram(r.program, r.ver); await loadWorkspace(true); }
+    else { TC.publish(draft); try { localStorage.removeItem(DKEY); } catch(e){} }
+    TC.closeSheet(); TC.buzz([14,50,22]); renderAll(); toast(LIVE() ? "Published. Every guest phone updates within a minute." : TC.store.db ? "Published. Guests see it now." : "Published on this device.");
+  } catch(e){
+    if (e.status === 409){ const mine = draft; try { await loadWorkspace(true); } catch(x){} draft = mine; renderAll(); publishSheet(`${(e.body && e.body.by) || "A colleague"} published another version ${dayClock(e.body && e.body.at)} while you were editing. The list below now compares your draft with that version. Check it again before you publish.`); }
+    else if (e.status === 401){ TC.closeSheet(); signedOut(); }
+    else { b.disabled = false; b.textContent = "Try again"; TC.fail(e.message); }
+  }
+}
+
+/* ---------- alerts: what the team should know right now ---------- */
+function alerts(){
+  const out = [], ed = me().edit;
+  if (ed && dirty()) out.push({t:"There are changes guests cannot see yet.", sub:(S.draftBy ? `Last change by ${S.draftBy}, ${dayClock(S.draftAt)}. ` : "") + "Publish when the draft is right.", c:"publish", go:"Review and publish"});
+  if (ed) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
+  const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars and nobody has marked it as handled.", c:"nav", s:"feedback", go:"Open KPIs"});
+  return out;
+}
+const ACT = {published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+function alertSheet(){
+  const a = alerts(), log = S.activity.slice(0, 12);
+  TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
+    ${a.length ? `<ul class="cw-alerts">${a.map(x => `<li><div><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</div><button class="cw-link" data-c="${x.c}" ${x.s ? `data-s="${x.s}"` : ""} ${x.d !== undefined ? `data-d="${x.d}"` : ""} data-close="1">${x.go}</button></li>`).join("")}</ul>` : ""}
+    ${LIVE() ? `<div><span class="caps">Latest activity</span>${log.length ? `<ul class="cw-log">${log.map(l => `<li><span><b>${esc(l.actor || "Someone")}</b> ${ACT[l.kind] || esc(l.kind)}${l.detail ? `<small>${esc(l.detail)}</small>` : ""}</span><time>${esc(dayClock(l.at))}</time></li>`).join("")}</ul>` : `<p class="cw-hint">Nothing yet. Publishes and team changes show up here.</p>`}</div>` : ""}
+    <button class="btn out" data-act="close">Close</button>`);
+}
+function acctSheet(){
+  const u = TC.store.user;
+  TC.sheet("Account", u ? `<div><h2 id="dlgTitle">${esc(u.name)}</h2><p class="lede">${esc(me().label)} access</p></div>
+      <dl class="kv"><div><dt class="caps">Signed in as</dt><dd>${esc(u.email)}</dd></div></dl>
+      <button class="btn" data-c="chpass">Change my password</button><button class="btn out" data-c="signout">Sign out</button>`
+    : `<div><h2 id="dlgTitle">Preview <em>mode</em></h2><p class="lede">${esc(me().label)} access, opened with a demo PIN. On the live site every person signs in with their own email and password.</p></div><button class="btn out" data-c="exit" data-close="1">Leave the workspace</button>`);
+}
+
+/* ---------- the team: who can sign in, and at which level ---------- */
+function codeSheet(name, email, code, fresh){
+  const text = `Transcend Connect team sign in\nPage: ${location.origin}/#crew\nEmail: ${email}\nCode: ${code}\nThe code works once. You then choose your own password.`;
+  TC.sheet("Team", `<div><h2 id="dlgTitle">Code for <em>${esc(name)}</em></h2><p class="lede">${fresh ? "The login is ready." : "The old password no longer works."} Give ${esc(name)} this code. It works for one sign in, then ${esc(name)} chooses a password.</p></div>
+    <p class="cw-code" aria-label="Sign in code">${esc(code)}</p>
+    <dl class="kv"><div><dt class="caps">Email</dt><dd>${esc(email)}</dd></div><div><dt class="caps">Sign in page</dt><dd>${esc(location.origin.replace(/^https?:\/\//, ""))}/#crew</dd></div></dl>
+    <button class="btn" data-c="copy" data-v="${esc(text)}" data-ok="Copied. Paste it into a message.">Copy the sign in details</button><p class="hint c">This code is shown only now. If it gets lost, make a new one with New code.</p>`);
+}
+function peopleHTML(){
+  if (!S.users){ loadUsers(); return `<p class="cw-hint">Loading the team</p>`; }
+  const mine = TC.store.user && TC.store.user.id, opt = r => Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v.label}</option>`).join("");
+  return `<table class="mx people"><thead><tr><th>Person</th><th>Access level</th><th>Status</th><th></th></tr></thead><tbody>${S.users.map(u => `<tr data-id="${esc(u.id)}" class="${u.active ? "" : "off"}">
+      <th>${esc(u.name)}${u.id === mine ? " (you)" : ""}<small>${esc(u.email)}</small></th>
+      <td><select class="in" data-u="role" aria-label="Access level for ${esc(u.name)}" ${u.id === mine || !u.active ? "disabled" : ""}>${opt(u.role)}</select></td>
+      <td>${!u.active ? "Access removed" : u.mustChange ? "Has a code, not signed in yet" : u.lastLogin ? "Last sign in " + esc(dayClock(u.lastLogin)) : "Active"}</td>
+      <td class="r">${u.id === mine ? "" : u.active ? `<button class="cw-link" data-c="ureset">New code</button><button class="cw-link red" data-c="uoff">Remove access</button>` : `<button class="cw-link" data-c="uon">Give access back</button>`}</td></tr>`).join("")}</tbody></table>
+    <h2 class="h2">Add a <em>person</em></h2><p class="body">You get a one-time code to hand over. The person signs in with it and then chooses a password.</p>
+    <div class="pg-form add"><div class="field"><label class="caps" for="uName">Name</label><input id="uName" autocomplete="off"></div><div class="field"><label class="caps" for="uEmail">Email</label><input id="uEmail" type="email" autocomplete="off"></div>
+      <div class="field"><label class="caps" for="uRole">Access level</label><select id="uRole">${opt("ship")}</select></div></div>
+    <div class="acts"><button class="cw-btn" data-c="uadd">Add this person</button></div>`;
+}
+async function userAction(b, c){
+  const tr = b.closest("tr"), id = tr && tr.dataset.id, u = id && S.users.find(x => x.id === id);
+  try {
+    if (c === "uadd"){ const name = $("#uName").value.trim(), email = $("#uEmail").value.trim(); const r = await TC.api("POST", "users", {name, email, role:$("#uRole").value}); S.users = r.users; renderMain(); codeSheet(name, r.email, r.code, true); }
+    else if (c === "ureset"){ if (!sure(b, "Click again for a new code")) return; const r = await TC.api("PATCH", "users/" + id, {reset:true}); S.users = r.users; renderMain(); codeSheet(u.name, u.email, r.code, false); }
+    else if (c === "uoff"){ if (!sure(b, "Click again to remove")) return; S.users = (await TC.api("PATCH", "users/" + id, {active:false})).users; renderMain(); toast(`${u.name} can no longer sign in.`); }
+    else if (c === "uon"){ S.users = (await TC.api("PATCH", "users/" + id, {active:true})).users; renderMain(); toast(`${u.name} can sign in again.`); }
+    else if (c === "urole"){ S.users = (await TC.api("PATCH", "users/" + id, {role:b.value})).users; renderMain(); toast(`${u.name} now has ${ROLES[b.value].label.toLowerCase()} access.`); }
+  } catch(e){ if (e.status === 401) return signedOut(); toast(e.message); if (c === "urole") renderMain(); }
+}
+/* A second click within four seconds, for things that should not happen by accident. */
+function sure(b, label){ if (b.dataset.sure) return true; const t = b.textContent; b.dataset.sure = "1"; b.textContent = label; setTimeout(() => { if (b.isConnected){ delete b.dataset.sure; b.textContent = t; } }, 4000); return false; }
+
+/* ---------- share: the code and the link guests use to open the app ---------- */
+const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, "");
+function shareHTML(){
+  const url = appUrl(), team = url + "#crew";
+  return `<div class="pg"><span class="caps">For guests</span><h1>Share the <em>app</em></h1><p class="rp-lede">Guests scan the code or open the link. No store, no password. The app then offers to add itself to their home screen.</p>
+    <div class="share"><div class="card" id="shCard"><img src="img/logo.png" alt="Transcend"><div class="qr" id="shQr" role="img" aria-label="QR code that opens the app"></div><p class="t">Your daily program</p><p class="s">Point your phone camera at the code</p><p class="u">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</p></div>
+      <div><div class="field"><label class="caps" for="shUrl">Guest link</label><input id="shUrl" readonly value="${esc(url)}"></div>
+        <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(url)}" data-ok="Link copied.">Copy the link</button><button class="cw-btn out" data-c="printcard">Print the card</button><button class="cw-btn out" data-c="saveqr">Save the code as a picture</button></div>
+        <h2 class="h2">Where to <em>put it</em></h2><p class="body">Print the card for reception, the staterooms and the daily program sheet. Put the link in the welcome message.</p>
+        <h2 class="h2">Team <em>sign in</em></h2><p class="body">For the team only. Do not print this one.</p><div class="field"><label class="caps" for="shTeam">Team link</label><input id="shTeam" readonly value="${esc(team)}"></div>
+        <div class="acts"><button class="cw-btn out" data-c="copy" data-v="${esc(team)}" data-ok="Team link copied.">Copy the team link</button></div></div></div></div>`;
+}
+let qrLoad = null;
+const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.min.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
+async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el) return; const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
+async function saveQr(){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#00173D";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
+    const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "transcend-app-code.png"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-app-code.png."); } catch(e){ toast("Saving pictures is blocked in this view."); } }
+
 /* ---------- events ---------- */
 const blankDay = () => ({port:"", country:"", img:"", arrive:"", aboard:"", depart:"", note:"", events:[]});
 function onClick(ev){
   const b = ev.target.closest("[data-c]"); if (!b) return; const c = b.dataset.c;
+  if (b.dataset.close && c !== "publish" && c !== "goto") TC.closeSheet();
   if (c === "nav"){ section = b.dataset.s; renderHead(); renderMain(); scrollTo(0,0); }
   else if (c === "exit") TC.exit();
   else if (c === "dsel"){ dsel = +b.dataset.i; renderMain(); }
@@ -386,15 +597,30 @@ function onClick(ev){
   else if (c === "rmday"){ if (b.dataset.sure){ draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); } else { b.dataset.sure = "1"; b.textContent = "Click again to remove this day"; } }
   else if (c === "addev"){ const d = draft.days[dsel], last = d.events.filter(x => normTime(x.t)).sort((a,b) => a.t < b.t ? -1 : 1).pop(), e = {id:uid(), t: last && last.e ? last.e : "", e:"", title:"", venue:"", cat:"ship", note:""}; d.events.push(e); changed(true, `.er[data-id="${e.id}"] [data-f="${e.t ? "title" : "t"}"]`); }
   else if (c === "delev"){ const id = b.closest(".er").dataset.id, d = draft.days[dsel]; d.events = d.events.filter(e => e.id !== id); changed(true); }
-  else if (c === "publish"){ tidy(); const bad = validate(); if (bad){ renderMain(); toast(bad + " Fix it, then publish."); return; } TC.publish(draft); try { localStorage.removeItem(DKEY); } catch(e){} renderHead(); renderMain(); toast(TC.store.db ? "Published. Guests see it now." : "Published on this device."); }
-  else if (c === "discard"){ if (b.dataset.sure){ delete b.dataset.sure; b.textContent = "Discard"; draft = clone(TC.program); history = []; try { localStorage.removeItem(DKEY); } catch(e){} renderAll(); toast("Back to what guests see."); } else { b.dataset.sure = "1"; b.textContent = "Click again to discard"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Discard"; }, 4000); } }
-  else if (c === "blank"){ history.push(JSON.stringify(draft)); draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast("Empty draft ready. Add days, or drop your program on the page."); }
+  else if (c === "publish"){ if (b.dataset.close) TC.closeSheet(); if (!dirty()){ toast("Everything is already published."); return; } setTimeout(() => publishSheet(), b.dataset.close ? 450 : 0); }
+  else if (c === "publishgo") publishGo(b);
+  else if (c === "bell") alertSheet();
+  else if (c === "acct") acctSheet();
+  else if (c === "chpass"){ TC.passwordSheet(false); }
+  else if (c === "signout"){ TC.closeSheet(); TC.api("POST", "logout").catch(() => {}).then(() => { TC.store.user = null; draft = null; S.users = S.fb = null; TC.exit(); toast("Signed out."); }); }
+  else if (c === "goto"){ TC.closeSheet(); if (b.dataset.s){ section = b.dataset.s; } else { section = "program"; dsel = +b.dataset.d || 0; } renderHead(); renderMain(); scrollTo(0,0); }
+  else if (c === "copy"){ try { navigator.clipboard.writeText(b.dataset.v).then(() => toast(b.dataset.ok || "Copied."), () => toast("Copying is blocked in this view.")); } catch(e){ toast("Copying is blocked in this view."); } }
+  else if (c === "printcard"){ document.body.classList.add("printcard"); setTimeout(() => { window.print(); document.body.classList.remove("printcard"); }, 60); }
+  else if (c === "saveqr") saveQr();
+  else if (c === "uadd" || c === "ureset" || c === "uoff" || c === "uon") userAction(b, c);
+  else if (c === "fbexample"){ S.example = !S.example; renderMain(); scrollTo(0,0); }
+  else if (c === "fbprint") window.print();
+  else if (c === "fbcsv"){ try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + fbCsv()], {type:"text/csv"})); a.download = "transcend-guest-feedback.csv"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-guest-feedback.csv."); } catch(e){ toast("Saving files is blocked in this view."); } }
+  else if (c === "fbdone"){ const id = b.closest(".q").dataset.id; TC.sheet("Follow up", `<div><h2 id="dlgTitle">Mark as <em>handled</em></h2><p class="lede">Your name and the time are saved with it.</p></div><div class="field"><label class="caps" for="fuNote">What was done, in a few words</label><textarea id="fuNote" placeholder="For example: spoke with the guest, room serviced again"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn" data-c="fbsave" data-id="${esc(id)}">Save</button>`); }
+  else if (c === "fbsave" || c === "fbreopen"){ const id = c === "fbsave" ? b.dataset.id : b.closest(".q").dataset.id, note = c === "fbsave" ? document.getElementById("fuNote").value : "";
+    TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { const k = S.fb.findIndex(f => f.id === id); if (k >= 0) S.fb[k] = r.feedback; S.open = S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).length; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
+  else if (c === "discard"){ if (b.dataset.sure){ delete b.dataset.sure; b.textContent = "Discard"; draft = clone(TC.program); history = []; try { localStorage.removeItem(DKEY); } catch(e){} if (LIVE()) pushDraft(); renderAll(); toast("Back to what guests see."); } else { b.dataset.sure = "1"; b.textContent = "Click again to discard"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Discard"; }, 4000); } }
+  else if (c === "blank"){ history.push(JSON.stringify(draft)); delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast("Empty draft ready. Add days, or drop your program on the page."); }
   else if (c === "loadsample"){ history.push(JSON.stringify(draft)); draft = TC.sample(); dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast("Sample program loaded into your draft."); }
   else if (c === "export"){ tidy(); const bad = validate(); if (bad){ toast(bad + " Fix it, then save the file."); return; } const out = clone(draft); out.rev = Date.now();
     const txt = "/* Transcend Connect daily program. One sailing. The website shows the file named program.js. */\nwindow.TC_PROGRAM = " + JSON.stringify(out, null, 1) + ";\n";
     try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type:"text/javascript"})); a.download = "program.js"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Saved as program.js."); } catch(e){ toast("Saving files is blocked in this view."); } }
   else if (c === "import") $("#sfFile").click();
-  else if (c === "fbcopy"){ try { navigator.clipboard.writeText(fbTable()).then(() => toast("Copied. Paste it into Excel."), () => toast("Copying is blocked in this view.")); } catch(e){ toast("Copying is blocked in this view."); } }
   else if (c === "fbai") send("Summarize the guest feedback so far: what guests love, what needs attention, and three actions for the team today.");
   else if (c === "aihide"){ aiOpen = false; renderLog(); }
   else if (c === "aiclear"){ if (busy) return; msgs = []; chat = []; renderLog(); }
@@ -425,21 +651,25 @@ function openSailing(file){
   const r = new FileReader();
   r.onload = () => { try { let t = String(r.result).replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "").replace(/^\s*window\.TC_PROGRAM\s*=\s*/, "").replace(/;\s*$/, ""); const p = JSON.parse(t);
       if (!p || !Array.isArray(p.days) || !p.days.length) throw 0;
-      history.push(JSON.stringify(draft)); draft = {title:str(p.title, 80), start:ISO.test(p.start||"") ? p.start : null, guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
+      history.push(JSON.stringify(draft)); draft = {...(TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), start:ISO.test(p.start||"") ? p.start : null, guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
       dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast(`Sailing opened in your draft: ${draft.days.length} days. Publish when it is right.`);
     } catch(e){ toast("That file is not a sailing file."); } };
   r.readAsText(file);
 }
 function onChange(ev){
   const el = ev.target;
+  if (el.dataset.u === "role"){ userAction(el, "urole"); return; }
   if (el.id === "sfFile"){ if (el.files[0]) openSailing(el.files[0]); el.value = ""; return; }
   if (el.dataset.c2 === "fbday"){ fbDay = el.value; renderMain(); }
   else if (el.dataset.df === "img" || el.dataset.f === "t") renderMain(sel(document.activeElement) || sel(el));
 }
 
-TC.crewStart = function(){
-  if (!draft){ draft = clone(TC.program); try { const s = JSON.parse(localStorage.getItem(DKEY)), d = s && s.draft; if (d && Array.isArray(d.days) && d.days.length && s.base === (+TC.program.rev || 0)) draft = d; } catch(e){} }
-  if (!mounted){ mount(); mounted = true; }
+TC.crewStart = async function(){
+  if (!mounted){ mount(); mounted = true; document.getElementById("dlg").addEventListener("click", onClick); }
+  if (LIVE()){
+    try { await loadWorkspace(true); } catch(e){ if (e.status === 401 || e.status === 403){ TC.exit(); location.hash = ""; location.hash = "#crew"; return; } draft = draft || clone(TC.program); toast("The server could not be reached. You see the last program this device has."); }
+    S.users = null; S.fb = null; S.example = false;
+  } else if (!draft){ draft = clone(TC.program); try { const s = JSON.parse(localStorage.getItem(DKEY)), d = s && s.draft; if (d && Array.isArray(d.days) && d.days.length && s.base === (+TC.program.rev || 0)) draft = d; } catch(e){} }
   if (!me().sections.includes(section)) section = me().sections[0];
   msgs = []; chat = []; files = []; aiOpen = false;
   renderAll();
