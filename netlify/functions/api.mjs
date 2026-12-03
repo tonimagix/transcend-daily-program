@@ -1,9 +1,10 @@
 // Transcend Connect daily program: the server behind the app. Everything under /api/ arrives here.
 //
-// Open to everyone:   read the published program, send a rating.
+// Open to everyone:   read the published program, send a rating, send anonymous usage counts.
 // Ship team:          edit the shared draft, publish, handle follow ups, read feedback.
 // Management:         everything the ship team can, plus add people and set their access level.
 // Executive:          read feedback and KPIs. Cannot change anything.
+// Admin:              everything management can, plus the usage dashboard and the admin level itself.
 //
 // The access level is checked here on every request. The browser is never trusted.
 import { q, one } from "../../server/db.mjs";
@@ -15,7 +16,7 @@ const fail = (status, error, extra = {}) => json({ error, ...extra }, status);
 const str = (v, max = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ISO = /^\d{4}-\d{2}-\d{2}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const time = v => (TIME.test(String(v ?? "")) ? String(v) : "");
-const ROLES = ["ship", "management", "executive"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
+const ROLES = ["ship", "management", "executive", "admin"], KINDS = ["open", "tab", "day", "event", "install", "yhc", "feedback", "text"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
 const slug = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 async function body(req) {
@@ -43,7 +44,8 @@ const latest = () => one(`SELECT ver, sid, program, published_name AS "by", publ
 const log = (actor, kind, detail = "") => q(`INSERT INTO activity (actor, kind, detail) VALUES ($1, $2, $3)`, [str(actor, 80), kind, str(detail, 400)]);
 const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r.topic, text: r.comment, day: r.day, port: r.port, ts: new Date(r.created_at).getTime(),
   handledAt: r.handled_at ? new Date(r.handled_at).getTime() : null, handledBy: r.handled_name, handledNote: r.handled_note });
-const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'management' AND active`)).n;
+const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role IN ('management', 'admin') AND active`)).n;
+const admins = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND active`)).n;
 
 export default async (req, context) => {
   const url = new URL(req.url), path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, ""), m = req.method;
@@ -51,7 +53,8 @@ export default async (req, context) => {
     // Changes are accepted only from our own pages.
     if (m !== "GET" && m !== "HEAD") {
       const origin = req.headers.get("origin");
-      if (req.headers.get("x-tc") !== "1" || (origin && new URL(origin).host !== url.host)) return fail(403, "This request did not come from the app.");
+      // Usage counts are sent as the page closes, by a browser beacon that cannot carry our header. They are checked by origin only.
+      if ((req.headers.get("x-tc") !== "1" && path !== "track") || (origin && new URL(origin).host !== url.host)) return fail(403, "This request did not come from the app.");
     }
     const src = A.sha((context && context.ip ? context.ip : "") + (process.env.TC_SALT || "tc")).slice(0, 16);
 
@@ -73,6 +76,17 @@ export default async (req, context) => {
       return json({ ok: true }, 201);
     }
 
+    if (path === "track" && m === "POST") {
+      const b = await body(req), ev = (Array.isArray(b.events) ? b.events : []).filter(e => e && KINDS.includes(e.k)).slice(0, 50), sid = slug(b.sid);
+      if (!ev.length || !sid) return json({ ok: true });
+      if ((await one(`SELECT count(*)::int AS n FROM events WHERE src = $1 AND at > now() - interval '1 hour'`, [src])).n >= 20000) return fail(429, "Too many.");
+      await q(`INSERT INTO events (sid, device, form, app, kind, name, ref, local_date, local_hour, src)
+               SELECT $1, $2, $3, $4, k, n, r, NULLIF(d, '')::date, h, $10 FROM unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::int[]) AS t(k, n, r, d, h)`,
+        [sid, str(b.dev, 64).replace(/[^a-zA-Z0-9-]/g, "") || "anon", b.form === "laptop" ? "laptop" : "phone", b.app === true,
+         ev.map(e => e.k), ev.map(e => str(e.n, 120)), ev.map(e => str(e.r, 40)), ev.map(e => (ISO.test(e.d || "") ? e.d : "")), ev.map(e => (Number.isInteger(e.h) && e.h >= 0 && e.h < 24 ? e.h : null)), src]);
+      return json({ ok: true }, 201);
+    }
+
     /* ---------- signing in ---------- */
     if (path === "setup" && m === "GET") return json({ needed: (await managers()) === 0 });
     if (path === "setup" && m === "POST") {
@@ -83,10 +97,10 @@ export default async (req, context) => {
       const email = str(b.email, 200).toLowerCase(), bad = A.passwordProblem(b.password);
       if (!EMAIL.test(email)) return fail(400, "Enter a valid email address.");
       if (bad) return fail(400, bad);
-      const u = await one(`INSERT INTO users (email, name, role, pass, must_change) VALUES ($1, $2, 'management', $3, false)
-                           ON CONFLICT (email) DO UPDATE SET role = 'management', pass = EXCLUDED.pass, must_change = false, active = true, name = EXCLUDED.name
+      const u = await one(`INSERT INTO users (email, name, role, pass, must_change) VALUES ($1, $2, 'admin', $3, false)
+                           ON CONFLICT (email) DO UPDATE SET role = 'admin', pass = EXCLUDED.pass, must_change = false, active = true, name = EXCLUDED.name
                            RETURNING id, email, name, role, must_change AS "mustChange"`, [email, str(b.name, 80) || email, await A.hashPassword(b.password)]);
-      await log(u.name, "setup", "First management account created");
+      await log(u.name, "setup", "Admin account created");
       return json({ user: A.publicUser(u) }, 201, { "set-cookie": A.cookieFor(req, await A.startSession(u.id)) });
     }
     if (path === "login" && m === "POST") {
@@ -122,7 +136,7 @@ export default async (req, context) => {
       return json({ user: A.publicUser({ ...me, mustChange: false }) });
     }
     if (me.mustChange) return fail(403, "Choose your own password first.", { mustChange: true });
-    const can = (...roles) => roles.includes(me.role), editor = can("ship", "management");
+    const can = (...roles) => roles.includes(me.role), editor = can("ship", "management", "admin"), isAdmin = me.role === "admin";
 
     if (path === "workspace" && m === "GET") {
       const p = await latest(), d = editor ? await one(`SELECT draft, ver, updated_name AS "by", updated_at AS "at" FROM drafts WHERE id = 1`) : null;
@@ -177,9 +191,28 @@ export default async (req, context) => {
         .sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))) });
     }
 
-    /* ---------- management only: the team ---------- */
+    /* ---------- admin only: what guests open and tap ---------- */
+    if (path === "insights" && m === "GET") {
+      if (!isAdmin) return fail(403, "Only the admin can see this.");
+      const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : ""), w = [sid];
+      const [tot, days, tabs, events, viewed, hours, inst, forms, fb] = await Promise.all([
+        one(`SELECT count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices, count(DISTINCT device) FILTER (WHERE app)::int AS installed,
+                    count(*) FILTER (WHERE kind = 'yhc')::int AS yhc, count(DISTINCT device) FILTER (WHERE kind = 'yhc')::int AS "yhcDevices",
+                    count(DISTINCT device) FILTER (WHERE kind = 'text' AND name = 'larger')::int AS larger, count(*)::int AS total FROM events WHERE sid = $1`, w),
+        q(`SELECT local_date::text AS d, count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND local_date IS NOT NULL GROUP BY local_date ORDER BY local_date`, w),
+        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'tab' GROUP BY name ORDER BY n DESC`, w),
+        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'event' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 10`, w),
+        q(`SELECT ref, count(*)::int AS n FROM events WHERE sid = $1 AND kind = 'day' AND ref <> '' GROUP BY ref ORDER BY n DESC`, w),
+        q(`SELECT local_hour AS h, count(*)::int AS n FROM events WHERE sid = $1 AND local_hour IS NOT NULL GROUP BY local_hour ORDER BY local_hour`, w),
+        q(`SELECT name, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'install' GROUP BY name`, w),
+        q(`SELECT form, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 GROUP BY form`, w),
+        one(`SELECT count(DISTINCT device) FILTER (WHERE kind = 'tab' AND name = 'feedback')::int AS opened, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS sent FROM events WHERE sid = $1`, w)]);
+      return json({ sid, totals: tot, days, tabs, events, viewed, hours, install: Object.fromEntries(inst.map(x => [x.name, x.devices])), forms: Object.fromEntries(forms.map(x => [x.form, x.devices])), feedback: fb });
+    }
+
+    /* ---------- management and admin: the team ---------- */
     if (path === "users" || /^users\/\d+$/.test(path)) {
-      if (!can("management")) return fail(403, "Only management can change the team.");
+      if (!can("management", "admin")) return fail(403, "Only management can change the team.");
       const list = async () => (await q(`SELECT id, email, name, role, active, must_change AS "mustChange", last_login AS "lastLogin" FROM users ORDER BY active DESC, role, name`))
         .map(u => ({ ...u, id: String(u.id), lastLogin: u.lastLogin ? new Date(u.lastLogin).getTime() : null }));
       if (path === "users" && m === "GET") return json({ users: await list() });
@@ -188,6 +221,7 @@ export default async (req, context) => {
         if (!name) return fail(400, "Enter the person's name.");
         if (!EMAIL.test(email)) return fail(400, "Enter a valid email address.");
         if (!role) return fail(400, "Choose an access level.");
+        if (role === "admin" && !isAdmin) return fail(403, "Only an admin can give admin access.");
         if (await one(`SELECT 1 AS x FROM users WHERE email = $1`, [email])) return fail(409, "That email already has a login.");
         const code = A.tempCode();
         await q(`INSERT INTO users (email, name, role, pass) VALUES ($1, $2, $3, $4)`, [email, name, role, await A.hashPassword(code)]);
@@ -198,8 +232,12 @@ export default async (req, context) => {
       if (!u) return fail(404, "That person no longer exists.");
       if (m === "PATCH") {
         const b = await body(req), self = String(u.id) === String(me.id); let code = null;
-        const losesManagement = (ROLES.includes(b.role) && b.role !== "management" && u.role === "management") || (b.active === false && u.role === "management");
-        if (losesManagement && (self || (u.active && (await managers()) <= 1))) return fail(400, self ? "You cannot remove your own management access." : "There must always be one person with management access.");
+        // Admin accounts can only be touched by an admin. Nobody can lock themselves out, and one admin must always remain.
+        if ((u.role === "admin" || b.role === "admin") && !isAdmin) return fail(403, "Only an admin can change admin access.");
+        const top = ["management", "admin"], loses = (ROLES.includes(b.role) && top.indexOf(b.role) < top.indexOf(u.role)) || (b.active === false && top.includes(u.role));
+        if (loses && self) return fail(400, "You cannot lower or remove your own access.");
+        if (u.role === "admin" && u.active && ((ROLES.includes(b.role) && b.role !== "admin") || b.active === false) && (await admins()) <= 1) return fail(400, "There must always be one admin.");
+        if (loses && u.active && !top.includes(b.role || "") && (await managers()) <= 1) return fail(400, "There must always be one person with management access.");
         if (ROLES.includes(b.role) && b.role !== u.role) { await q(`UPDATE users SET role = $1 WHERE id = $2`, [b.role, id]); await log(me.name, "user_changed", `${u.name}: ${u.role} to ${b.role}`); }
         if (str(b.name, 80) && str(b.name, 80) !== u.name) await q(`UPDATE users SET name = $1 WHERE id = $2`, [str(b.name, 80), id]);
         if (typeof b.active === "boolean" && b.active !== u.active) {

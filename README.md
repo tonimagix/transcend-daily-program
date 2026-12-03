@@ -18,14 +18,16 @@ Everything runs on GitHub and Netlify. Nothing else.
 
 ## Access levels
 
-| | Ship team | Management | Executive |
-|---|---|---|---|
-| Edit the program and publish to guests | Yes | Yes | No |
-| KPIs and guest feedback | Yes | Yes | View only |
-| Mark low ratings as handled | Yes | Yes | No |
-| Share the app: code and link | Yes | Yes | No |
-| Cruise settings | No | Yes | No |
-| Add people and set their level | No | Yes | No |
+| | Ship team | Management | Executive | Admin |
+|---|---|---|---|---|
+| Edit the program and publish to guests | Yes | Yes | No | Yes |
+| KPIs and guest feedback | Yes | Yes | View only | Yes |
+| Mark low ratings as handled | Yes | Yes | No | Yes |
+| Share the app: code and link | Yes | Yes | No | Yes |
+| Cruise settings | No | Yes | No | Yes |
+| Add people and set their level | No | Yes | No | Yes |
+| Insights: what guests open and tap | No | No | No | Yes |
+| Give or remove admin access | No | No | No | Yes |
 
 The server checks the level on every request. The browser is never trusted.
 
@@ -34,7 +36,13 @@ The server checks the level on every request. The browser is never trusted.
 - Every person has an email and a password. Passwords are stored as scrypt hashes.
 - Management adds a person and gets a one-time code to hand over. The person must choose a password at first sign in.
 - Eight wrong tries lock that email for 15 minutes.
-- First management login: open `/#setup` and enter the setup code stored in Netlify as `TC_SETUP_CODE`. It works once.
+- First login, which becomes the admin: open `/#setup` and enter the setup code stored in Netlify as `TC_SETUP_CODE`. It works once.
+
+## Insights
+
+The guest app counts what is opened and tapped: sections, days, events, the install pop-up, the Health button, ratings sent.
+No name, no stateroom, no location. Each phone makes up a random number once, so it is counted once.
+Devices where the team has signed in are left out, and so are browsers that ask not to be tracked.
 
 ## How publishing works
 
@@ -43,6 +51,18 @@ The server checks the level on every request. The browser is never trusted.
 3. After the second confirmation the program is stored as a new version, with who and when.
 4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds.
 5. If a colleague published in the meantime, the review opens again against their version.
+
+## A steady screen
+
+The app is built so that nothing blinks or jumps. Keep these rules when you change it.
+
+- Launch: the page appears in one move, once the fonts of its first screen are in. One second at most. The team link gets its own quiet launch screen and never shows the guest app first.
+- Redraws go through `morph()` in `site/index.html`. It changes only what is different, so photos are not loaded twice and the cursor stays where it is. Do not set `innerHTML` on a part that `morph()` looks after.
+- Parts that code fills after the draw carry `data-keep`. Fields without a `value` in the markup belong to the person typing.
+- Photos are fetched and unpacked before they are shown: `pic()`.
+- Moving between sections dissolves (`swap()`). Browsers that cannot dissolve switch at once. Each guest section remembers its scroll position.
+- The workspace fetches what its first screen needs before it is shown: no "Loading" states.
+- The scrollbar space is always reserved, so short and long pages sit in the same place.
 
 ## Working on it
 

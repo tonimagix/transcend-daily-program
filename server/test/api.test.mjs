@@ -21,7 +21,7 @@ const browser = () => { let cookie = ""; return async (method, p, data, opt = {}
   return { status: res.status, body: await res.json(), headers: res.headers };
 }; };
 const program = (title = "Test sailing") => ({ sid: "2026-12-05-test", title, start: "2026-12-05", guests: 50, days: [{ port: "Frankfurt", country: "Germany", img: "", arrive: "", aboard: "", depart: "23:59", note: "Hello", events: [{ id: "a", t: "12:00", e: "14:00", title: "Lunch", venue: "The Restaurant", cat: "dining", note: "" }] }] });
-const guest = browser(), boss = browser(), ship = browser(), exec = browser();
+const guest = browser(), boss = browser(), ship = browser(), exec = browser(), exec2 = browser();
 let shipCode, execCode, shipId;
 
 test("guests can read the program and nothing else", async () => {
@@ -38,7 +38,7 @@ test("first management account: needs the setup code, works once", async () => {
   assert.equal((await boss("POST", "setup", { code: "wrong", email: "a@b.co", name: "A", password: "longenough1" })).status, 403);
   assert.equal((await boss("POST", "setup", { code: "SETUP-123", email: "a@b.co", name: "A", password: "short" })).status, 400);
   const r = await boss("POST", "setup", { code: "SETUP-123", email: "Boss@Ship.co", name: "Antonio", password: "first-password-1" });
-  assert.equal(r.status, 201); assert.equal(r.body.user.role, "management"); assert.equal(r.body.user.email, "boss@ship.co");
+  assert.equal(r.status, 201); assert.equal(r.body.user.role, "admin"); assert.equal(r.body.user.email, "boss@ship.co");
   assert.match(r.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax/);
   assert.equal((await browser()("POST", "setup", { code: "SETUP-123", email: "x@y.co", name: "X", password: "another-pass-1" })).status, 409);
   assert.equal((await boss("GET", "setup")).body.needed, false);
@@ -123,6 +123,29 @@ test("management: change level, reset password, remove access", async () => {
   await boss("PATCH", "users/" + shipId, { active: false });
   assert.equal((await ship("GET", "me")).status, 401);
   assert.equal((await ship("POST", "login", { email: "simona@ship.co", password: r.body.code })).status, 401);
+});
+test("admin level: only an admin gives it, and one admin always remains", async () => {
+  const mgr = browser(), a = await boss("POST", "users", { name: "Carmen", email: "carmen@hq.co", role: "management" });
+  await mgr("POST", "login", { email: "carmen@hq.co", password: a.body.code }); await mgr("POST", "password", { current: a.body.code, next: "carmens-password-1" });
+  const me = (await boss("GET", "me")).body.user.id, cid = a.body.users.find(u => u.email === "carmen@hq.co").id;
+  assert.equal((await mgr("GET", "users")).status, 200);                                                          // management still runs the team
+  assert.equal((await mgr("POST", "users", { name: "X", email: "x2@hq.co", role: "admin" })).status, 403);        // but cannot hand out admin
+  assert.equal((await mgr("PATCH", "users/" + me, { role: "ship" })).status, 403);                                // nor touch the admin
+  assert.equal((await mgr("PATCH", "users/" + me, { reset: true })).status, 403);
+  assert.equal((await mgr("GET", "insights")).status, 403);
+  assert.equal((await boss("PATCH", "users/" + me, { role: "management" })).status, 400);                         // the only admin stays admin
+  assert.equal((await boss("PATCH", "users/" + cid, { role: "admin" })).body.users.find(u => u.id === cid).role, "admin");
+  assert.equal((await mgr("GET", "insights")).status, 200);
+});
+test("usage counts: sent without a login, read by the admin only", async () => {
+  const send = (dev, events, extra = {}) => api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://app.test", "content-type": "text/plain" }, body: JSON.stringify({ sid: "2026-12-05-test", dev, form: "phone", app: false, events, ...extra }) }), { ip: "10.0.0.9" });
+  assert.equal((await send("dev-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "health", d: "2026-12-05", h: 9 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-05", h: 12 }, { k: "yhc", n: "open", d: "2026-12-05", h: 9 }, { k: "hack", n: "x" }])).status, 201);
+  assert.equal((await send("dev-b", [{ k: "open", d: "2026-12-06", h: 18 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-06", h: 18 }, { k: "install", n: "shown", d: "2026-12-06", h: 18 }], { app: true, form: "laptop" })).status, 201);
+  assert.equal((await api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://evil.example" }, body: "{}" }), {})).status, 403);
+  assert.equal((await exec2("GET", "insights")).status, 401);
+  const r = (await boss("GET", "insights?sid=2026-12-05-test")).body;
+  assert.equal(r.totals.opens, 2); assert.equal(r.totals.devices, 2); assert.equal(r.totals.installed, 1); assert.equal(r.totals.yhc, 1); assert.equal(r.totals.total, 7);
+  assert.deepEqual(r.events[0], { name: "Lunch", n: 2, devices: 2 }); assert.equal(r.days.length, 2); assert.equal(r.tabs[0].name, "health"); assert.equal(r.install.shown, 1); assert.equal(r.forms.laptop, 1);
 });
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);
