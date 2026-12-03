@@ -2,6 +2,7 @@
 // Run: node server/dev.mjs   then open http://localhost:8765
 import http from "node:http";
 import { readFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NetlifyDB } from "@netlify/database-dev";
@@ -26,8 +27,10 @@ http.createServer(async (rq, rs) => {
     }
     const file = path.join(root, "site", path.normalize(decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname)));
     if (!file.startsWith(path.join(root, "site"))) { rs.writeHead(403); rs.end(); return; }
-    const data = await readFile(file);
-    rs.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" }); rs.end(data);
+    const data = await readFile(file), type = TYPES[path.extname(file)] || "application/octet-stream";
+    /* Netlify sends text files compressed. The local server does the same, so loading times measured here are honest. */
+    const zip = /html|javascript|css|json/.test(type) && /\bgzip\b/.test(rq.headers["accept-encoding"] || "");
+    rs.writeHead(200, { "content-type": type, "cache-control": "no-store", ...(zip ? { "content-encoding": "gzip" } : {}) }); rs.end(zip ? gzipSync(data) : data);
   } catch (e) {
     // Like Netlify: an address that does not exist gets site/404.html, which sends the guest to the daily program.
     if (e.code !== "ENOENT" && e.code !== "EISDIR") { rs.writeHead(500); rs.end(); return; }

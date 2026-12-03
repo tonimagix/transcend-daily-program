@@ -52,6 +52,18 @@ Devices where the team has signed in are left out, and so are browsers that ask 
 4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds.
 5. If a colleague published in the meantime, the review opens again against their version.
 
+## A steady screen
+
+The app is built so that nothing blinks or jumps. Keep these rules when you change it.
+
+- Launch: the page appears in one move, once the fonts of its first screen are in. One second at most. The team link gets its own quiet launch screen and never shows the guest app first.
+- Redraws go through `morph()` in `site/index.html`. It changes only what is different, so photos are not loaded twice and the cursor stays where it is. Do not set `innerHTML` on a part that `morph()` looks after.
+- Parts that code fills after the draw carry `data-keep`. Fields without a `value` in the markup belong to the person typing.
+- Photos are fetched and unpacked before they are shown: `pic()`.
+- Moving between sections dissolves (`swap()`). Browsers that cannot dissolve switch at once. Each guest section remembers its scroll position.
+- The workspace fetches what its first screen needs before it is shown: no "Loading" states.
+- The scrollbar space is always reserved, so short and long pages sit in the same place.
+
 ## Working on it
 
 ```

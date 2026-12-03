@@ -5,6 +5,8 @@
 #crew *{box-sizing:border-box}
 .cw{padding-bottom:170px}
 .cw-head{position:sticky;top:0;z-index:12}
+/* stays perfectly still while the page below it dissolves from one section to the next */
+.cw-head{view-transition-name:cwhead}
 .cw-strip{background:var(--navy);color:#fff;height:34px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 max(20px,calc((100vw - 1200px)/2 + 40px));font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .cw-strip b{font-weight:600;color:var(--butter)}
 .cw-strip span{overflow:hidden;text-overflow:ellipsis}

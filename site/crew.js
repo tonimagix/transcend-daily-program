@@ -82,24 +82,32 @@ function renderHead(){
   $("#cwRole").textContent = r.label + " access";
   $("#cwNote").textContent = !ed ? "View only." : LIVE() ? (d ? `Draft${S.draftBy ? ", last change by " + S.draftBy + " " + dayClock(S.draftAt) : ""}. Guests do not see it until you publish.` : S.at ? `Guests see the version ${S.by ? S.by + " published " : "published "}${dayClock(S.at)}.` : "Guests see the program that came with the app. Nothing has been published from here yet.")
     : "You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only.");
-  const al = alerts().length; $("#cwBell").innerHTML = `Alerts${al ? `<b>${al}</b>` : ""}`; $("#cwBell").classList.toggle("on", al > 0);
+  const al = alerts().length; TC.morph($("#cwBell"), `Alerts${al ? `<b>${al}</b>` : ""}`); $("#cwBell").classList.toggle("on", al > 0);
   $("#cwAcct").textContent = who() || "Account"; root.classList.toggle("live", LIVE());
   const st = $("#cwStatus"); st.className = "st" + (d ? " dirty" : "");
-  st.innerHTML = ed ? `<i></i><span>${d ? "Changes not published" : "All published"}</span>` : "";
+  TC.morph(st, ed ? `<i></i><span>${d ? "Changes not published" : "All published"}</span>` : "");
   $("#cwDiscard").hidden = $("#cwPublish").hidden = $("#aiAttach").hidden = !ed;
   $("#cwDiscard").disabled = !d; $("#cwPublish").disabled = !d;
   $("#aiText").placeholder = ed ? "Ask the assistant, or drop a file to build the program" : "Ask about guest feedback";
   const nav = $("#cwNav"), n = TC.feedback.length; nav.style.setProperty("--n", r.sections.length); nav.style.setProperty("--i", r.sections.indexOf(section));
-  nav.innerHTML = r.sections.map(k => `<button data-c="nav" data-s="${k}" ${k===section?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && (LIVE() ? S.open : n) ? " (" + (LIVE() ? S.open : n) + ")" : ""}</button>`).join("") + `<i class="ind"></i>`;
+  TC.morph(nav, r.sections.map(k => `<button data-c="nav" data-s="${k}" ${k===section?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && (LIVE() ? S.open : n) ? " (" + (LIVE() ? S.open : n) + ")" : ""}</button>`).join("") + `<i class="ind"></i>`);
 }
-function renderMain(focus){
+/* The page under the tabs. Staying on a section, a redraw touches only what changed: nothing blinks, the cursor
+   stays put. Moving to another section, the old page dissolves into the new one, and the new one opens at its top. */
+let shownSec = null, mainJob = null;
+const mainHTML = () => section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : settingsHTML();
+function renderMain(focus, top){
   if (dsel >= draft.days.length) dsel = draft.days.length - 1;
-  $("#cwMain").innerHTML = section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : settingsHTML();
-  if (section === "share") drawQr();
-  if (focus){ const el = root.querySelector(focus); if (el) el.focus(); }
+  const main = $("#cwMain"), after = () => { if (top) scrollTo(0,0); if (focus){ const el = root.querySelector(focus); if (el) el.focus(); } };
+  const draw = fresh => { const html = mainHTML(); if (fresh) TC.hard(main, html); else TC.morph(main, html); if (section === "share") drawQr(); };
+  if (mainJob){ mainJob.push(after); return; }                       /* a dissolve is on its way and will draw the newest state */
+  if (shownSec === section){ draw(false); after(); return; }
+  if (shownSec === null || !document.body.classList.contains("crewmode")){ shownSec = section; draw(true); after(); return; }
+  mainJob = [after];
+  TC.swap(() => { const job = mainJob; mainJob = null; shownSec = section; draw(true); for (const f of job) f(); }, main);
 }
 function renderAll(){ renderHead(); renderMain(); renderLog(); renderFiles(); }
-function changed(rerender, focus){ saveDraft(); renderHead(); if (rerender) renderMain(focus); }
+function changed(rerender, focus, top){ saveDraft(); renderHead(); if (rerender) renderMain(focus, top); }
 
 /* ---------- program: the guest page, live for editing ---------- */
 function evRow(e){
@@ -560,7 +568,7 @@ function peopleHTML(){
 async function userAction(b, c){
   const tr = b.closest("tr"), id = tr && tr.dataset.id, u = id && S.users.find(x => x.id === id);
   try {
-    if (c === "uadd"){ const name = $("#uName").value.trim(), email = $("#uEmail").value.trim(); const r = await TC.api("POST", "users", {name, email, role:$("#uRole").value}); S.users = r.users; renderMain(); codeSheet(name, r.email, r.code, true); }
+    if (c === "uadd"){ const name = $("#uName").value.trim(), email = $("#uEmail").value.trim(); const r = await TC.api("POST", "users", {name, email, role:$("#uRole").value}); S.users = r.users; renderMain(); for (const f of ["#uName", "#uEmail"]){ const el = $(f); if (el) el.value = ""; } codeSheet(name, r.email, r.code, true); }
     else if (c === "ureset"){ if (!sure(b, "Click again for a new code")) return; const r = await TC.api("PATCH", "users/" + id, {reset:true}); S.users = r.users; renderMain(); codeSheet(u.name, u.email, r.code, false); }
     else if (c === "uoff"){ if (!sure(b, "Click again to remove")) return; S.users = (await TC.api("PATCH", "users/" + id, {active:false})).users; renderMain(); toast(`${u.name} can no longer sign in.`); }
     else if (c === "uon"){ S.users = (await TC.api("PATCH", "users/" + id, {active:true})).users; renderMain(); toast(`${u.name} can sign in again.`); }
@@ -627,7 +635,7 @@ const appUrl = () => location.origin + location.pathname.replace(/index\.html$/,
 function shareHTML(){
   const url = appUrl(), team = url + "#crew";
   return `<div class="pg"><span class="caps">For guests</span><h1>Share the <em>app</em></h1><p class="rp-lede">Guests scan the code or open the link. No store, no password. The app then offers to add itself to their home screen.</p>
-    <div class="share"><div class="card" id="shCard"><img src="img/logo.png" alt="Transcend"><div class="qr" id="shQr" role="img" aria-label="QR code that opens the app"></div><p class="t">Your daily program</p><p class="s">Point your phone camera at the code</p><p class="u">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</p></div>
+    <div class="share"><div class="card" id="shCard"><img src="img/logo.png" alt="Transcend"><div class="qr" id="shQr" data-keep role="img" aria-label="QR code that opens the app"></div><p class="t">Your daily program</p><p class="s">Point your phone camera at the code</p><p class="u">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</p></div>
       <div><div class="field"><label class="caps" for="shUrl">Guest link</label><input id="shUrl" readonly value="${esc(url)}"></div>
         <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(url)}" data-ok="Link copied.">Copy the link</button><button class="cw-btn out" data-c="printcard">Print the card</button><button class="cw-btn out" data-c="saveqr">Save the code as a picture</button></div>
         <h2 class="h2">Where to <em>put it</em></h2><p class="body">Print the card for reception, the staterooms and the daily program sheet. Put the link in the welcome message.</p>
@@ -636,7 +644,7 @@ function shareHTML(){
 }
 let qrLoad = null;
 const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.min.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
-async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el) return; const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
+async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el || (el.dataset.url === appUrl() && el.firstChild)) return; const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); el.dataset.url = appUrl(); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
 async function saveQr(){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#00173D";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
     const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "transcend-app-code.png"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-app-code.png."); } catch(e){ toast("Saving pictures is blocked in this view."); } }
@@ -646,10 +654,10 @@ const blankDay = () => ({port:"", country:"", img:"", arrive:"", aboard:"", depa
 function onClick(ev){
   const b = ev.target.closest("[data-c]"); if (!b) return; const c = b.dataset.c;
   if (b.dataset.close && c !== "publish" && c !== "goto") TC.closeSheet();
-  if (c === "nav"){ section = b.dataset.s; renderHead(); renderMain(); scrollTo(0,0); }
-  else if (c === "exit") TC.exit();
+  if (c === "nav"){ if (section === b.dataset.s) return; section = b.dataset.s; renderHead(); renderMain(null, true); }
+  else if (c === "exit") TC.exit(true);
   else if (c === "dsel"){ dsel = +b.dataset.i; renderMain(); }
-  else if (c === "addday"){ draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]'); scrollTo(0,0); }
+  else if (c === "addday"){ draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
   else if (c === "rmday"){ if (b.dataset.sure){ draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); } else { b.dataset.sure = "1"; b.textContent = "Click again to remove this day"; } }
   else if (c === "addev"){ const d = draft.days[dsel], last = d.events.filter(x => normTime(x.t)).sort((a,b) => a.t < b.t ? -1 : 1).pop(), e = {id:uid(), t: last && last.e ? last.e : "", e:"", title:"", venue:"", cat:"ship", note:""}; d.events.push(e); changed(true, `.er[data-id="${e.id}"] [data-f="${e.t ? "title" : "t"}"]`); }
   else if (c === "delev"){ const id = b.closest(".er").dataset.id, d = draft.days[dsel]; d.events = d.events.filter(e => e.id !== id); changed(true); }
@@ -659,21 +667,21 @@ function onClick(ev){
   else if (c === "acct") acctSheet();
   else if (c === "chpass"){ TC.passwordSheet(false); }
   else if (c === "signout"){ TC.closeSheet(); TC.api("POST", "logout").catch(() => {}).then(() => { TC.store.user = null; draft = null; S.users = S.fb = null; TC.exit(); toast("Signed out."); }); }
-  else if (c === "goto"){ TC.closeSheet(); if (b.dataset.s){ section = b.dataset.s; } else { section = "program"; dsel = +b.dataset.d || 0; } renderHead(); renderMain(); scrollTo(0,0); }
+  else if (c === "goto"){ TC.closeSheet(); if (b.dataset.s){ section = b.dataset.s; } else { section = "program"; dsel = +b.dataset.d || 0; } renderHead(); renderMain(null, true); }
   else if (c === "copy"){ try { navigator.clipboard.writeText(b.dataset.v).then(() => toast(b.dataset.ok || "Copied."), () => toast("Copying is blocked in this view.")); } catch(e){ toast("Copying is blocked in this view."); } }
   else if (c === "printcard"){ document.body.classList.add("printcard"); setTimeout(() => { window.print(); document.body.classList.remove("printcard"); }, 60); }
   else if (c === "saveqr") saveQr();
   else if (c === "uadd" || c === "ureset" || c === "uoff" || c === "uon") userAction(b, c);
-  else if (c === "fbexample"){ S.example = !S.example; renderMain(); scrollTo(0,0); }
-  else if (c === "insexample"){ S.insExample = !S.insExample; renderMain(); scrollTo(0,0); }
+  else if (c === "fbexample"){ S.example = !S.example; renderMain(null, true); }
+  else if (c === "insexample"){ S.insExample = !S.insExample; renderMain(null, true); }
   else if (c === "fbprint") window.print();
   else if (c === "fbcsv"){ try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + fbCsv()], {type:"text/csv"})); a.download = "transcend-guest-feedback.csv"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-guest-feedback.csv."); } catch(e){ toast("Saving files is blocked in this view."); } }
   else if (c === "fbdone"){ const id = b.closest(".q").dataset.id; TC.sheet("Follow up", `<div><h2 id="dlgTitle">Mark as <em>handled</em></h2><p class="lede">Your name and the time are saved with it.</p></div><div class="field"><label class="caps" for="fuNote">What was done, in a few words</label><textarea id="fuNote" placeholder="For example: spoke with the guest, room serviced again"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn" data-c="fbsave" data-id="${esc(id)}">Save</button>`); }
   else if (c === "fbsave" || c === "fbreopen"){ const id = c === "fbsave" ? b.dataset.id : b.closest(".q").dataset.id, note = c === "fbsave" ? document.getElementById("fuNote").value : "";
     TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { const k = S.fb.findIndex(f => f.id === id); if (k >= 0) S.fb[k] = r.feedback; S.open = S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).length; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "discard"){ if (b.dataset.sure){ delete b.dataset.sure; b.textContent = "Discard"; draft = clone(TC.program); history = []; try { localStorage.removeItem(DKEY); } catch(e){} if (LIVE()) pushDraft(); renderAll(); toast("Back to what guests see."); } else { b.dataset.sure = "1"; b.textContent = "Click again to discard"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Discard"; }, 4000); } }
-  else if (c === "blank"){ history.push(JSON.stringify(draft)); delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast(LIVE() ? "Empty draft ready. Add the days and events of the new sailing." : "Empty draft ready. Add days, or drop your program on the page."); }
-  else if (c === "loadsample"){ history.push(JSON.stringify(draft)); draft = TC.sample(); dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast("Sample program loaded into your draft."); }
+  else if (c === "blank"){ history.push(JSON.stringify(draft)); delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true, null, true); toast(LIVE() ? "Empty draft ready. Add the days and events of the new sailing." : "Empty draft ready. Add days, or drop your program on the page."); }
+  else if (c === "loadsample"){ history.push(JSON.stringify(draft)); draft = TC.sample(); dsel = 0; section = "program"; changed(true, null, true); toast("Sample program loaded into your draft."); }
   else if (c === "export"){ tidy(); const bad = validate(); if (bad){ toast(bad + " Fix it, then save the file."); return; } const out = clone(draft); out.rev = Date.now();
     const txt = "/* Transcend Connect daily program. One sailing. The website shows the file named program.js. */\nwindow.TC_PROGRAM = " + JSON.stringify(out, null, 1) + ";\n";
     try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type:"text/javascript"})); a.download = "program.js"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Saved as program.js."); } catch(e){ toast("Saving files is blocked in this view."); } }
@@ -709,7 +717,7 @@ function openSailing(file){
   r.onload = () => { try { let t = String(r.result).replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "").replace(/^\s*window\.TC_PROGRAM\s*=\s*/, "").replace(/;\s*$/, ""); const p = JSON.parse(t);
       if (!p || !Array.isArray(p.days) || !p.days.length) throw 0;
       history.push(JSON.stringify(draft)); draft = {...(TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), start:ISO.test(p.start||"") ? p.start : null, guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
-      dsel = 0; section = "program"; changed(true); scrollTo(0,0); toast(`Sailing opened in your draft: ${draft.days.length} days. Publish when it is right.`);
+      dsel = 0; section = "program"; changed(true, null, true); toast(`Sailing opened in your draft: ${draft.days.length} days. Publish when it is right.`);
     } catch(e){ toast("That file is not a sailing file."); } };
   r.readAsText(file);
 }
@@ -724,11 +732,22 @@ function onChange(ev){
 TC.crewStart = async function(){
   if (!mounted){ mount(); mounted = true; document.getElementById("dlg").addEventListener("click", onClick); }
   if (LIVE()){
-    try { await loadWorkspace(true); } catch(e){ if (e.status === 401 || e.status === 403){ TC.exit(); location.hash = ""; location.hash = "#crew"; return; } draft = draft || clone(TC.program); toast("The server could not be reached. You see the last program this device has."); }
     S.users = null; S.fb = null; S.ins = null; S.example = S.insExample = false;
+    const sid = TC.sidOf(TC.program), q = encodeURIComponent(sid), quiet = p => p.catch(() => null), can = k => me().sections.includes(k);
+    const extra = Promise.all([quiet(TC.api("GET", "feedback?sid=" + q)), quiet(TC.api("GET", "sailings")), can("team") ? quiet(TC.api("GET", "users")) : null, can("insights") ? quiet(TC.api("GET", "insights?sid=" + q)) : null]);
+    try { await loadWorkspace(true); } catch(e){ if (e.status === 401 || e.status === 403){ TC.exit(); location.hash = ""; location.hash = "#crew"; return false; } draft = draft || clone(TC.program); toast("The server could not be reached. You see the last program this device has."); }
+    /* numbers of another sailing are never shown: those load when their page opens */
+    const take = ([f, s, u, i]) => { if (TC.sidOf(TC.program) === sid){ if (f && s && !S.fb){ S.fb = f.feedback; S.sailings = s.sailings; } if (i && !S.ins) S.ins = i; } if (u && !S.users) S.users = u.users; };
+    /* the workspace does not wait long for the pages behind the first one: what is late simply lands when it arrives */
+    const first = me().sections.includes(section) ? section : me().sections[0], got = first === "program" ? await Promise.race([extra, new Promise(r => setTimeout(r, 300))]) : await extra;
+    if (got) take(got); else extra.then(r => { take(r); if (draft && document.body.classList.contains("crewmode")){ renderHead(); if (section !== "program" && section !== "settings") renderMain(); } });
   } else if (!draft){ draft = clone(TC.program); try { const s = JSON.parse(localStorage.getItem(DKEY)), d = s && s.draft; if (d && Array.isArray(d.days) && d.days.length && s.base === (+TC.program.rev || 0)) draft = d; } catch(e){} }
   if (!me().sections.includes(section)) section = me().sections[0];
-  msgs = []; chat = []; files = []; aiOpen = false;
+  msgs = []; chat = []; files = []; aiOpen = false; shownSec = null; mainJob = null;
+  /* the photo of the first screen is fetched before the workspace is shown, so it is there from the first frame */
+  if (section === "program"){ const k = TC.imgOf(draft.days[Math.min(dsel, draft.days.length - 1)] || {}); if (k) await Promise.race([TC.pic(k), new Promise(r => setTimeout(r, 600))]); }
   renderAll();
+  if (me().sections.includes("share")) loadQr().catch(() => { qrLoad = null; });
+  return true;
 };
 })();
