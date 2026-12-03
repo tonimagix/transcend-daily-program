@@ -236,9 +236,9 @@ dialog.closing::backdrop{opacity:0}
 .say{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.45}
 /* One more question after a rating: would you recommend us */
 .reco{margin:0 auto 34px;max-width:420px;text-align:left;border-top:1px solid var(--line);padding-top:26px}
-.done .reco p{font-family:var(--body);font-style:normal;font-size:18px;line-height:1.4;color:var(--ink);margin:8px 0 14px}
+.done .reco p{font-family:var(--sans);font-style:normal;font-size:18px;line-height:1.4;color:var(--ink);margin:8px 0 14px}
 .nps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.nps button{min-height:54px;font-size:19px;font-weight:500;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .25s var(--soft),color .25s var(--soft)}
+.nps button{display:grid;place-items:center;min-height:54px;font-size:19px;font-weight:500;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .25s var(--soft),color .25s var(--soft)}
 .nps button:active{background:var(--navy);color:#fff}
 /* Add to home screen. Slides up from behind the tab bar, on phones only. */
 .install{position:fixed;z-index:7;left:50%;bottom:calc(var(--tabs-h,62px) - 1px);width:min(100%,480px);transform:translate(-50%,115%);background:var(--navy);color:#fff;display:grid;grid-template-columns:52px 1fr;gap:2px 16px;padding:18px 20px 16px;transition:transform .6s var(--ease)}
@@ -246,8 +246,8 @@ dialog.closing::backdrop{opacity:0}
 .install img{width:52px;height:52px;grid-row:1/3}
 .install h2{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.15}
 .install p{font-size:15.5px;line-height:1.4;color:rgba(255,255,255,.88)}
-.install .row{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px;align-items:center}
-.install .go{min-height:52px;background:var(--butter);color:var(--navy);font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase}
+.install .irow{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px;align-items:center}
+.install .go{min-height:52px;text-align:center;padding:0 14px;background:var(--butter);color:var(--navy);font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase}
 .install .no{min-height:52px;padding:0 14px;color:#fff;font-size:15.5px;text-decoration:underline;text-underline-offset:4px}
 body.inst #view{padding-bottom:170px}
 .hint{font-size:15px;line-height:1.4;color:var(--grey);margin-top:6px}.hint.c{text-align:center;margin:0}
@@ -344,7 +344,7 @@ body.inst #view{padding-bottom:170px}
     <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="feedback">Feedback</button><i class="ind"></i>
   </nav>
 </div>
-<aside id="install" class="install" hidden aria-label="Add this app to your phone"><img src="img/icon-192.png" alt=""><h2>Get the Transcend app</h2><p>Your daily program, one tap from your home screen.</p><div class="row"><button class="go" data-act="install">Add to my phone</button><button class="no" data-act="later">Not now</button></div></aside>
+<aside id="install" class="install" hidden aria-label="Add this app to your phone"><img src="img/icon-192.png" alt=""><h2>Get the Transcend app</h2><p>Your daily program, one tap from your home screen.</p><div class="irow"><button class="go" data-act="install">Add to my phone</button><button class="no" data-act="later">Not now</button></div></aside>
 <label id="hx" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 <div id="crew"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>

@@ -1,6 +1,11 @@
-# Netlify reads this file. The site is plain files, so there is nothing to build.
+# Netlify reads this file. The site is plain files. Netlify installs the server packages and applies database changes on every deploy.
 [build]
   publish = "site"
+
+# The server: one function behind /api/, with the database Netlify provides.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
 # The offline helper, the page and the sailing file must always be fetched fresh, so guests get program updates.
 [[headers]]

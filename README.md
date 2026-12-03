@@ -1,28 +1,20 @@
 # Transcend Connect Daily Program
 
-Guest daily program for Transcend Connect, plus the team workspace behind it.
+The guest daily program for Transcend Connect, the team workspace behind it, and the server that connects them.
+Everything runs on GitHub and Netlify. Nothing else.
 
 ## What is in here
 
 | Folder | What it is |
 |---|---|
-| `site/` | The whole app. Plain files, no build step. |
-| `site/index.html` | Guest app: program, itinerary, feedback. Phone first, with its own laptop layout. |
-| `site/program.js` | The sailing guests see: ports, times, every event. One file per sailing. |
+| `site/` | The app guests and the team open. Plain files, no build step. |
+| `site/index.html` | Guest app: program, itinerary, feedback, add to home screen. Phone first, with its own laptop layout. |
+| `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPIs, team, share. Loaded only after sign in. |
+| `site/program.js` | The sailing that ships with the app. Guests see it until the team publishes from the workspace. |
 | `sailings/` | Every sailing file kept by date. Not published. |
-| `site/crew.js`, `site/crew.css` | Team workspace: the guest page opened for editing, KPIs, the assistant. Loaded only after sign in. |
-| `site/lib/` | Readers for Excel, Word and PDF files used by the assistant. |
-| `db/schema.sql` | Database plan for Netlify Database. Draft, not applied yet. |
-| `netlify.toml` | Tells Netlify to publish the `site` folder. |
-
-## Changing the sailing
-
-1. Build the new sailing in the team workspace, or from the Event Order.
-2. In the workspace open Sailing, then Save this sailing as a file. You get `program.js`.
-3. Put that file in `site/` and keep a dated copy in `sailings/`.
-4. Push. Netlify puts it live in about a minute.
-
-Once the database is on, step 2 to 4 become the Publish button.
+| `netlify/functions/api.mjs` | The server. Everything under `/api/`. |
+| `server/` | Sign in and database helpers, the local test server, and the server tests. |
+| `netlify/database/migrations/` | Database tables. Netlify applies them on deploy. |
 
 ## Access levels
 
@@ -30,25 +22,40 @@ Once the database is on, step 2 to 4 become the Publish button.
 |---|---|---|---|
 | Edit the program and publish to guests | Yes | Yes | No |
 | KPIs and guest feedback | Yes | Yes | View only |
+| Mark low ratings as handled | Yes | Yes | No |
+| Share the app: code and link | Yes | Yes | No |
 | Cruise settings | No | Yes | No |
 | Add people and set their level | No | Yes | No |
 
-## Status
+The server checks the level on every request. The browser is never trusted.
 
-- Guest app and team workspace: working prototype. Built for sailings of any length; the sample is 8 days and it is tested at 10.
-- Sign in: prototype PINs, one per access level. Personal logins come with Netlify Identity.
-- Data: the sailing comes from `site/program.js`. Edits in the workspace are saved in that browser, or in the Claude preview store. Not yet a shared database.
-- Guest feedback on the live site goes to Netlify Forms (form name `feedback`).
-- Hosting: this repository is linked to Netlify. Every push to `main` goes live.
-- Assistant: runs inside the Claude preview. The live site needs a small server function and an AI key.
+## Sign in
 
-## Going live
+- Every person has an email and a password. Passwords are stored as scrypt hashes.
+- Management adds a person and gets a one-time code to hand over. The person must choose a password at first sign in.
+- Eight wrong tries lock that email for 15 minutes.
+- First management login: open `/#setup` and enter the setup code stored in Netlify as `TC_SETUP_CODE`. It works once.
 
-Everything runs on GitHub plus Netlify. Nothing else.
+## How publishing works
 
-1. Done: this repository is linked to Netlify. `netlify.toml` sets the publish folder to `site`.
-2. Turn on Netlify Database and apply `db/schema.sql`.
-3. Turn on Netlify Identity. Each person gets a login and one level: ship, management or executive.
-4. Add the server functions that sit between the app and the database and check the level on every request.
-5. Switch the app from PINs and browser storage to those functions.
-6. Add the server function for the assistant.
+1. The team edits one shared draft. It saves by itself.
+2. Publish opens a review: what changes for guests, and what the checks found.
+3. After the second confirmation the program is stored as a new version, with who and when.
+4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds.
+5. If a colleague published in the meantime, the review opens again against their version.
+
+## Working on it
+
+```
+npm install
+npm test               # server tests against a throwaway local database
+node server/dev.mjs    # the whole app on http://localhost:8765, setup code LOCAL-SETUP
+```
+
+Every push to `main` goes live on Netlify. Open a pull request first: Netlify builds a free preview with its own copy of the database.
+
+## Not on the live site yet
+
+- The assistant. It runs inside the Claude preview. On the live site it needs an AI budget.
+- Email or push alerts to the team. Alerts are inside the workspace.
+- Photo upload per port. Photos live in `site/img/`.
