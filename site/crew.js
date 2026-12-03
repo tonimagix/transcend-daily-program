@@ -20,9 +20,10 @@ const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M
 const ROLES = {
   ship:       {label:"Ship team",  sections:["program","feedback","share"],                   edit:true},
   management: {label:"Management", sections:["program","feedback","settings","team","share"], edit:true},
-  executive:  {label:"Executive",  sections:["feedback"],                             edit:false}
+  executive:  {label:"Executive",  sections:["feedback"],                             edit:false},
+  admin:      {label:"Admin",      sections:["program","feedback","insights","settings","team","share"], edit:true}
 };
-const TABS = {program:"Program", feedback:"KPIs", settings:"Sailing", team:"Team", share:"Share"};
+const TABS = {program:"Program", feedback:"KPIs", settings:"Sailing", team:"Team", share:"Share", insights:"Insights"};
 const me = () => ROLES[TC.role] || ROLES.ship;
 
 let draft = null, section = "program", dsel = 0, mounted = false, aiOpen = false;
@@ -93,7 +94,7 @@ function renderHead(){
 }
 function renderMain(focus){
   if (dsel >= draft.days.length) dsel = draft.days.length - 1;
-  $("#cwMain").innerHTML = section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : settingsHTML();
+  $("#cwMain").innerHTML = section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : settingsHTML();
   if (section === "share") drawQr();
   if (focus){ const el = root.querySelector(focus); if (el) el.focus(); }
 }
@@ -162,14 +163,16 @@ function settingsHTML(){
 function teamHTML(){
   const y = '<td>Yes</td>', n = '<td class="n">No</td>', v = '<td>View only</td>';
   return `<div class="pg"><span class="caps">Who sees what</span><h1>Team <em>access</em></h1><p class="rp-lede">Three levels. Each person gets the one that fits the job, and sees only what that level allows.</p>
-    <table class="mx"><thead><tr><th></th><th>Ship team</th><th>Management</th><th>Executive</th></tr></thead><tbody>
-      <tr><th>Edit the program and publish to guests</th>${y}${y}${n}</tr>
-      ${LIVE() ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}</tr>`}
-      <tr><th>KPIs and guest feedback</th>${y}${y}${v}</tr>
-      <tr><th>Mark low ratings as handled</th>${y}${y}${n}</tr>
-      <tr><th>Share the app with guests: code and link</th>${y}${y}${n}</tr>
-      <tr><th>Cruise settings</th>${n}${y}${n}</tr>
-      <tr><th>Add people and set their level</th>${n}${y}${n}</tr></tbody></table>
+    <table class="mx"><thead><tr><th></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
+      <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
+      ${LIVE() ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
+      <tr><th>KPIs and guest feedback</th>${y}${y}${v}${y}</tr>
+      <tr><th>Mark low ratings as handled</th>${y}${y}${n}${y}</tr>
+      <tr><th>Share the app with guests: code and link</th>${y}${y}${n}${y}</tr>
+      <tr><th>Cruise settings</th>${n}${y}${n}${y}</tr>
+      <tr><th>Add people and set their level</th>${n}${y}${n}${y}</tr>
+      <tr><th>Insights: what guests open and tap</th>${n}${n}${n}${y}</tr>
+      <tr><th>Give or remove admin access</th>${n}${n}${n}${y}</tr></tbody></table>
     ${LIVE() ? `<h2 class="h2">The <em>team</em></h2>${peopleHTML()}`
       : `<h2 class="h2">How people <em>sign in</em></h2><p class="body"><b>In this preview</b> a demo PIN decides the level.</p><p class="body"><b>On the live site</b> every person signs in with their own email and password. Management adds people on this page and chooses their level. Each person gets a one-time code and then chooses a password.</p>`}
     <p class="body">Sign in is hidden from guests on phones. Add <b>#crew</b> to the end of the guest address, or use the small Team link at the bottom of the page on a laptop.</p></div>`;
@@ -407,7 +410,7 @@ async function send(text){
 
 /* ---------- the live site: the server keeps the program, the shared draft, the team and the ratings ---------- */
 const LIVE = () => TC.store.api === true;
-const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false};
+const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false};
 const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
@@ -445,7 +448,7 @@ async function loadUsers(){ try { S.users = (await TC.api("GET", "users")).users
 /* Every 45 seconds the workspace looks for news: a publish by a colleague, a changed draft, a new low rating. */
 setInterval(async () => {
   if (!LIVE() || document.hidden || !document.body.classList.contains("crewmode") || saving || saveT) return;
-  try { const before = draft ? canon(draft) : ""; await loadWorkspace(false); renderHead(); if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); }
+  try { const before = draft ? canon(draft) : ""; await loadWorkspace(false); renderHead(); if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); }
   catch(e){ if (e.status === 401) signedOut(); }
 }, 45000);
 
@@ -543,12 +546,12 @@ function codeSheet(name, email, code, fresh){
 }
 function peopleHTML(){
   if (!S.users){ loadUsers(); return `<p class="cw-hint">Loading the team</p>`; }
-  const mine = TC.store.user && TC.store.user.id, opt = r => Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v.label}</option>`).join("");
+  const mine = TC.store.user && TC.store.user.id, iAmAdmin = TC.role === "admin", opt = r => Object.entries(ROLES).filter(([k]) => k !== "admin" || iAmAdmin || r === "admin").map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v.label}</option>`).join("");
   return `<table class="mx people"><thead><tr><th>Person</th><th>Access level</th><th>Status</th><th></th></tr></thead><tbody>${S.users.map(u => `<tr data-id="${esc(u.id)}" class="${u.active ? "" : "off"}">
       <th>${esc(u.name)}${u.id === mine ? " (you)" : ""}<small>${esc(u.email)}</small></th>
-      <td><select class="in" data-u="role" aria-label="Access level for ${esc(u.name)}" ${u.id === mine || !u.active ? "disabled" : ""}>${opt(u.role)}</select></td>
+      <td><select class="in" data-u="role" aria-label="Access level for ${esc(u.name)}" ${u.id === mine || !u.active || (u.role === "admin" && !iAmAdmin) ? "disabled" : ""}>${opt(u.role)}</select></td>
       <td>${!u.active ? "Access removed" : u.mustChange ? "Has a code, not signed in yet" : u.lastLogin ? "Last sign in " + esc(dayClock(u.lastLogin)) : "Active"}</td>
-      <td class="r">${u.id === mine ? "" : u.active ? `<button class="cw-link" data-c="ureset">New code</button><button class="cw-link red" data-c="uoff">Remove access</button>` : `<button class="cw-link" data-c="uon">Give access back</button>`}</td></tr>`).join("")}</tbody></table>
+      <td class="r">${u.id === mine || (u.role === "admin" && !iAmAdmin) ? "" : u.active ? `<button class="cw-link" data-c="ureset">New code</button><button class="cw-link red" data-c="uoff">Remove access</button>` : `<button class="cw-link" data-c="uon">Give access back</button>`}</td></tr>`).join("")}</tbody></table>
     <h2 class="h2">Add a <em>person</em></h2><p class="body">You get a one-time code to hand over. The person signs in with it and then chooses a password.</p>
     <div class="pg-form add"><div class="field"><label class="caps" for="uName">Name</label><input id="uName" autocomplete="off"></div><div class="field"><label class="caps" for="uEmail">Email</label><input id="uEmail" type="email" autocomplete="off"></div>
       <div class="field"><label class="caps" for="uRole">Access level</label><select id="uRole">${opt("ship")}</select></div></div>
@@ -567,6 +570,58 @@ async function userAction(b, c){
 /* A second click within four seconds, for things that should not happen by accident. */
 function sure(b, label){ if (b.dataset.sure) return true; const t = b.textContent; b.dataset.sure = "1"; b.textContent = label; setTimeout(() => { if (b.isConnected){ delete b.dataset.sure; b.textContent = t; } }, 4000); return false; }
 
+
+/* ---------- insights: what guests open and tap. Admin only. ---------- */
+const BAR = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip || "")}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
+const ITIPS = {
+  dev:"How many different phones and laptops opened the app on this sailing. Each one is counted once, however often it is used. Devices where a team member has signed in are left out.",
+  opens:"How many times the app was opened in total.",
+  per:"Opens divided by devices. A high number means guests come back to the app. A number near 1 means they looked once.",
+  home:"Devices that opened the app from the home screen icon. These guests installed it.",
+  yhc:"How many times guests tapped the button that opens Your Health Companion."};
+async function loadInsights(){
+  try { S.ins = await TC.api("GET", "insights?sid=" + encodeURIComponent(TC.sidOf(TC.program))); }
+  catch(e){ if (e.status === 401) return signedOut(); S.ins = S.ins || {totals:{total:0}}; toast(e.message); }
+  if (section === "insights") renderMain();
+}
+function demoInsights(){
+  const days = TC.program.days, ev = days.flatMap(d => d.events).filter(e => e.cat === "show" || e.cat === "act").slice(0, 8), n = [41, 33, 29, 22, 18, 14, 11, 9];
+  return {totals:{total:900, opens:312, devices:47, installed:29, yhc:23, yhcDevices:17, larger:11},
+    days:days.slice(0, 3).map((d, i) => ({d:TC.dateFor(TC.program, i).toLocaleDateString("en-CA"), opens:[88, 121, 103][i], devices:[38, 45, 41][i]})),
+    tabs:[{name:"route", n:96, devices:39}, {name:"feedback", n:58, devices:27}, {name:"health", n:44, devices:25}, {name:"program", n:71, devices:36}],
+    events:ev.map((e, i) => ({name:e.title, n:n[i], devices:Math.round(n[i] * .8)})), viewed:[{ref:"2", n:64}, {ref:"3", n:52}, {ref:"4", n:31}, {ref:"1", n:22}],
+    hours:[[7,14],[8,31],[9,22],[10,9],[12,18],[13,12],[16,26],[17,44],[18,52],[19,21],[21,33],[22,17]].map(([h, c]) => ({h, n:c})),
+    install:{shown:44, tap:33, accepted:21, later:9}, forms:{phone:43, laptop:4}, feedback:{opened:27, sent:19}};
+}
+function insightsHTML(){
+  if (!LIVE()) return `<div class="rp"><span class="caps">Admin</span><h1>Guest <em>insights</em></h1><p class="rp-lede">On the live site this page shows what guests open and tap. The preview has no guests, so there is nothing to count here.</p></div>`;
+  if (!S.ins){ loadInsights(); return `<div class="rp"><p class="cw-hint">Loading guest activity</p></div>`; }
+  const isDemo = !S.ins.totals.total && S.insExample, d = isDemo ? demoInsights() : S.ins, t = d.totals, g = TC.program.guests, days = TC.program.days;
+  const top = `<div class="rp-top"><span class="caps">Admin. ${esc(TC.program.title || "This sailing")}</span><span class="caps">No names, no staterooms, no location</span></div>`;
+  if (!t.total) return `<div class="rp">${top}<h1>No guest activity <em>yet</em></h1><p class="rp-lede">Counting starts with the first guest who opens the app. Devices where the team has signed in are not counted.</p><div class="acts"><button class="cw-btn out" data-c="insexample">See this page with example numbers</button></div></div>`;
+  const SEC = {program:"Program", route:"Itinerary", feedback:"Feedback", health:"Health"}, tabs = Object.fromEntries(d.tabs.map(x => [x.name, x])), sec = Object.keys(SEC).map(k => ({k, n:(tabs[k] ? tabs[k].n : 0) + (k === "program" ? t.opens : 0), dv:tabs[k] ? tabs[k].devices : k === "program" ? t.devices : 0})).sort((a, b) => b.n - a.n);
+  const mx = a => Math.max(1, ...a), hr = Array.from({length:24}, (_, h) => (d.hours.find(x => x.h === h) || {n:0}).n), peak = hr.indexOf(Math.max(...hr)), hl = h => ((h % 12) || 12) + (h < 12 ? " AM" : " PM");
+  const inst = d.install, got = Math.max(inst.accepted || 0, inst.installed || 0, t.installed || 0), fun = [["Saw the pop-up", inst.shown || 0], ["Tapped Add to my phone", inst.tap || 0], ["Opened it from the home screen", got], ["Chose Not now", inst.later || 0]];
+  const fbk = d.feedback || {opened:0, sent:0}, dl = s => new Date(s + "T12:00").toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"});
+  return `<div class="rp">${top}
+    <h1>Guests opened the app <em>${t.opens} ${t.opens === 1 ? "time" : "times"}</em></h1>
+    <p class="rp-lede">${t.devices} ${t.devices === 1 ? "device" : "devices"}${g ? " for " + esc(g) + " guests on board" : ""}. ${t.installed} put it on the home screen. ${Math.max(...hr) ? "The busiest hour is " + hl(peak) + "." : ""}${d.events[0] ? ` The most opened event is ${esc(d.events[0].name)}.` : ""}</p>
+    ${isDemo ? `<p class="rp-flag"><b>Example numbers.</b> These are not from guests. <button class="cw-link" data-c="insexample">Hide the example</button></p>` : ""}
+    <dl class="facts five"><div><dt class="caps">Devices ${TIP(ITIPS.dev)}</dt><dd>${t.devices}${g ? `<small>${(t.devices / g).toFixed(1)} per guest</small>` : ""}</dd></div>
+      <div><dt class="caps">Opens ${TIP(ITIPS.opens)}</dt><dd>${t.opens}</dd></div>
+      <div><dt class="caps">Opens per device ${TIP(ITIPS.per)}</dt><dd>${t.devices ? (t.opens / t.devices).toFixed(1) : "n/a"}</dd></div>
+      <div><dt class="caps">On the home screen ${TIP(ITIPS.home)}</dt><dd>${t.installed}<small>${t.devices ? Math.round(t.installed / t.devices * 100) : 0}% of devices</small></dd></div>
+      <div><dt class="caps">Health Companion ${TIP(ITIPS.yhc)}</dt><dd>${t.yhc}<small>${t.yhcDevices} ${t.yhcDevices === 1 ? "device" : "devices"}</small></dd></div></dl>
+    <div class="rp-cols">
+      <section><h2 class="h2">What guests <em>look at</em></h2>${sec.map(x => BAR(SEC[x.k], x.n, mx(sec.map(y => y.n)), `${x.n}<small>${x.dv} dev.</small>`, `${SEC[x.k]}: opened ${x.n} times on ${x.dv} devices`)).join("")}</section>
+      <section><h2 class="h2">Most opened <em>events</em></h2>${d.events.length ? d.events.slice(0, 8).map(x => BAR(x.name, x.n, d.events[0].n, `${x.n}<small>${x.devices} dev.</small>`, `${x.name}: opened ${x.n} times on ${x.devices} devices`)).join("") : `<p class="cw-hint">No event has been opened yet.</p>`}</section>
+      <section><h2 class="h2">Day by <em>day</em></h2>${d.days.length ? d.days.map(x => BAR(dl(x.d), x.opens, mx(d.days.map(y => y.opens)), `${x.opens}<small>${x.devices} dev.</small>`, `${dl(x.d)}: ${x.opens} opens on ${x.devices} devices`)).join("") : `<p class="cw-hint">Nothing yet.</p>`}</section>
+      <section><h2 class="h2">When they <em>look</em></h2><div class="hrs" role="img" aria-label="Activity by hour of the day. Busiest hour ${hl(peak)}">${hr.map((v, h) => `<i title="${hl(h)}: ${v}" style="height:${(v / mx(hr) * 100).toFixed(1)}%" class="${h === peak && v ? "pk" : ""}"></i>`).join("")}</div><div class="hrs-x"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></section>
+      <section><h2 class="h2">Days guests <em>check</em></h2>${d.viewed.length ? d.viewed.slice(0, 8).map(x => BAR(`Day ${x.ref}${days[x.ref - 1] ? ", " + days[x.ref - 1].port : ""}`, x.n, d.viewed[0].n, `${x.n}`, `Day ${x.ref} was opened ${x.n} times`)).join("") : `<p class="cw-hint">Guests have only looked at the day they opened on.</p>`}</section>
+      <section><h2 class="h2">Install <em>pop-up</em></h2>${fun.map(([l, v]) => BAR(l, v, mx(fun.map(f => f[1])), `${v}<small>dev.</small>`, `${l}: ${v} devices`)).join("")}</section>
+      <section><h2 class="h2">Feedback <em>path</em></h2>${BAR("Opened the feedback page", fbk.opened, mx([fbk.opened, fbk.sent]), `${fbk.opened}<small>dev.</small>`, "")}${BAR("Sent a rating", fbk.sent, mx([fbk.opened, fbk.sent]), `${fbk.sent}<small>dev.</small>`, "")}</section>
+      <section><h2 class="h2">Phones and <em>laptops</em></h2>${BAR("Phone", d.forms.phone || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.phone || 0}`, "")}${BAR("Laptop", d.forms.laptop || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.laptop || 0}`, "")}${BAR("Switched to larger text", t.larger || 0, Math.max(1, t.devices), `${t.larger || 0}`, "Devices where the guest chose larger text")}</section></div></div>`;
+}
 /* ---------- share: the code and the link guests use to open the app ---------- */
 const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, "");
 function shareHTML(){
@@ -610,6 +665,7 @@ function onClick(ev){
   else if (c === "saveqr") saveQr();
   else if (c === "uadd" || c === "ureset" || c === "uoff" || c === "uon") userAction(b, c);
   else if (c === "fbexample"){ S.example = !S.example; renderMain(); scrollTo(0,0); }
+  else if (c === "insexample"){ S.insExample = !S.insExample; renderMain(); scrollTo(0,0); }
   else if (c === "fbprint") window.print();
   else if (c === "fbcsv"){ try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + fbCsv()], {type:"text/csv"})); a.download = "transcend-guest-feedback.csv"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-guest-feedback.csv."); } catch(e){ toast("Saving files is blocked in this view."); } }
   else if (c === "fbdone"){ const id = b.closest(".q").dataset.id; TC.sheet("Follow up", `<div><h2 id="dlgTitle">Mark as <em>handled</em></h2><p class="lede">Your name and the time are saved with it.</p></div><div class="field"><label class="caps" for="fuNote">What was done, in a few words</label><textarea id="fuNote" placeholder="For example: spoke with the guest, room serviced again"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn" data-c="fbsave" data-id="${esc(id)}">Save</button>`); }
@@ -669,7 +725,7 @@ TC.crewStart = async function(){
   if (!mounted){ mount(); mounted = true; document.getElementById("dlg").addEventListener("click", onClick); }
   if (LIVE()){
     try { await loadWorkspace(true); } catch(e){ if (e.status === 401 || e.status === 403){ TC.exit(); location.hash = ""; location.hash = "#crew"; return; } draft = draft || clone(TC.program); toast("The server could not be reached. You see the last program this device has."); }
-    S.users = null; S.fb = null; S.example = false;
+    S.users = null; S.fb = null; S.ins = null; S.example = S.insExample = false;
   } else if (!draft){ draft = clone(TC.program); try { const s = JSON.parse(localStorage.getItem(DKEY)), d = s && s.draft; if (d && Array.isArray(d.days) && d.days.length && s.base === (+TC.program.rev || 0)) draft = d; } catch(e){} }
   if (!me().sections.includes(section)) section = me().sections[0];
   msgs = []; chat = []; files = []; aiOpen = false;

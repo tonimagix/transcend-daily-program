@@ -514,6 +514,23 @@ async function pull(){
 /* A light tap under the finger. Android phones vibrate. iPhones do not let web pages vibrate, so a hidden switch is flipped, which iOS answers with its own tick. */
 const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function buzz(p){ try { if (navigator.vibrate) navigator.vibrate(p); else if (IOS) document.getElementById("hx").click(); } catch(e){} }
+/* ---------- Anonymous usage counts for the admin: what guests open and tap. No name, no stateroom, no location.
+   Each phone makes up a random number once, so the same phone is not counted twice. Team devices are left out.
+   Guests whose browser asks not to be tracked are left out too. Counts are sent in small batches. ---------- */
+const TRK = []; let trkT = null;
+const deviceId = (() => { try { let d = localStorage.getItem("tc-device"); if (!d){ d = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("tc-device", d); } return d; } catch(e){ return "anon"; } })();
+const teamDevice = () => { try { return localStorage.getItem("tc-team") === "1"; } catch(e){ return false; } };
+function track(kind, name, ref){
+  if (store.api !== true || teamDevice() || document.body.classList.contains("crewmode") || navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;
+  const n = new Date(); TRK.push({k:kind, n:String(name || ""), r:ref === undefined ? "" : String(ref), d:n.getFullYear() + "-" + String(n.getMonth()+1).padStart(2,"0") + "-" + String(n.getDate()).padStart(2,"0"), h:n.getHours()});
+  clearTimeout(trkT); if (TRK.length >= 25) flush(); else trkT = setTimeout(flush, 12000);
+}
+function flush(){
+  clearTimeout(trkT); if (!TRK.length) return;
+  const body = JSON.stringify({sid:sidOf(program), dev:deviceId, form:innerWidth >= 1000 ? "laptop" : "phone", app:standalone(), events:TRK.splice(0, 50)});
+  try { if (!(navigator.sendBeacon && navigator.sendBeacon("/api/track", new Blob([body], {type:"text/plain"})))) fetch("/api/track", {method:"POST", body, keepalive:true, headers:{"content-type":"text/plain"}}).catch(() => {}); } catch(e){}
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); }); addEventListener("pagehide", flush);
 
 const $ = s => document.querySelector(s);
 const app = $("#app"), view = $("#view"), P = {program:$("#p-program"), route:$("#p-route"), feedback:$("#p-feedback"), health:$("#p-health")};
@@ -663,7 +680,7 @@ function buildProgram(){ T = todayIdx(); if (sel >= program.days.length) sel = p
 function buildAll(){ buildProgram(); P.route.innerHTML = routeView(); P.feedback.innerHTML = feedbackView(); P.health.innerHTML = healthView(); chrome(); }
 function refresh(){ const y = scrollY; buildProgram(); P.route.innerHTML = routeView(); chrome(); scrollTo(0, y); }
 function goTab(t){ if (t === tab) return; requestAnimationFrame(fade); if (t === "feedback" && fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); } tab = t; chrome(); scrollTo(0,0); }
-function goDay(i){ if (i < 0 || i >= program.days.length || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); }
+function goDay(i){ if (i < 0 || i >= program.days.length || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); track("day", "", i + 1); }
 
 /* ---------- Sheets ---------- */
 const dlg = $("#dlg");
@@ -736,7 +753,7 @@ const setup = () => guard("setup", async () => { const r = await api("POST", "se
 /* ---------- Crew workspace: loaded only after sign in, guests never download it ---------- */
 let crewLoad = null;
 const loadCrew = () => crewLoad || (crewLoad = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "crew.css"; document.head.appendChild(l); const s = document.createElement("script"); s.src = "crew.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
-async function enterCrew(role, user){ try { await loadCrew(); window.TC.role = role; store.user = user || null; document.body.classList.add("crewmode"); hideInstall(true); scrollTo(0,0); window.TC.crewStart(); } catch(e){ crewLoad = null; } }
+async function enterCrew(role, user){ try { await loadCrew(); window.TC.role = role; store.user = user || null; if (user) try { localStorage.setItem("tc-team", "1"); } catch(e){} TRK.length = 0; document.body.classList.add("crewmode"); hideInstall(true); scrollTo(0,0); window.TC.crewStart(); } catch(e){ crewLoad = null; } }
 /* Used by the workspace after the server confirms a publish, and when a newer program arrives. */
 function setProgram(p, ver){ program = clone(p); if (ver !== undefined) store.ver = ver; cache(); if (!document.body.classList.contains("crewmode")){ const y = scrollY; buildAll(); scrollTo(0, y); } notify("program"); }
 function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgram(); buildAll(); notify("program"); }
@@ -775,6 +792,7 @@ document.addEventListener("click", ev => {
   else if (a==="login") login();
   else if (a==="setpass") setPassword();
   else if (a==="setup") setup();
+  if (a==="tab") track("tab", b.dataset.t); else if (a==="goto") track("day", "", +b.dataset.i + 1); else if (a==="open"){ const [e] = find(b.dataset.id); if (e) track("event", e.title, e.id); } else if (a==="size") track("text", big ? "larger" : "normal"); else if (a==="yhc") track("yhc", "open");
   if (a==="tab" || a==="day" || a==="goto" || a==="rate" || a==="pick" || a==="yhc") buzz(8); else if (a==="sendfb" && fbDone) buzz([14,50,22]);
 });
 dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest(".sh")){ const go = dlg.querySelector(".sh > .btn[data-act]"); if (go){ e.preventDefault(); go.click(); } } });
@@ -782,7 +800,7 @@ dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName
 /* Feedback goes to the shared store when there is one, and to Netlify Forms on the live site. */
 const LIVE = location.protocol === "https:" && !/claude|anthropic/.test(location.hostname);
 function sendFeedback(f){
-  f.sid = sidOf(program);
+  f.sid = sidOf(program); track("feedback", f.kind === "recommend" ? "recommend" : "sent");
   if (store.api){ api("POST", "feedback", f).then(() => notify("feedback"), () => formPost(f)); return; }
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
   else { feedback.push(f); cache(); notify("feedback"); }
@@ -802,18 +820,19 @@ function showInstall(){
   if (!(installEvt || IOS || ANDROID || DBG)) return;
   document.documentElement.style.setProperty("--tabs-h", $("#tabs").offsetHeight + "px"); el.hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("on"); document.body.classList.add("inst"); }));
+  if (!showInstall.seen){ showInstall.seen = true; track("install", "shown"); }
 }
-function hideInstall(quiet){ const el = $("#install"); if (!el || el.hidden) return; el.classList.remove("on"); document.body.classList.remove("inst"); setTimeout(() => { el.hidden = true; }, 600); if (!quiet) try { sessionStorage.setItem(KEY + "-later", "1"); } catch(e){} }
+function hideInstall(quiet){ const el = $("#install"); if (!el || el.hidden) return; el.classList.remove("on"); document.body.classList.remove("inst"); setTimeout(() => { el.hidden = true; }, 600); if (!quiet){ track("install", "later"); try { sessionStorage.setItem(KEY + "-later", "1"); } catch(e){} } }
 async function install(){
-  buzz(10);
-  if (installEvt){ const e = installEvt; installEvt = null; e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === "accepted") hideInstall(true); } catch(x){} return; }
+  buzz(10); track("install", "tap");
+  if (installEvt){ const e = installEvt; installEvt = null; e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === "accepted"){ track("install", "accepted"); hideInstall(true); } } catch(x){} return; }
   const share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
   open("Get the app", (IOS || DBG === "ios")
     ? `<div><h2 id="dlgTitle">Add Transcend to your <em>iPhone</em></h2><p class="lede">Three taps. No App Store, no password.</p></div><ol class="howto"><li><span>Tap the Share button ${share} at the bottom of the screen.</span></li><li><span>Scroll down and tap <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>. The Transcend icon is now on your phone.</span></li></ol><p class="hint c">If you do not see it, open this page in Safari first.</p><button class="btn out" data-act="close">Got it</button>`
     : `<div><h2 id="dlgTitle">Add Transcend to your <em>phone</em></h2><p class="lede">Two taps. No store, no password.</p></div><ol class="howto"><li><span>Open your browser menu. It is the three dots at the top or bottom of the screen.</span></li><li><span>Tap <b>Install app</b> or <b>Add to Home screen</b>.</span></li></ol><button class="btn out" data-act="close">Got it</button>`);
 }
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
-addEventListener("appinstalled", () => hideInstall(true));
+addEventListener("appinstalled", () => { track("install", "installed"); hideInstall(true); });
 if (LIVE || DBG || location.hostname === "localhost") setTimeout(showInstall, 1600);
 if (CAN_API){ setInterval(() => { if (!document.hidden && store.api) pull(); }, 90000); document.addEventListener("visibilitychange", () => { if (!document.hidden && store.api) pull(); }); addEventListener("online", () => { if (store.api) pull(); }); }
 
@@ -839,7 +858,7 @@ addEventListener("scroll", () => { if (tick) return; tick = true; requestAnimati
 addEventListener("hashchange", () => { if ((location.hash === "#crew" || location.hash === "#setup") && !document.body.classList.contains("crewmode")) pinSheet(); });
 
 buildAll();
-if (CAN_API){ store.api = null; pulled = pull(); }
+if (CAN_API){ store.api = null; pulled = pull(); pulled.then(() => track("open")); }
 if (location.hash === "#crew" || location.hash === "#setup") pinSheet();
 setInterval(() => { if (!dlg.open && !drag && tab === "program" && !document.body.classList.contains("crewmode")){ if (todayIdx() !== T) refresh(); else if (sel === T){ const y = scrollY; fillDay(null); scrollTo(0, y); } } }, 30000);
 </script>
