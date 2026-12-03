@@ -236,6 +236,20 @@ dialog.closing::backdrop{opacity:0}
 .kv dt{color:var(--grey)}
 .kv dd{font-family:var(--display);font-size:22px;line-height:1.3;text-align:right;font-variant-numeric:lining-nums}
 .say{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.45}
+/* Your Health Companion: the partner benefit for guests. Every word here comes from the partnership release. */
+.yhc{padding:4px 24px 44px;display:flex;flex-direction:column;gap:26px}
+.yhc .yl{width:min(310px,84%);height:auto}
+.yhc .lead{font-size:19px;line-height:1.5}
+.yhc .h2s{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;margin-top:12px}
+.yhc .h2s em{color:var(--taupe-ink)}
+.feat{border-top:1px solid var(--line);margin-top:-8px}
+.feat li{padding:16px 0 17px;border-bottom:1px solid var(--line)}
+.feat h3{font-family:var(--display);font-weight:400;font-size:22px;line-height:1.2}
+.feat p{font-size:16.5px;line-height:1.45;color:var(--grey);margin-top:5px}
+.yhc .after{font-family:var(--display);font-style:italic;font-size:20px;line-height:1.35;color:var(--taupe-ink)}
+.yhc .fine{font-size:14.5px;line-height:1.5;color:var(--grey)}
+a.btn{text-decoration:none}
+@media (min-width:1000px){#p-health .title{max-width:820px;margin-left:auto;margin-right:auto;padding-left:0;padding-right:0}.yhc{max-width:820px;margin:0 auto;padding:0 0 90px}.yhc .btn{width:380px}.feat{display:grid;grid-template-columns:1fr 1fr;column-gap:56px;border-top:0}.feat li{border-top:1px solid var(--line);border-bottom:0}}
 /* One more question after a rating: would you recommend us */
 .reco{margin:0 auto 34px;max-width:420px;text-align:left;border-top:1px solid var(--line);padding-top:26px}
 .done .reco p{font-family:var(--sans);font-style:normal;font-size:18px;line-height:1.4;color:var(--ink);margin:8px 0 14px}
@@ -273,7 +287,7 @@ body.inst #view{padding-bottom:170px}
   .bar{height:76px;padding:0 max(40px,calc((100vw - 1200px)/2 + 40px))}
   .bar img{height:34px}
   .bar button{font-size:12px}
-  .tabs{top:0;bottom:auto;width:440px;height:76px;background:none;border:0;padding:0}
+  .tabs{top:0;bottom:auto;width:560px;height:76px;background:none;border:0;padding:0}
   .tab{height:76px;font-size:13px;letter-spacing:.13em}
   .tab:hover{color:var(--navy)}
   .tab:active{background:none}
@@ -341,9 +355,9 @@ body.inst #view{padding-bottom:170px}
 <body>
 <div class="app" id="app">
   <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button></header>
-  <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section></main>
-  <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
-    <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="feedback">Feedback</button><i class="ind"></i>
+  <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section></main>
+  <nav class="tabs" id="tabs" aria-label="Main" style="--n:4;--i:0">
+    <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="feedback">Feedback</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
   </nav>
 </div>
 <aside id="install" class="install" hidden aria-label="Add this app to your phone"><img src="img/icon-192.png" alt=""><h2>Get the Transcend app</h2><p>Your daily program, one tap from your home screen.</p><div class="irow"><button class="go" data-act="install">Add to my phone</button><button class="no" data-act="later">Not now</button></div></aside>
@@ -359,7 +373,7 @@ const CATS = {dining:"Dining", act:"Activities", show:"Entertainment", wellness:
 const VENUES = ["The Restaurant","Coffee Bar","Vine Lounge","Main Lounge","The Forum","Aft Lounge","Riverview Lounge","The Studio","The Parlor","Library","Sun Deck","Lobby","Reception","Gangway","Riverstone Restaurant","Manhattan","Mario's","The Salon","The Workshop","Wellness and Fitness"];
 const TOPICS = ["Food and dining","Stateroom and cleanliness","Service and crew","Excursions","Entertainment","Something else"];
 const WORDS = ["","Poor","Fair","Good","Very good","Exceptional"];
-const TABS = ["program","route","feedback"];
+const TABS = ["program","route","feedback","health"];
 const IMGS = ["amsterdam","aschaffenburg","bamberg","basel","cochem","cologne","frankfurt","nurnberg","strasbourg","wertheim","wurzburg"];
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M1 1l7 7-7 7"/></svg>';
@@ -502,7 +516,7 @@ const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform
 function buzz(p){ try { if (navigator.vibrate) navigator.vibrate(p); else if (IOS) document.getElementById("hx").click(); } catch(e){} }
 
 const $ = s => document.querySelector(s);
-const app = $("#app"), view = $("#view"), P = {program:$("#p-program"), route:$("#p-route"), feedback:$("#p-feedback")};
+const app = $("#app"), view = $("#view"), P = {program:$("#p-program"), route:$("#p-route"), feedback:$("#p-feedback"), health:$("#p-health")};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const mins = t => { const [h,m] = String(t).split(":").map(Number); return h*60+(m||0); };
 const fmt = t => { if(!t) return ""; const [h,m] = t.split(":").map(Number); return ((h%12)||12) + ":" + String(m).padStart(2,"0") + (h<12?" AM":" PM"); };
@@ -607,6 +621,26 @@ function feedbackView(){
 }
 /* Which sailing a rating belongs to. The server works it out the same way. */
 const sidOf = p => slug(p.sid) || slug((p.start || "sailing") + "-" + (p.title || "")) || "sailing";
+/* The partner benefit page. The text is taken from the Transcend and Your Health Companion release of November 24, 2026. The link is the one in that release. */
+const YHC_URL = "https://yourhealthcompanion.com/";
+function healthView(){
+  const F = [["AI-Powered Symptom Checker","Personalized, AI-powered health information and guidance to help you make more informed decisions about seeking medical attention."],
+    ["Medical History","Your personal medical history, existing conditions, allergies and previous medical procedures. Particularly valuable when you seek treatment in a foreign country."],
+    ["Medicine Cabinet","Organizes your medications, dosages and medication schedules, with daily email reminders to help you stay on track with your prescriptions."],
+    ["Medical Wallet","Keeps your health insurance information, physician contacts and other essential medical details conveniently accessible."],
+    ["Medical Library","Health information covering medical conditions, symptoms, medications and general wellness."],
+    ["Emergency SOS","Helps you quickly access important emergency resources when urgent situations arise."],
+    ["Call Your Doctor Now","Access your physician's contact information and start a call directly from the app."],
+    ["Share with Healthcare Providers","Share relevant personal medical information with healthcare professionals when you need medical attention away from home."]];
+  return `<div class="title pad"><span class="caps">Complimentary for Transcend guests</span><h1>Your Health <em>Companion</em>&trade;</h1></div>
+    <div class="yhc"><img class="yl" src="img/yhc.png" alt="Your Health Companion. Personalized healthcare in your pocket.">
+      <p class="lead">Seven days of complimentary access to a personal health app. Essential medical information, health resources and AI-powered symptom guidance, on your phone 24 hours a day, wherever you have internet.</p>
+      <a class="btn" href="${YHC_URL}" target="_blank" rel="noopener" data-act="yhc">Open Your Health Companion</a>
+      <h2 class="h2s">What is <em>inside</em></h2>
+      <ul class="feat">${F.map(([t,d]) => `<li><h3>${t}</h3><p>${d}</p></li>`).join("")}</ul>
+      <p class="after">After your seven days, you may continue with an annual subscription at a reduced price.</p>
+      <p class="fine">Your Health Companion is an informational and personal health management tool. It does not provide medical diagnoses or replace professional medical care, emergency services or travel medical insurance.</p></div>`;
+}
 const recoKey = () => KEY + "-reco-" + sidOf(program);
 const recoAsked = () => { try { return localStorage.getItem(recoKey()) === "1"; } catch(e){ return false; } };
 function routeView(){
@@ -626,7 +660,7 @@ function chrome(){
 /* Every page is built once and stays in place, so moving between pages is instant. */
 const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8); };
 function buildProgram(){ T = todayIdx(); if (sel >= program.days.length) sel = program.days.length - 1; P.program.innerHTML = programShell(); shownImg = null; fillDay(null); $("#days").addEventListener("scroll", fade, {passive:true}); fade(); }
-function buildAll(){ buildProgram(); P.route.innerHTML = routeView(); P.feedback.innerHTML = feedbackView(); chrome(); }
+function buildAll(){ buildProgram(); P.route.innerHTML = routeView(); P.feedback.innerHTML = feedbackView(); P.health.innerHTML = healthView(); chrome(); }
 function refresh(){ const y = scrollY; buildProgram(); P.route.innerHTML = routeView(); chrome(); scrollTo(0, y); }
 function goTab(t){ if (t === tab) return; requestAnimationFrame(fade); if (t === "feedback" && fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); } tab = t; chrome(); scrollTo(0,0); }
 function goDay(i){ if (i < 0 || i >= program.days.length || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); }
@@ -741,7 +775,7 @@ document.addEventListener("click", ev => {
   else if (a==="login") login();
   else if (a==="setpass") setPassword();
   else if (a==="setup") setup();
-  if (a==="tab" || a==="day" || a==="goto" || a==="rate" || a==="pick") buzz(8); else if (a==="sendfb" && fbDone) buzz([14,50,22]);
+  if (a==="tab" || a==="day" || a==="goto" || a==="rate" || a==="pick" || a==="yhc") buzz(8); else if (a==="sendfb" && fbDone) buzz([14,50,22]);
 });
 dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest(".sh")){ const go = dlg.querySelector(".sh > .btn[data-act]"); if (go){ e.preventDefault(); go.click(); } } });
 
