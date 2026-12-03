@@ -24,8 +24,8 @@ Guest daily program for Transcend Connect, plus the team workspace behind it.
 
 ## Status
 
-- Guest app and team workspace: working prototype.
-- Sign in: prototype PINs (2026 ship team, 3030 management, 4040 executive). Personal logins come with Netlify Identity.
+- Guest app and team workspace: working prototype. Built for sailings of any length; the sample is 8 days and it is tested at 10.
+- Sign in: prototype PINs, one per access level. Personal logins come with Netlify Identity.
 - Data: saved in the browser, or in the Claude preview store. Not yet a shared database.
 - Assistant: runs inside the Claude preview. The live site needs a small server function and an AI key.
 
@@ -33,7 +33,7 @@ Guest daily program for Transcend Connect, plus the team workspace behind it.
 
 Everything runs on GitHub plus Netlify. Nothing else.
 
-1. Connect this repository to Netlify. Publish folder: `site`. Every push then goes live by itself.
+1. Link this repository to the Netlify project (Project configuration, Build & deploy, Continuous deployment, Link repository). `netlify.toml` already sets the publish folder to `site`. Every push to `main` then goes live by itself.
 2. Turn on Netlify Database and apply `db/schema.sql`.
 3. Turn on Netlify Identity. Each person gets a login and one level: ship, management or executive.
 4. Add the server functions that sit between the app and the database and check the level on every request.

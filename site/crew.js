@@ -176,11 +176,11 @@ function demoFeedback(){
     "Food and dining":{5:"Wonderful dinner, the service was perfect.",4:"Lovely lunch, a little slow at the end.",3:"Coffee at breakfast was lukewarm.",2:"Waited a long time for drinks at dinner.",1:"My dinner arrived cold."},
     "Stateroom and cleanliness":{5:"Our stateroom is spotless every day.",4:"Very comfortable bed.",3:"The bathroom fan is a little loud.",2:"Room was not made up until late afternoon.",1:"Air conditioning in our room does not work."},
     "Service and crew":{5:"Best crew we have sailed with.",4:"Friendly and quick at reception.",3:"",2:"Nobody answered the phone at reception last night.",1:""},
-    "Excursions":{5:"The guide in Cologne was excellent.",4:"Great tour, the bus was a bit late.",3:"The walk was long for some of us.",2:"Too little time at the castle.",1:""},
-    "Entertainment":{5:"Silent disco was so much fun.",4:"Loved the piano evening.",3:"Music in the lounge was a little loud.",2:"",1:""}};
-  const out = [], seen = new Set(), days = TC.program.days, last = Math.max(1, Math.min(days.length, 3));
+    "Excursions":{5:"Our guide this morning was excellent.",4:"Great tour, the bus was a bit late.",3:"The walk was long for some of us.",2:"Too little free time after the tour.",1:""},
+    "Entertainment":{5:"The evening show was so much fun.",4:"Loved the live music in the lounge.",3:"Music in the lounge was a little loud.",2:"",1:""}};
+  const out = [], seen = new Set(), days = TC.program.days, last = Math.max(1, Math.min(days.length, TC.today() >= 0 ? TC.today() + 1 : days.length));
   for (let i = 0; i < 46; i++){ const x = r(), rating = x < .5 ? 5 : x < .78 ? 4 : x < .9 ? 3 : x < .97 ? 2 : 1, day = 1 + Math.floor(r() * last), topic = TOPICS[Math.floor(r() * 5)];
-    let text = pool[topic][rating] || ""; if ((rating >= 4 && r() < .35) || seen.has(text)) text = ""; if (text && rating <= 3) seen.add(text);
+    let text = pool[topic][rating] || ""; if ((rating >= 4 && r() < .35) || seen.has(text)) text = ""; if (text) seen.add(text);
     out.push({sample:true, rating, topic, text, day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
   return out.sort((a,b) => b.ts - a.ts);
 }
