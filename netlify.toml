@@ -30,3 +30,10 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Strict-Transport-Security = "max-age=31536000"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# Old links and printed QR codes that carry a path still open the app, instead of an error page.
+# Real files and the server under /api/ are not affected: this only catches addresses that do not exist.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
