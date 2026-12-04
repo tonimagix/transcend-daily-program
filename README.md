@@ -78,8 +78,12 @@ A city page made here comes before the built-in one in `site/ports.js`.
 
 ### Show a moment of the sailing
 
-`/?as=2026-12-07T14:30` shows the guest app as it will look at that ship time. It works only on a device where a team member has signed in.
+`/?as=2026-12-07T14:30` shows the guest app as it will look at that ship time.
 A small "Preview" label says so, tap it to hide it. Nothing is counted in Insights while it is on.
+
+- On a device where a team member has signed in, any moment works.
+- On every other device only the moments listed under `demo` in the sailing file (`site/program.js`) work. Those are links to send to someone, to show the app in the middle of the sailing. The Magic sailing lists one: December 7 at 2:30 PM.
+- Guests who do not have such a link see the real day, as always.
 
 ### Add to home screen
 

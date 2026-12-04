@@ -10,6 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Transcend">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="img/icon-180.png">
+<!-- The small icon in the browser tab. The same icon as on the home screen, cut a little closer so the mark can be read at that size. -->
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <title>Transcend Connect Daily Program</title>
 <link rel="preload" href="fonts/playfair-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/playfair-display-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -624,7 +628,7 @@ const TRK = []; let trkT = null;
 const deviceId = (() => { try { let d = localStorage.getItem("tc-device"); if (!d){ d = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("tc-device", d); } return d; } catch(e){ return "anon"; } })();
 const teamDevice = () => { try { return localStorage.getItem("tc-team") === "1"; } catch(e){ return false; } };
 function track(kind, name, ref){
-  if (store.api !== true || teamDevice() || document.body.classList.contains("crewmode") || navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;
+  if (AS || store.api !== true || teamDevice() || document.body.classList.contains("crewmode") || navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;      /* a shown moment is not real use: nothing is counted */
   const n = ship(); TRK.push({k:kind, n:String(name || ""), r:ref === undefined ? "" : String(ref), d:n.y + "-" + String(n.mo).padStart(2,"0") + "-" + String(n.d).padStart(2,"0"), h:n.h});
   clearTimeout(trkT); if (TRK.length >= 25) flush(); else trkT = setTimeout(flush, 12000);
 }
@@ -731,7 +735,10 @@ const TZ = "Europe/Berlin";
 /* For presentations: on a device where a team member has signed in, adding ?as=2026-12-07T14:30 to the address shows
    the app as guests will see it at that moment. Guests cannot use it. */
 const AS = (() => { try { const v = new URLSearchParams(location.search).get("as"), m = v && /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(v);
-  if (!m || localStorage.getItem("tc-team") !== "1") return null; return {y:+m[1], mo:+m[2], d:+m[3], h:m[4] === undefined ? 10 : +m[4], mi:m[5] === undefined ? 0 : +m[5], t0:Date.now()}; } catch(e){ return null; } })();
+  /* Any moment on a device where the team has signed in. On every other device only the moments the sailing file lists under "demo":
+     those are links the team can send to someone, to show the app in the middle of the sailing. */
+  let team = false; try { team = localStorage.getItem("tc-team") === "1"; } catch(e){}
+  if (!m || !(team || ((window.TC_PROGRAM || {}).demo || []).includes(v))) return null; return {y:+m[1], mo:+m[2], d:+m[3], h:m[4] === undefined ? 10 : +m[4], mi:m[5] === undefined ? 0 : +m[5], t0:Date.now()}; } catch(e){ return null; } })();
 let SHIPF = null; try { SHIPF = new Intl.DateTimeFormat("en-US", {timeZone:TZ, year:"numeric", month:"numeric", day:"numeric", hour:"numeric", minute:"numeric", hour12:false}); } catch(e){}
 function ship(){
   let d = new Date();

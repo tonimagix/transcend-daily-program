@@ -4,6 +4,7 @@ window.TC_PROGRAM = {
  "title": "The Christmas Spectacular: Markets & Magic on the Rhine",
  "start": "2026-12-05",
  "guests": 53,
+ "demo": ["2026-12-07T14:30"],
  "rev": 1796318016256,
  "days": [
   {

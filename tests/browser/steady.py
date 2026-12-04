@@ -105,11 +105,19 @@ with sync_playwright() as p:
     ok("a phone still on New York time shows the ship's day", pg.evaluate("document.querySelector('#track .day.today .p').textContent") == "Wertheim" and pg.evaluate("TC.ship().h") == 3, pg.evaluate(strip))
     c.close()
     # ---------- presentation preview: team devices only ----------
-    c, pg = page(has_touch=True, is_mobile=True); load(pg, "/?as=2026-12-07T14:30")
-    ok("?as= is ignored on a guest phone", pg.evaluate(strip) != ["Yesterday Aschaffenburg", "Today Wertheim", "Tomorrow Würzburg"])
+    c, pg = page(has_touch=True, is_mobile=True); load(pg, "/?as=2026-12-06T10:00")
+    ok("?as= is ignored on a guest phone, unless the sailing file lists that moment", pg.evaluate(strip) != ["Yesterday Frankfurt", "Today Aschaffenburg", "Tomorrow Wertheim"] and pg.locator(".aschip").count() == 0, pg.evaluate(strip))
+    c.close()
+    # the one moment the sailing file lists: a link that can be sent to anyone, to show the app in the middle of the sailing
+    c, pg = page(has_touch=True, is_mobile=True); sent = []; pg.on("request", lambda r: sent.append(r.url) if "/api/track" in r.url else None); load(pg, "/?as=2026-12-07T14:30")
+    ok("the listed moment shows on any phone: that day, the Happening now band, and a label saying it is a preview", pg.evaluate(strip) == ["Yesterday Aschaffenburg", "Today Wertheim", "Tomorrow Würzburg"] and pg.locator(".nowband").count() == 1 and pg.locator(".aschip").count() == 1, pg.evaluate(strip))
+    pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(400); pg.tap('#tabs [data-t="program"]'); pg.clock.fast_forward(15000); pg.wait_for_timeout(500)
+    ok("the listed moment: nothing is counted in Insights", not sent, sent)
     c.close()
     c, pg = page(has_touch=True, is_mobile=True, init="try { localStorage.setItem('tc-team', '1'); } catch(e){}"); load(pg, "/?as=2026-12-07T14:30")
     ok("?as= shows that moment on a team device", pg.evaluate(strip) == ["Yesterday Aschaffenburg", "Today Wertheim", "Tomorrow Würzburg"] and pg.locator(".nowband").count() == 1 and pg.locator(".aschip").count() == 1, pg.evaluate(strip))
+    icons = pg.evaluate("Promise.all([...document.querySelectorAll('link[rel=icon]')].map(l => new Promise(r => { const im = new Image(); im.onload = () => r(im.naturalWidth); im.onerror = () => r(0); im.src = l.href; })))")
+    ok("the browser tab shows the app icon, the same as on the home screen", len(icons) == 3 and all(n > 0 for n in icons), icons)
     pg.screenshot(path=SH + "preview.png"); c.close()
 
     # ---------- sailing day: the clock moves on ----------
