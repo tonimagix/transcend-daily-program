@@ -130,6 +130,33 @@ Devices where the team has signed in are left out, and so are browsers that ask 
 4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds. The answer comes from the shelf beside the database (see "The database sleeps").
 5. If a colleague published in the meantime, the review opens again against their version.
 
+## Nothing by one click
+
+Nothing in the workspace is removed or changed by a single click.
+
+- Typing in the editor changes the draft only. Guests see nothing until Publish.
+- Publish opens the review first. Only "Yes, publish now" on that sheet makes it live.
+- Every button that removes or replaces something asks first: the first click turns the button into a question in red,
+  the second click within five seconds does it. Left alone, the button goes back and nothing happened. This covers:
+  remove an event, remove a day, remove a city page, ask the AI again (it would replace the text), discard the draft,
+  empty program, sample program, open a sailing file, add a person, new code, remove access, give access back, reopen a follow up.
+- A new access level asks on its own sheet, and says what the person will see with it. The list changes only after Yes.
+- Mark as handled opens a note first and saves with Save.
+
+`tests/browser/twice.py` proves each of these, including that one click sends nothing to the server.
+
+## The workspace on a phone
+
+Executives and managers read the reports on their phone. Below 700 px the workspace has its own layout: the three buttons
+of the navy strip stay reachable, the tabs fit or scroll, the headline numbers stand two by two, the bars sit under their
+names, the tables become one block per line, and Publish sits in a bar at the bottom. `tests/browser/sizes.py` opens every
+tab from 320 px to a laptop and fails if anything runs off the screen.
+
+After sign in the screen says "Opening the team workspace" until the workspace is ready. The first request of the day wakes
+the database, which can take a second or two, and nobody should look at the guest app and wonder.
+
+A printed report (Print on the KPIs page) carries the line "Guest feedback report" with the date and time.
+
 ## The database sleeps
 
 Netlify charges for the database by the hour it is awake: 10 credits an hour, and it stays awake for five minutes after each question.

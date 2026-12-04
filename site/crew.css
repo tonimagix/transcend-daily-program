@@ -33,6 +33,9 @@
 .cw-link{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;padding:8px 0}
 .cw-link:disabled{opacity:.3;cursor:default}
 .cw-link.red{color:#8C2417}
+/* a button that waits for its second click says so and looks it */
+.cw-link.sure{color:#8C2417;text-decoration-thickness:2px}
+.cw-btn.sure,.cw-btn.out.sure{background:#8C2417;color:#fff;box-shadow:none}
 .cw-main{max-width:1200px;margin:0 auto;padding:0 40px}
 
 /* Text you can edit looks like text. A hairline appears on hover, butter when you are in it. */
@@ -290,3 +293,125 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .hrs i.pk{background:var(--navy)}
 .hrs-x{display:flex;justify-content:space-between;font-size:12.5px;color:var(--grey);margin-top:8px}
 .rp-top>.caps+.caps{color:var(--grey)}
+
+/* a printed report says what it is and when it was made */
+.rp-asof{display:none}
+@media print{.rp-top>.rp-asof{display:block;flex-basis:100%;color:var(--grey)}}
+
+/* ---------- The workspace on a phone. Executives and managers read the reports there, the ship team fixes a time on
+   the way to the lounge. Nothing is cut off, nothing scrolls sideways, every button is big enough for a thumb.
+   Only the row of tabs stays at the top while reading. Publish sits at the bottom, where the thumb is. ---------- */
+.cw-strip i,.cw-btn i{font-style:normal}
+.q .caps span:last-child{flex:none}
+@media (max-width:700px){
+  .cw{padding-bottom:56px}
+  #crew:not(.view) .cw{padding-bottom:110px}
+  .cw-head{top:-94px}
+  .cw-strip{height:44px;padding:0 16px;gap:12px;font-size:10.5px;letter-spacing:.09em}
+  .cw-strip .tw,#cwRole i,#cwAcct i{display:none}
+  .cw-strip .cw-acct{gap:16px;min-width:0;flex:0 1 auto}
+  .cw-acct button{min-height:44px}
+  #cwAcct{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+  .cw-bar{height:auto;padding:0 16px;gap:0;grid-template-columns:minmax(0,1fr);grid-template-rows:50px 48px}
+  .cw-bar img{height:26px}
+  .cw-tabs{grid-column:1;grid-row:2;height:48px;grid-template-columns:repeat(var(--n),minmax(68px,98px));width:calc(100% + 32px);max-width:none;margin:0 -16px;padding:0 6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .cw-tabs::-webkit-scrollbar{display:none}
+  .cw-tabs button{font-size:11px;letter-spacing:.07em;white-space:nowrap}
+  .cw-tabs .ind{left:6px;width:min(98px,max(68px,calc((100% - 12px)/var(--n))));bottom:5px}
+  /* publish and discard: a bar at the bottom of the screen */
+  #crew.view .cw-pub{display:none}
+  .cw-pub{position:fixed;left:0;right:0;bottom:0;z-index:12;grid-column:auto;grid-row:auto;justify-self:auto;justify-content:space-between;gap:14px;background:var(--butter);padding:9px 16px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 rgba(0,23,61,.14)}
+  .cw-pub .st{flex:none}
+  .cw-pub .cw-link{flex:1 1 auto;min-width:0;min-height:44px;text-align:left;font-size:11px;letter-spacing:.08em;line-height:1.3;white-space:normal}
+  .cw-pub .cw-btn{flex:none;min-height:44px;padding:0 18px}
+  .cw-toast{top:auto;bottom:84px;font-size:14.5px;padding:12px 18px;width:max-content}
+  .cw-main{padding:0 16px}
+  .cw-days{margin:0 -16px}
+  .cw-grid .photo{margin:0 -16px}
+
+  /* reports */
+  .rp,.pg{padding-top:26px}
+  .rp h1,.pg h1{font-size:36px;line-height:1.08;max-width:none}
+  .rp-lede{font-size:19px;margin-top:14px}
+  .rp .h2,.pg .h2{font-size:28px;padding-top:40px}
+  .rp-top{gap:8px}
+  .rp-top .acts{width:100%;flex-wrap:wrap;gap:0 24px}
+  .rp-top select{flex:1 1 100%;min-height:46px;border-bottom:1px solid var(--line)}
+  .rp-top .cw-link{min-height:44px}
+  .rp-flag{margin-top:22px;padding:12px 14px}
+  .rp .facts,.rp .facts.five{margin-top:26px;grid-auto-flow:row;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px}
+  .rp .facts div{padding:14px 0 13px;min-width:0}
+  .rp .facts.five div:nth-child(n+3){border-top:1px solid var(--line)}
+  .rp .facts.five div:last-child:nth-child(odd){grid-column:1/-1}
+  .rp .facts dt{white-space:normal;font-size:10.5px;gap:6px;min-height:20px}
+  .rp .facts dd,.rp .facts.five dd{font-size:34px;white-space:normal}
+  .rp .facts dd small{display:block;margin:3px 0 0;font-size:13.5px}
+  .tip::before{content:"";position:absolute;inset:-14px}
+  .tip::after,.rp .facts div:nth-child(n+4) .tip::after{position:fixed;left:16px;right:16px;top:auto;bottom:84px;width:auto;z-index:20}
+  .bl{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"l v" "b b";gap:9px 14px;padding:13px 0 16px}
+  .bl>span{grid-area:l;font-size:15.5px;overflow-wrap:anywhere}
+  .bl>i{grid-area:b}
+  .bl>em{grid-area:v;font-size:21px}
+  .q{padding:14px 0 15px}
+  .q .caps{flex-direction:column;gap:4px}
+  .q p{font-size:18.5px}
+  .q>.cw-link{min-height:40px}
+  .hrs{height:104px;gap:2px}
+
+  /* tables: the sailing list and the team list become one block per line */
+  .mx{width:100%}
+  .mx.sail thead,.mx.people thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .mx.sail,.mx.people{display:block;margin-top:6px}
+  .mx.sail tbody,.mx.people tbody{display:block;border-top:1px solid var(--ink)}
+  .mx.sail tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;padding:14px 0 13px;border-bottom:1px solid var(--line)}
+  .mx.sail th{grid-column:1/-1;border:0;padding:0;font-size:16.5px}
+  .mx.sail td{border:0;padding:0;width:auto;text-align:left;font-size:21px}
+  .mx.sail td::before{content:attr(data-l);display:block;font:600 9.5px/1.5 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--grey)}
+  .mx.people tr{display:block;padding:14px 0 10px;border-bottom:1px solid var(--line)}
+  .mx.people th,.mx.people td{display:block;border:0;padding:0;width:auto}
+  .mx.people th{font-size:17px;font-weight:500}
+  .mx.people td{font-size:16px;margin-top:8px}
+  .mx.people select{width:100%;min-width:0;min-height:44px;border-bottom:1px solid var(--line)}
+  .mx.people td.r{text-align:left;white-space:normal;margin-top:2px}
+  .mx.people td.r .cw-link{margin:0 24px 0 0;min-height:44px}
+  .mx:not(.sail):not(.people) th,.mx:not(.sail):not(.people) td{padding:12px 6px 11px 0;font-size:14.5px;line-height:1.35}
+  .mx:not(.sail):not(.people) thead th{font-size:9px;letter-spacing:.05em;vertical-align:bottom}
+  .mx:not(.sail):not(.people) td{width:auto;font-size:16px}
+  .pg p.body{font-size:16px}
+  .pg-form{gap:24px;margin-top:28px}
+  .pg .acts .cw-btn,.rp .acts .cw-btn,.cw-city .acts .cw-btn,.share .acts .cw-btn{white-space:normal;min-height:48px;padding:10px 18px;line-height:1.35;max-width:100%}
+  .share{margin-top:28px;gap:36px}
+  .share .card{padding:28px 22px 24px}
+
+  /* the editor */
+  .er{grid-template-columns:92px minmax(0,1fr);padding:14px 0 15px}
+  .er .tm input{width:92px}
+  .er .side{height:auto;min-height:22px;flex-wrap:wrap;gap:6px 18px}
+  .er .side .cw-link,.er .side select{min-height:36px}
+  .cw-city .acts{gap:6px 20px}
+  .cw-rmday{min-height:44px}
+}
+/* a tablet held upright: three headline numbers in a row, so their explanations open towards the middle of the page,
+   and everything in the navy strip is tall enough for a finger */
+@media (min-width:701px) and (max-width:1100px){
+  .cw-strip{height:44px}
+  .cw-acct button{min-height:44px}
+  .er .side .cw-link,.er .side select{min-height:36px}
+  .er .side{height:auto;min-height:22px}
+}
+@media (min-width:701px) and (max-width:999px){
+  .rp .facts.five div .tip::after{left:-14px;right:auto}
+  .rp .facts.five div:nth-child(3n) .tip::after{left:auto;right:-14px}
+}
+@media (max-width:360px){
+  .cw-grid .facts{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+  .cw-grid .facts div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}
+  .cw-grid .facts div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+  .cw-grid .facts dd{margin:0}
+}
+/* the smallest phones: the level is in the account sheet, the strip keeps the three buttons */
+@media (max-width:340px){
+  .cw-strip>span:first-child{display:none}
+  .cw-strip .cw-acct{flex:1 1 auto;justify-content:space-between}
+  #cwPublish i{display:none}
+}

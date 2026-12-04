@@ -91,6 +91,7 @@ body.crewmode #crew{display:block}
 html.boot #view,html.boot .tabs .tab,html.boot .tabs .ind,html.boot .bar button{opacity:0}
 html.boot-team .app,html.boot-team .tabs,html.boot-team .install{visibility:hidden}
 html.boot-team body::before{content:"";position:fixed;inset:0;z-index:40;background:#fff url(img/mark.png) center/56px auto no-repeat}
+html.boot-team body::after{content:"Opening the team workspace";position:fixed;left:0;right:0;top:calc(50% + 52px);z-index:40;text-align:center;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#00173D;opacity:.7}
 /* Moving between sections: the old page dissolves into the new one. The bar and the tabs stay perfectly still. */
 .bar{view-transition-name:bar}
 .tabs{view-transition-name:tabs}
@@ -1079,11 +1080,13 @@ const loadCrew = () => crewLoad || (crewLoad = Promise.all([
   new Promise((ok, no) => { const s = document.createElement("script"); s.src = "crew.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); })]));
 /* The workspace is fetched and drawn first, with its styles in place. Only then is it shown, in one move. */
 async function enterCrew(role, user){
+  /* While the workspace loads, the screen says so. A person who has just signed in never looks at the guest app and wonders. */
+  document.documentElement.classList.add("boot-team"); const giveUp = setTimeout(unveil, 15000);
   try { await loadCrew(); window.TC.role = role; store.user = user || null; if (user) try { localStorage.setItem("tc-team", "1"); } catch(e){} TRK.length = 0;
     const [ok] = await Promise.all([window.TC.crewStart(), Promise.race([fontsOf(FONTS.concat(LATER)), wait(900)])]);
-    if (ok === false){ unveil(); return; }
+    clearTimeout(giveUp); if (ok === false){ unveil(); return; }
     swap(() => { document.body.classList.add("crewmode"); document.documentElement.classList.remove("boot", "boot-team"); hideInstall(true); scrollTo(0,0); }, $("#crew"), true);
-  } catch(e){ crewLoad = null; unveil(); open("Team", `<div><h2 id="dlgTitle">No <em>connection</em></h2><p class="lede">The team workspace could not be loaded. Check the internet connection and try again.</p></div><button class="btn out" data-act="close">Close</button>`); }
+  } catch(e){ clearTimeout(giveUp); crewLoad = null; unveil(); open("Team", `<div><h2 id="dlgTitle">No <em>connection</em></h2><p class="lede">The team workspace could not be loaded. Check the internet connection and try again.</p></div><button class="btn out" data-act="close">Close</button>`); }
 }
 /* Used by the workspace after the server confirms a publish, and when a newer program arrives. */
 function setProgram(p, ver){ program = clone(p); if (ver !== undefined) store.ver = ver; cache(); if (!document.body.classList.contains("crewmode")) refresh(); notify("program"); }

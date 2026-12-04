@@ -11,8 +11,10 @@ The server tests are in `server/test/` and run with `npm test`.
 | `city.py` | City pages: the AI button and photo picker in the workspace, the photo gallery guests see, photos that come late or not at all. |
 | `quiet.py` | The database sleeps: an open workspace and busy guests ask it nothing, and a low rating or a colleague's publish still shows within 45 seconds. |
 | `legal.py` | Privacy and terms: the links at the bottom of every page, the two pages, no dashes, no tool names, and no missing fact on a release. |
+| `twice.py` | Nothing is removed or changed by one click: every such button asks first, publishing and access levels ask on their own sheet. |
+| `voyage.py` | The whole sailing hour by hour on a guest phone: Happening now, countdowns, three days at the top, American times, city pages, photos. |
 | `old_links.py` | Old links and printed QR codes open the daily program. |
-| `sizes.py` | Eight screen sizes, normal and larger text: nothing runs off the screen. |
+| `sizes.py` | Eight screen sizes, normal and larger text: nothing runs off the screen. The team workspace too, every tab from the smallest phone to a laptop. |
 | `access.py` | Accessibility on every screen (axe-core), tap sizes, and loading on a slow phone connection. |
 | `offline_helper.test.mjs` | What `site/sw.js` answers when the network is fast, hanging or gone. |
 
