@@ -120,7 +120,7 @@ with sync_playwright() as p:
     sent = []; pg.on("request", lambda r: sent.append(r.method + " " + r.url.split("/api/")[1].split("?")[0]) if "/api/" in r.url and r.method != "GET" else None)
     pg.click(".mx.cruises [data-c=times][data-sid=c-next]"); until(pg, "!!document.querySelector('#dlg[open] #tmFrom')")
     ok("change times: the sheet names the cruise and its two days, and nothing is sent yet", "next group" in pg.inner_text("#dlg").lower() and "starts saturday, december 12 at" in pg.inner_text("#dlg").lower() and "ends saturday, december 19 at" in pg.inner_text("#dlg").lower() and pg.input_value("#tmFrom") == "13:00" and not sent, pg.inner_text("#dlg")[:300])
-    pg.screenshot(path=SHOTS + "swap_times.png")
+    pg.wait_for_timeout(700); pg.screenshot(path=SHOTS + "swap_times.png")
     pg.fill("#tmFrom", "12:00"); pg.click("[data-c=timesgo]"); until(pg, "/Times saved/.test(document.getElementById('cwToast').textContent)")
     w = pg.request.get(B + "/api/workspace").json()
     ok("change times: saved, and the cruise is on at once", sent == ["PUT cruises/c-next/times"] and w["live"] == "c-next" and "guests see this cruise now" in pg.inner_text("#cwCruise").lower(), [sent, w["live"], pg.inner_text("#cwCruise")])

@@ -838,7 +838,7 @@ function settle(list){
 { const b = settle([FILE, KEPT]); if (b) program = b === FILE ? clone(FILE) : b; }
 /* A port may be typed the English way or without the umlaut. It is still the same port, with the same photo and the same city page. */
 const SAME = {nuremberg:"nurnberg", nuernberg:"nurnberg", wuerzburg:"wurzburg", koln:"cologne", koeln:"cologne", strassburg:"strasbourg", "frankfurt-am-main":"frankfurt"};
-const portKey = name => { const k = slug(name); return SAME[k] || k; };
+const portKey = name => { const k = slug(String(name || "").replace(/\s*\([^)]*\)/g, "")); return SAME[k] || k; };      /* "Frankfurt (Main)" is Frankfurt */
 const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = portKey(d.port); return IMGS.includes(k) ? k : null; };
 
 let T = todayIdx(), R = rawIdx(), sel = R, tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
