@@ -218,14 +218,25 @@ test("city pages: what may be stored, and the AI button", async () => {
     assert.equal(r.status, 200); assert.deepEqual(r.body.pick, [1, 0]);                 // numbers outside the list and repeats are dropped
     assert.deepEqual([r.body.city.lead, r.body.city.know.length, r.body.city.see.length, r.body.city.ai, r.body.city.photos], ["The Dutch capital, built on canals.", 4, 2, true, []]);
     assert.equal(asked[0].u, "https://gateway.test/anthropic/v1/messages"); const sent = JSON.parse(asked[0].o.body);
-    assert.equal(asked[0].o.headers["x-api-key"], "test-key"); assert.ok(sent.messages[0].content.includes("Amsterdam, Netherlands") && sent.messages[0].content.includes("2. Royal Palace")); assert.ok(sent.max_tokens <= 1000);
+    assert.equal(asked[0].o.headers["x-api-key"], "test-key"); assert.ok(sent.messages[0].content.includes("Amsterdam, Netherlands") && sent.messages[0].content.includes("2. Royal Palace"));
+    assert.deepEqual(sent.thinking, { type: "disabled" }); assert.equal(asked.length, 1);      // the quick way first, and one good answer is enough
     assert.ok((await two("GET", "workspace")).body.activity.some(a => a.kind === "ai_city" && a.detail === "Amsterdam"));
-    // a model this site cannot use: the next one is tried
-    asked.length = 0; let n = 0; reply = () => (++n === 1 ? new Response("{}", { status: 404 }) : answer('{"lead": "Second model.", "know": [], "see": [], "photos": []}'));
-    const r2 = await two("POST", "city", { port: "Basel" }); assert.equal(r2.status, 200); assert.equal(r2.body.city.lead, "Second model."); assert.equal(asked.length, 2); assert.notEqual(JSON.parse(asked[0].o.body).model, JSON.parse(asked[1].o.body).model);
+    // the model thinks aloud and runs out of room before it answers (seen on the live site): the next way of asking gets more room
+    asked.length = 0; let n = 0;
+    reply = () => (++n === 1 ? new Response(JSON.stringify({ stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "Let me think about Basel..." }] }), { status: 200 })
+      : answer('{"lead": "With more room.", "know": [], "see": [], "photos": []}'));
+    const r1 = await two("POST", "city", { port: "Basel" }); assert.equal(r1.status, 200); assert.equal(r1.body.city.lead, "With more room."); assert.equal(asked.length, 2);
+    const [a1, a2] = asked.map(a => JSON.parse(a.o.body)); assert.equal(a1.model, a2.model); assert.equal(a2.thinking, undefined); assert.ok(a2.max_tokens > a1.max_tokens);
+    // an answer cut off in the middle is treated the same way
+    asked.length = 0; n = 0; reply = () => (++n === 1 ? answer('{"lead": "Cut off in the mid') : answer('{"lead": "Whole.", "know": [], "see": [], "photos": []}'));
+    const r3 = await two("POST", "city", { port: "Basel" }); assert.equal(r3.body.city.lead, "Whole."); assert.equal(asked.length, 2);
+    // a way of asking, or a model, this site cannot use: the next one is tried, down to the older model
+    asked.length = 0; n = 0; reply = () => (++n < 3 ? new Response("{}", { status: n === 1 ? 400 : 404 }) : answer('{"lead": "Second model.", "know": [], "see": [], "photos": []}'));
+    const r2 = await two("POST", "city", { port: "Basel" }); assert.equal(r2.status, 200); assert.equal(r2.body.city.lead, "Second model."); assert.equal(asked.length, 3); assert.notEqual(JSON.parse(asked[0].o.body).model, JSON.parse(asked[2].o.body).model);
     // an answer that is not usable is refused, never stored
-    reply = () => answer("I cannot help with that."); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502);
-    reply = () => new Response("busy", { status: 529 }); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502);
+    asked.length = 0; reply = () => answer("I cannot help with that."); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502); assert.equal(asked.length, 3);
+    asked.length = 0; reply = () => new Response("busy", { status: 529 }); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502); assert.equal(asked.length, 1);   // a busy service is not asked three times
+    asked.length = 0; reply = () => { throw new Error("network down"); }; assert.equal((await two("POST", "city", { port: "Basel" })).status, 502); assert.equal(asked.length, 1);
     // the daily limit
     reply = () => answer('{"lead": "Ok.", "know": [], "see": [], "photos": []}');
     let last = 200; for (let i = 0; i < 40 && last === 200; i++) last = (await two("POST", "city", { port: "Port " + i })).status;

@@ -60,7 +60,9 @@ function cleanProgram(p) {
 /* ---------- The AI that writes a city page. It runs through Netlify's AI Gateway, which gives this function its access by itself:
    no account and no key to keep. Each page costs a small fraction of one Netlify credit. The team reads the result before it
    is published. A daily limit keeps a mistake or a stuck button from using up credits. ---------- */
-const AI_MODELS = ["claude-haiku-5-5", "claude-haiku-4-5"], AI_DAY = 40;
+// Three ways of asking, in order. The newest small model answers in about two seconds when it is told not to think aloud first.
+// Left to think, it can spend its whole allowance thinking and cut its own answer short, so that way gets more room.
+const AI_TRIES = [["claude-haiku-5-5", 2000, { thinking: { type: "disabled" } }], ["claude-haiku-5-5", 4000, {}], ["claude-haiku-4-5", 2000, {}]], AI_DAY = 40;
 const aiOn = () => !!(process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_API_KEY);
 const AI_RULES = `You write the city page for guests of a luxury river cruise ship. They read it on their phone before going ashore.
 Plain, warm, factual English. American spelling. Short sentences.
@@ -77,17 +79,23 @@ Return only a JSON object, nothing before or after it:
 async function writeCity(port, country, titles) {
   if (!aiOn()) return { off: true };
   const ask = `Place: ${port}${country ? ", " + country : ""}.\n` + (titles.length ? "Photos:\n" + titles.map((x, i) => `${i + 1}. ${x}`).join("\n") : "Photos: none.");
-  for (const model of AI_MODELS) {
-    const r = await fetch(process.env.ANTHROPIC_BASE_URL.replace(/\/+$/, "") + "/v1/messages", { method: "POST", signal: AbortSignal.timeout(22000),
-      headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 900, system: AI_RULES, messages: [{ role: "user", content: ask }] }) });
-    if (r.status === 404 || r.status === 400) { console.error("ai model not available", model, r.status, (await r.text()).slice(0, 200)); continue; }   // try the next model
+  const until = Date.now() + 24000;   // one press never waits longer than this
+  for (const [model, max_tokens, extra] of AI_TRIES) {
+    const left = until - Date.now(); if (left < 3000) break;
+    let r; try {
+      r = await fetch(process.env.ANTHROPIC_BASE_URL.replace(/\/+$/, "") + "/v1/messages", { method: "POST", signal: AbortSignal.timeout(left),
+        headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({ model, max_tokens, ...extra, system: AI_RULES, messages: [{ role: "user", content: ask }] }) });
+    } catch (e) { console.error("ai no answer", model, String(e && e.message).slice(0, 120)); break; }
+    if (r.status === 404 || r.status === 400) { console.error("ai refused", model, r.status, (await r.text()).slice(0, 200)); continue; }   // this way of asking is not accepted: try the next
     if (!r.ok) { console.error("ai", r.status, (await r.text()).slice(0, 300)); return {}; }
     const j = await r.json(), text = (Array.isArray(j.content) ? j.content : []).map(x => (x && x.type === "text" ? x.text : "")).join("");
     let o = null; try { o = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { o = null; }
     const city = cleanCity(o && { lead: o.lead, know: o.know, see: o.see, ai: true });
-    const pick = [...new Set((o && Array.isArray(o.photos) ? o.photos : []).map(n => Math.round(+n) - 1).filter(n => n >= 0 && n < titles.length))].slice(0, 6);
-    return city && city.lead ? { city, pick } : {};
+    // An answer that was cut short or cannot be read is not shown: the next way of asking gets its turn.
+    if (!city || !city.lead) { console.error("ai answer not usable", model, j.stop_reason, text.length); continue; }
+    const pick = [...new Set((Array.isArray(o.photos) ? o.photos : []).map(n => Math.round(+n) - 1).filter(n => n >= 0 && n < titles.length))].slice(0, 6);
+    return { city, pick };
   }
   return {};
 }
