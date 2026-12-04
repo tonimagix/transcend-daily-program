@@ -9,7 +9,7 @@ ok = True
 def check(name, cond, extra=""):
     global ok; ok = ok and bool(cond); print(("PASS " if cond else "FAIL ") + name + (" " + str(extra) if extra else ""))
 with sync_playwright() as p:
-    b = p.chromium.launch(); c = b.new_context(viewport={"width":390,"height":844}, service_workers="block"); pg = c.new_page()
+    b = p.chromium.launch(); c = b.new_context(viewport={"width":390,"height":844}, service_workers="block"); pg = c.new_page(); pg.clock.install(time="2026-12-08T09:05:00Z")      # a day in the middle of the sailing
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     r = pg.request.get(B + "/cruise/old-qr-code/day/3"); check("old nested link answers 404 with the fallback page", r.status == 404 and "Opening your" in r.text(), r.status)
     r = pg.request.get(B + "/img/does-not-exist.jpg"); check("missing photo is a real 404, not the app", r.status == 404, r.status)

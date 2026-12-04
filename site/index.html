@@ -50,7 +50,15 @@
   --sans:"Gotham","Gotham SSm A","Montserrat","Helvetica Neue",Arial,sans-serif;
   --ease:cubic-bezier(.32,.72,0,1);
   --soft:cubic-bezier(.25,.1,.25,1);
+  /* Motion. Two springs, the way phone apps move: one that settles without overshooting (things arriving),
+     one with a small bounce (things answering a finger). Older browsers get the nearest plain curve. */
+  --spring:cubic-bezier(.22,1,.36,1);
+  --bounce:cubic-bezier(.34,1.56,.64,1);
 }
+@supports (animation-timing-function:linear(0,1)){:root{
+  --spring:linear(0,0.05,0.158,0.287,0.413,0.528,0.626,0.708,0.774,0.827,0.868,0.9,0.925,0.944,0.958,0.969,0.977,0.983,0.987,0.991,0.993,0.995,0.996,0.997,0.998,0.999,1);
+  --bounce:linear(0,0.051,0.175,0.335,0.502,0.659,0.794,0.902,0.982,1.035,1.067,1.081,1.083,1.076,1.064,1.05,1.037,1.024,1.014,1.006,1,0.996,0.994,0.993,0.993,0.994,0.995,0.996,0.997,0.998,1);
+}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 html{overflow-y:scroll}   /* the scrollbar space is always there, so short and long pages sit in exactly the same place */
@@ -73,14 +81,18 @@ html[data-big] #view,html[data-big] .sh{zoom:1.15}
 body.crewmode .app,body.crewmode .tabs{display:none}
 body.crewmode #crew{display:block}
 /* Launch */
-#view,.bar button{transition:opacity .5s var(--soft)}
+#view{transition:opacity .28s var(--soft)}
+.bar button{transition:opacity .5s var(--soft),transform .5s var(--bounce)}
+.bar button:active{transform:scale(.95);transition-duration:.1s}
 html.boot #view,html.boot .tabs .tab,html.boot .tabs .ind,html.boot .bar button{opacity:0}
 html.boot-team .app,html.boot-team .tabs,html.boot-team .install{visibility:hidden}
 html.boot-team body::before{content:"";position:fixed;inset:0;z-index:40;background:#fff url(img/mark.png) center/56px auto no-repeat}
 /* Moving between sections: the old page dissolves into the new one. The bar and the tabs stay perfectly still. */
 .bar{view-transition-name:bar}
 .tabs{view-transition-name:tabs}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:cubic-bezier(.25,.1,.25,1)}
+/* the old page leaves quickly, so the two are never both readable at once */
+::view-transition-old(root){animation-duration:.12s;animation-timing-function:cubic-bezier(.4,0,1,1)}
+::view-transition-new(root){animation-duration:.26s;animation-timing-function:cubic-bezier(.25,.1,.25,1)}
 ::view-transition-old(bar),::view-transition-old(tabs),::view-transition-old(cwhead){display:none}
 ::view-transition-new(bar),::view-transition-new(tabs),::view-transition-new(cwhead){animation:none}
 ::view-transition-group(bar),::view-transition-group(tabs),::view-transition-group(cwhead){animation:none}
@@ -97,8 +109,8 @@ html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-he
 .days{border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .days::-webkit-scrollbar{display:none}
 .track{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:relative;min-width:calc(var(--n)*62px)}
-.day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:13px 0 13px;min-height:72px;min-width:0;color:var(--grey);transition:color .35s var(--soft),background .2s}
-.day:active{background:var(--mist)}
+.day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:13px 0 13px;min-height:72px;min-width:0;color:var(--grey);transition:color .35s var(--soft),background .2s,transform .5s var(--bounce)}
+.day:active{background:var(--mist);transform:scale(.95);transition-duration:.1s}
 .day .caps{font-size:12px}
 .day .n{font-family:var(--display);font-size:29px;line-height:1.05}
 .days.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent)}
@@ -107,7 +119,7 @@ html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-he
 .day .p{display:block;font-size:14px;line-height:1.3;margin-top:1px;max-width:100%;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .day.today .caps{background:var(--butter);color:var(--ink);padding:3px 9px 2px;margin-bottom:2px}
 .day.today{color:var(--ink)}
-.ind{position:absolute;bottom:0;left:0;height:3px;width:calc(100%/var(--n));transform:translateX(calc(var(--i)*100%));transition:transform .38s var(--ease);pointer-events:none}
+.ind{position:absolute;bottom:0;left:0;height:3px;width:calc(100%/var(--n));transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--bounce);pointer-events:none}
 .ind::after{content:"";position:absolute;inset:0 20%;background:var(--navy)}
 
 /* Photo: crossfades between ports, drifts slightly on scroll */
@@ -120,7 +132,8 @@ html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-he
 /* a port without a photo gets the brand image, and it cross-fades like any photo */
 .stack .brand{position:absolute;inset:0;background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.6)),var(--navy) url(img/water.jpg) center/cover}
 .stack .brand::after{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:url(img/mark.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.92}
-.stack .new{animation:fade .6s var(--soft)}
+.stack .new{animation:photoIn .9s var(--spring)}
+@keyframes photoIn{from{opacity:0;transform:scale(1.05)}to{opacity:1;transform:none}}
 .photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgba(0,23,61,0),rgba(0,23,61,.62));z-index:1}
 .photo .cap{position:absolute;z-index:2;left:20px;right:20px;bottom:16px;display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:12.5px}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -158,10 +171,13 @@ html[data-big] .facts div+div{padding-left:0;border-left:0;border-top:1px solid 
 .nowband::before{content:"";position:absolute;inset:0;background:rgba(0,23,61,.78)}
 .nowband>*{position:relative}
 .nowband>.caps{display:flex;align-items:center;gap:10px;color:var(--butter);padding:26px 24px 0}
-.nowband>.caps i{width:8px;height:8px;border-radius:50%;background:var(--butter);animation:blink 2.4s ease-in-out infinite}
-@keyframes blink{50%{opacity:.25}}
+.nowband>.caps i{width:8px;height:8px;border-radius:50%;background:var(--butter);animation:ping 2.2s cubic-bezier(.2,.6,.3,1) infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(250,233,172,.6)}70%,100%{box-shadow:0 0 0 10px rgba(250,233,172,0)}}
 .now{display:grid;grid-template-columns:1fr 14px;column-gap:14px;align-items:center;width:100%;padding:18px 24px 24px;transition:background .25s}
 .now:active{background:rgba(255,255,255,.08);transition-delay:.06s}
+/* a row answers the finger: its arrow moves a little and springs back */
+.chev{transition:transform .5s var(--bounce)}
+.row:active .chev,.stop:active .chev,.now:active .chev{transform:translateX(4px);transition-duration:.1s}
 .now+.now{border-top:1px solid rgba(255,255,255,.2)}
 .now h2,.now h3{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.12}
 .now .caps{color:rgba(255,255,255,.86);margin-top:6px;display:block}
@@ -204,9 +220,9 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .band img{height:36px;margin:0 auto 16px}
 .band h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08}
 .band p{font-size:17px;max-width:28ch;margin:12px auto 26px}
-.btn{display:block;width:100%;min-height:58px;padding:19px 16px 18px;background:var(--navy);color:#fff;text-align:center;font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;transition:transform .25s var(--ease),opacity .2s}
+.btn{display:block;width:100%;min-height:58px;padding:19px 16px 18px;background:var(--navy);color:#fff;text-align:center;font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;transition:transform .5s var(--bounce),opacity .2s}
 .btn+.btn{margin-top:12px}
-.btn:active{transform:scale(.98);opacity:.85}
+.btn:active{transform:scale(.97);opacity:.9;transition-duration:.1s}
 .btn small{display:block;font-size:13.5px;font-weight:400;letter-spacing:0;text-transform:none;margin-top:4px;opacity:.9}
 .btn.out{background:none;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}
 .form{padding:0 24px 44px;display:flex;flex-direction:column;gap:28px}
@@ -215,8 +231,8 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .crewlink{display:none}
 
 /* Itinerary */
-.stop{display:grid;grid-template-columns:92px minmax(0,1fr) 14px;gap:16px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:16px 10px;border-top:1px solid var(--line);transition:background .25s}
-.stop:active{background:var(--mist);transition-delay:.06s}
+.stop{display:grid;grid-template-columns:92px minmax(0,1fr) 14px;gap:16px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:16px 10px;border-top:1px solid var(--line);transition:background .25s,transform .5s var(--bounce)}
+.stop:active{background:var(--mist);transform:scale(.985);transition-duration:.12s;transition-delay:.06s}
 li:last-child>.stop{border-bottom:1px solid var(--line)}
 .stop .pic{display:block;width:92px;aspect-ratio:1;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
 .stop .pic img{width:100%;height:100%;object-fit:cover}
@@ -228,11 +244,15 @@ li:last-child>.stop{border-bottom:1px solid var(--line)}
 @media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h2{font-size:25px}}
 .empty{padding:6px 24px 30px}
 .empty p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:24px}
+/* A day outside the sailing */
+.offday{padding:2px 24px 44px;display:flex;flex-direction:column;gap:12px}
+.offday p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:16px;font-variant-numeric:lining-nums}
+.offday .btn+.btn{margin-top:0}
 
 /* Tabs: words, not icons. One line slides to the active tab */
 .tabs{position:fixed;z-index:8;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,480px);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tab{height:64px;display:grid;place-items:center;color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;transition:color .35s var(--soft),background .2s,opacity .5s var(--soft)}
-.tab:active{background:var(--mist)}
+.tab{height:64px;display:grid;place-items:center;color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;transition:color .35s var(--soft),background .2s,opacity .5s var(--soft),transform .5s var(--bounce)}
+.tab:active{background:var(--mist);transform:scale(.94);transition-duration:.1s}
 .tab[aria-current="page"]{color:var(--navy)}
 .tabs .ind{top:-1px;bottom:auto}
 .tabs .ind::after{inset:0 18%}
@@ -240,16 +260,18 @@ li:last-child>.stop{border-bottom:1px solid var(--line)}
 /* Sheet: slides up, drags down, closes the way it came */
 dialog{border:0;padding:0;margin:auto auto 0;width:min(100%,480px);max-width:100%;max-height:94dvh;background:#fff;color:var(--ink);overflow:auto;overscroll-behavior:contain}
 dialog[open]{animation:up .55s var(--ease)}
-dialog.closing{animation:down .4s var(--ease) forwards}
-dialog::backdrop{background:rgba(0,23,61,.55);animation:fade .4s var(--soft);transition:opacity .35s var(--soft)}
+dialog.closing{animation:down .3s cubic-bezier(.4,0,1,1) forwards}
+dialog::backdrop{background:rgba(0,23,61,.55);animation:fade .4s var(--soft);transition:opacity .28s var(--soft)}
 dialog.closing::backdrop{opacity:0}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes down{from{transform:translateY(var(--dy,0px))}to{transform:translateY(100%)}}
-@keyframes pop{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 @keyframes out{to{opacity:0;transform:translateY(10px)}}
 .sh-top{position:sticky;top:0;z-index:2;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 24px;height:60px;touch-action:none;cursor:grab}
 .sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(0,23,61,.28)}
-.sh-top button{height:48px;padding:0 12px;display:flex;align-items:center;gap:9px}
+.sh-top button{height:48px;padding:0 12px;display:flex;align-items:center;gap:9px;transition:transform .5s var(--bounce)}
+.sh-top button:active{transform:scale(.94);transition-duration:.1s}
 .sh-top button svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;fill:none}
 .sh{padding:30px 24px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:26px}
 .sh h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08}
@@ -262,14 +284,15 @@ dialog.closing::backdrop{opacity:0}
 .field textarea{min-height:84px;resize:vertical}
 .stars{display:flex;justify-content:space-between;margin-top:10px}
 .stars button{flex:1;height:64px;display:grid;place-items:center}
-.stars svg{width:min(52px,92%);height:auto;aspect-ratio:1;fill:#fff;stroke:var(--navy);stroke-width:1.15;stroke-linejoin:round;transition:fill .28s var(--soft),transform .4s var(--ease)}
+.stars svg{width:min(52px,92%);height:auto;aspect-ratio:1;fill:#fff;stroke:var(--navy);stroke-width:1.15;stroke-linejoin:round;transition:fill .28s var(--soft),transform .5s var(--bounce)}
 .stars button.on svg{fill:var(--navy)}
-.stars button:active svg{transform:scale(.86)}
+.stars button:active svg{transform:scale(.84);transition-duration:.1s}
 .ends2{display:flex;justify-content:space-between;font-size:15px;color:var(--grey);margin-top:6px;padding:0 4px}
 .word{font-family:var(--display);font-style:italic;font-size:22px;text-align:center;min-height:34px;margin-top:6px;color:var(--taupe-ink)}
-.word span{display:inline-block;animation:rise .4s var(--ease)}
+.word span{display:inline-block;animation:rise .5s var(--spring)}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
-.opts button{min-height:60px;padding:14px 12px;font-size:16px;font-weight:500;line-height:1.3;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .3s var(--soft),color .3s var(--soft),box-shadow .3s}
+.opts button{min-height:60px;padding:14px 12px;font-size:16px;font-weight:500;line-height:1.3;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .3s var(--soft),color .3s var(--soft),box-shadow .3s,transform .5s var(--bounce)}
+.opts button:active{transform:scale(.96);transition-duration:.1s}
 .opts button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
 .err{color:#8C2417;font-size:16px;font-weight:600;min-height:1.4em;text-align:center;margin:-8px 0}
 .err.in{min-height:0;margin:10px 0 0;text-align:left;scroll-margin:120px}
@@ -308,11 +331,14 @@ a.btn{text-decoration:none}
 .reco{margin:0 auto 34px;max-width:420px;text-align:left;border-top:1px solid var(--line);padding-top:26px}
 .done .reco p{font-family:var(--sans);font-style:normal;font-size:18px;line-height:1.4;color:var(--ink);margin:8px 0 14px}
 .nps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.nps button{display:grid;place-items:center;min-height:54px;font-size:19px;font-weight:500;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .25s var(--soft),color .25s var(--soft)}
-.nps button:active{background:var(--navy);color:#fff}
+.nps button{display:grid;place-items:center;min-height:54px;font-size:19px;font-weight:500;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .25s var(--soft),color .25s var(--soft),transform .5s var(--bounce)}
+.nps button:active{background:var(--navy);color:#fff;transform:scale(.92);transition-duration:.1s}
 /* Add to home screen. Slides up from behind the tab bar, on phones only. */
-.install{position:fixed;z-index:7;left:50%;bottom:calc(var(--tabs-h,62px) - 1px);width:min(100%,480px);transform:translate(-50%,115%);background:var(--navy);color:#fff;display:grid;grid-template-columns:52px 1fr;gap:2px 16px;padding:18px 20px 16px;transition:transform .6s var(--ease)}
+.install{position:fixed;z-index:7;left:50%;bottom:calc(var(--tabs-h,62px) - 1px);width:min(100%,480px);transform:translate(-50%,115%);background:var(--navy);color:#fff;display:grid;grid-template-columns:52px 1fr;gap:2px 16px;padding:18px 20px 16px;transition:transform .65s var(--spring)}
 .install.on{transform:translate(-50%,0)}
+.install.on img{animation:popIn .6s .2s var(--bounce) both}
+.install .go,.install .no{transition:transform .5s var(--bounce)}
+.install .go:active,.install .no:active{transform:scale(.96);transition-duration:.1s}
 .install img{width:52px;height:52px;grid-row:1/3}
 .install h2{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.15}
 .install p{font-size:15.5px;line-height:1.4;color:rgba(255,255,255,.88)}
@@ -329,7 +355,7 @@ body.inst #view{padding-bottom:170px}
 .howto svg{width:22px;height:22px;vertical-align:-4px;margin:0 3px;fill:none;stroke:var(--navy);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 @media (min-width:1000px){.install{display:none}.feat.one{display:block;border-top:1px solid var(--line)}.feat.one li{border-top:0;border-bottom:1px solid var(--line)}}
 .done{text-align:center;padding:70px 24px 60px}
-.done img{height:58px;margin:0 auto 22px;animation:bloom 1s var(--ease)}
+.done img{height:58px;margin:0 auto 22px;animation:bloom .9s var(--bounce)}
 @keyframes bloom{from{opacity:0;transform:scale(.6) rotate(-40deg)}to{opacity:1;transform:none}}
 .done h2{font-family:var(--display);font-weight:400;font-size:46px;line-height:1.08}
 .done p{font-family:var(--display);font-style:italic;font-size:22px;margin:10px 0 34px;color:var(--taupe-ink)}
@@ -360,6 +386,8 @@ body.inst #view{padding-bottom:170px}
   .dayGrid .facts{margin:0;border-top:0}
   .dayGrid h1{font-size:68px;margin-top:12px}
   #dayBody .ticker{margin-bottom:0}
+  .dayGrid .offday{padding:0 0 60px}
+  .offday .btn{max-width:380px}
   #dayBody .h2{padding:44px 0 16px;font-size:36px}
   #dayBody>.h2:first-child{padding-top:0}
   #dayBody .nowband+.h2,#dayBody .ticker+.h2{padding-top:44px}
@@ -387,6 +415,9 @@ body.inst #view{padding-bottom:170px}
   .stop .chev{display:none}
   .stop h2{font-size:32px}
   .stop:hover{background:none}
+  .stop:active{background:none;transform:scale(.98)}
+  .stop .pic img{transition:transform .9s var(--spring)}
+  .stop:hover .pic img{transform:scale(1.045)}
   .stop:hover h2{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
   #p-feedback>*{max-width:640px;margin-left:auto;margin-right:auto}
   #p-feedback .title{padding-top:64px}
@@ -397,8 +428,8 @@ body.inst #view{padding-bottom:170px}
   .ends2{max-width:384px}
   .word{text-align:left}
   dialog{margin:auto;width:560px;max-height:86dvh}
-  dialog[open]{animation:pop .4s var(--ease)}
-  dialog.closing{animation:out .25s var(--soft) forwards}
+  dialog[open]{animation:pop .5s var(--spring)}
+  dialog.closing{animation:out .22s var(--soft) forwards}
   .sh-top{cursor:default}
   .sh-top::before{display:none}
   .sh{padding:36px 36px 40px}
@@ -636,6 +667,35 @@ function swap(fn, el, whole){
       setTimeout(run, 120); return; } catch(e){ delete root.dataset.vt; } }
   run();
 }
+/* ---------- Motion. A page arrives the way it does in a good phone app: each piece rises a little and settles on a soft
+   spring, one after the other. Only what is on screen moves, never more than a dozen pieces, and it is over in about
+   half a second. Nothing is hidden by a style sheet while it waits, so a piece can never stay invisible.
+   People who asked their phone for less motion get none of it. ---------- */
+const curve = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "ease-out";
+const SPRING = curve("--spring"), BOUNCE = curve("--bounce"), moving = {};
+const onScreen = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+function arrive(scope, root, units, o){
+  o = o || {}; for (const a of moving[scope] || []) try { a.cancel(); } catch(e){}
+  moving[scope] = [];
+  if (still || !root || !root.animate || document.hidden) return;
+  const x = o.x || 0, from = {opacity:0, transform:`translate3d(${x}px,${x ? 0 : 16}px,0) scale(.985)`};
+  [...root.querySelectorAll(units)].filter(onScreen).slice(0, o.max || 12).forEach((el, i) => { try {
+    moving[scope].push(el.animate([from, {opacity:1, transform:"none"}], {duration:o.ms || 520, delay:(o.wait || 0) + i * (o.step || 34), easing:SPRING, fill:"backwards"})); } catch(e){} });
+}
+/* One thing answering a tap: it starts a little small and springs to its size. */
+function pop(el, from, wait){ if (still || !el || !el.animate) return; try { el.animate([{transform:`scale(${from || .9})`}, {transform:"none"}], {duration:520, delay:wait || 0, easing:BOUNCE, fill:"backwards"}); } catch(e){} }
+/* The pieces of each page, in reading order. */
+const UNITS = {
+  program:"#dayTitle, #glance > *, #dayBody > .ticker, #dayBody > .nowband, #dayBody > .h2, #dayBody > ol > li, #dayBody > .more, #dayBody > .empty, #dayBody > .offday > *, #p-program > .band",
+  route:".routewrap > .title, .stops > li",
+  feedback:"#p-feedback > .title, .form > *, .done > :not(img)",
+  health:"#p-health > .title, .yhc > :not(.feat), .feat > li"};
+/* Coming onto a page. On the program the photo settles from slightly closer. */
+function entrance(wait){
+  arrive("page", P[tab], UNITS[tab], {wait:wait || 0});
+  const ph = tab === "program" && $("#stack") && $("#stack").lastElementChild;
+  if (ph && !still && ph.animate && onScreen(ph)) try { ph.animate([{transform:"scale(1.06)"}, {transform:"none"}], {duration:1100, easing:SPRING}); } catch(e){}
+}
 /* The fonts of the first screen, and the one more that the feedback page and the workspace use. */
 const FONTS = ["400 1em 'Playfair Display'", "italic 400 1em 'Playfair Display'", "400 1em Montserrat", "600 1em Montserrat"], LATER = ["500 1em Montserrat"];
 const fontsOf = l => document.fonts && document.fonts.load ? Promise.all(l.map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve();
@@ -671,9 +731,11 @@ const dateOf = i => dateFor(program, i);
 const dstr = (i, o) => dateOf(i).toLocaleDateString("en-US", o);
 const rawIdx = () => Math.round((midnight() - startOf(program)) / 864e5);     /* day of the sailing, can be before the first or after the last */
 const todayIdx = () => { const i = rawIdx(); return i >= 0 && i < program.days.length ? i : -1; };
-/* Guests see three days: the day before, today and the day after. Before the sailing that is the first day, after it the last.
-   No other day's schedule can be reached by tap, swipe or link. The team workspace always shows every day. */
-const visible = () => { const n = program.days.length, r = rawIdx(); return r < 0 ? [0] : r >= n ? [n - 1] : [r - 1, r, r + 1].filter(i => i >= 0 && i < n); };
+/* Guests always see three days: yesterday, today and tomorrow, by the ship's calendar. A day outside the sailing has no
+   program: it says when the cruise begins or ended and shows the way on. No other day's schedule can be reached by tap,
+   swipe or link. The team workspace always shows every day. */
+const visible = () => { const r = rawIdx(); return [r - 1, r, r + 1]; };
+const dayAt = i => program.days[i] || null;       /* nothing for a day before the first or after the last day of the sailing */
 const relDay = i => { const k = i - rawIdx(); return k === 0 ? "Today" : k === -1 ? "Yesterday" : k === 1 ? "Tomorrow" : ""; };
 const endOf = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };  /* an end at or before the start means it runs past midnight */
 const sorted = d => [...d.events].sort((a,b) => mins(a.t) - mins(b.t));
@@ -684,7 +746,7 @@ const SAME = {nuremberg:"nurnberg", nuernberg:"nurnberg", wuerzburg:"wurzburg", 
 const portKey = name => { const k = slug(name); return SAME[k] || k; };
 const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = portKey(d.port); return IMGS.includes(k) ? k : null; };
 
-let T = todayIdx(), R = rawIdx(), sel = T >= 0 ? T : visible()[0], tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
+let T = todayIdx(), R = rawIdx(), sel = R, tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
 
 function ticker(d){
   const m = nowM(), next = program.days[sel+1];
@@ -699,16 +761,28 @@ function row(e, cls, extra){
     <span class="tm">${fmt(e.t)}${e.e?`<small>to ${fmt(e.e)}</small>`:""}</span>
     <span class="what"><h3>${esc(e.title)}</h3>${e.venue ? `<span class="caps">${esc(e.venue)}</span>` : ""}${extra||""}</span>${CHEV}</button></li>`;
 }
+/* A day outside the sailing. Every word comes from the program itself: the first or last day and its port. */
+function offDay(i){
+  const n = program.days.length, before = i < 0, edge = program.days[before ? 0 : n - 1], when = dstr(before ? 0 : n - 1, {weekday:"long", month:"long", day:"numeric"}), today = i === R, left = -R;
+  const head = before ? (today ? `Your cruise begins <em>${left === 1 ? "tomorrow" : "in " + left + " days"}</em>` : `Before your <em>cruise</em>`) : (today ? `Thank you for <em>sailing with us</em>` : `After your <em>cruise</em>`);
+  const line = (before ? (R >= 0 ? "Your cruise began" : "Your cruise begins") : (R >= n ? "Your cruise ended" : "Your cruise ends")) + ` ${when} in ${esc(edge.port)}.`;
+  const near = before ? 0 : n - 1, rel = visible().includes(near) ? relDay(near).toLowerCase() : "";
+  const see = rel ? `<button class="btn${before ? "" : " out"}" data-act="day" data-i="${near}">See ${rel}'s program</button>` : "";
+  return {head, html:`<div class="offday"><p>${line}</p>${before ? see + `<button class="btn out" data-act="tab" data-t="route">See your itinerary</button>` : `<button class="btn" data-act="tab" data-t="feedback">Share your feedback</button>` + see}</div>`};
+}
 function titleHTML(){
+  if (!dayAt(sel)) return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${offDay(sel).head}</h1></div>`;
   const d = program.days[sel], lead = (relDay(sel) || dstr(sel,{weekday:"long"})) + " in";
   return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${lead} <em>${esc(d.port)}</em></h1></div>`;
 }
 function glanceHTML(){
+  if (!dayAt(sel)) return "";
   const d = program.days[sel], facts = [["Arrive",d.arrive],["All aboard",d.aboard],["Depart",d.depart]].filter(f => f[1]);
   return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "")
     + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "");
 }
 function bodyHTML(){
+  if (!dayAt(sel)) return offDay(sel).html;
   const d = program.days[sel], all = sorted(d), m = nowM(), isToday = sel === T;
   const st = e => !isToday ? "" : endOf(e) <= m ? "past" : mins(e.t) <= m ? "now" : "";
   const now = all.filter(e => st(e) === "now").sort((a,b) => endOf(a) - endOf(b)), past = all.filter(e => st(e) === "past"), rest = isToday ? all.filter(e => st(e) === "") : all;
@@ -731,19 +805,19 @@ function bodyHTML(){
   return h;
 }
 function setPhoto(d, animate){
-  const st = $("#stack"), key = imgOf(d);
-  $("#capL").textContent = d.port + (d.country ? ", " + d.country : ""); $("#capR").textContent = "Day " + (sel+1) + " of " + program.days.length;
+  const st = $("#stack"), key = d ? imgOf(d) : null;     /* a day outside the sailing shows the brand image, without a caption */
+  $("#capL").textContent = d ? d.port + (d.country ? ", " + d.country : "") : ""; $("#capR").textContent = d ? "Day " + (sel+1) + " of " + program.days.length : "";
   if (key === shownImg && st.children.length) return;
   shownImg = key;
   /* what is on screen stays until the next picture is ready, then the two cross-fade */
   const put = el => { if (shownImg !== key) return;
     el.classList.remove("new");
     if (still || (!animate && (st.children.length || document.documentElement.classList.contains("boot")))){ st.replaceChildren(el); return; }
-    void el.offsetWidth; el.classList.add("new"); st.appendChild(el); setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 650); };
+    void el.offsetWidth; el.classList.add("new"); st.appendChild(el); setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 650); };   /* by then the new photo covers the old one completely */
   const brand = () => { const el = document.createElement("div"); el.className = "brand"; return el; };
   if (!key){ put(brand()); return; }
   pic(key).then(im => { if (shownImg !== key) return;
-    if (!im){ put(brand()); shownImg = null; return; }    /* the photo did not arrive: the brand image stands in, and the photo is tried again with the next look at the clock */
+    if (!im){ put(brand()); shownImg = "?"; return; }    /* the photo did not arrive: the brand image stands in, and the photo is tried again with the next look at the clock */
     im.alt = d.port; put(im); });   /* the very picture that was unpacked is the one put on screen */
 }
 /* Changing day: the date strip answers at once. The old day leaves, and the new day arrives together with its photo.
@@ -753,19 +827,20 @@ function fillDay(dir){
   const tr = $("#track"), parts = [$("#dayTitle"), $("#glance"), $("#dayBody")], run = ++dayRun;
   tr.style.setProperty("--i", Math.max(0, visible().indexOf(sel)));
   tr.querySelectorAll(".day").forEach(b => { const on = +b.dataset.i === sel; b.setAttribute("aria-selected", on); if (on){ const nav = $("#days"); if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({left: b.offsetLeft - (nav.clientWidth - b.offsetWidth)/2, behavior: dir === null || still ? "auto" : "smooth"}); } });
-  const paint = animate => { setPhoto(program.days[sel], animate); morph(parts[0], titleHTML()); morph(parts[1], glanceHTML()); morph(parts[2], bodyHTML()); };
+  const paint = animate => { setPhoto(dayAt(sel), animate); morph(parts[0], titleHTML()); morph(parts[1], glanceHTML()); morph(parts[2], bodyHTML()); };
   if (dir === null || still){ for (const p of parts) p.className = ""; paint(false); return; }
-  const key = imgOf(program.days[sel]);
+  const key = dayAt(sel) ? imgOf(dayAt(sel)) : null;
   for (const p of parts) p.className = dir > 0 ? "out-l" : "out-r";
   Promise.all([wait(120), key ? Promise.race([pic(key), wait(700)]) : 0]).then(() => { if (run !== dayRun) return;
-    paint(true); for (const p of parts){ p.className = ""; void p.offsetWidth; p.className = dir > 0 ? "in-r" : "in-l"; } parts[2].classList.add("grow"); });
+    for (const p of parts) p.className = ""; paint(true); parts[2].classList.add("grow");
+    arrive("page", P.program, UNITS.program, {x:dir > 0 ? 28 : -28, step:26, ms:480}); });
 }
 function programShell(){
   const vis = visible();
-  return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = program.days[i], rel = relDay(i);
+  return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = dayAt(i) || {port: i < 0 ? "Before sailing" : "After sailing"}, rel = relDay(i);
       return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
-    <section class="band"><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
+    <section class="band"${R < 0 ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="tab" data-t="feedback">Share feedback<small>Rate your experience in a few taps</small></button></section>
     <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
@@ -801,6 +876,7 @@ function healthView(){
       <p class="after">After your seven days, you may continue with an annual subscription at a reduced price.</p>
       <p class="fine">Your Health Companion is an informational and personal health management tool. It does not provide medical diagnoses or replace professional medical care, emergency services or travel medical insurance.</p></div>`;
 }
+const nearDay = () => Math.min(Math.max(R, 0), program.days.length - 1);     /* the day a rating belongs to: today, or the first or last day when sent before or after the sailing */
 const recoKey = () => KEY + "-reco-" + sidOf(program);
 const recoAsked = () => { try { return localStorage.getItem(recoKey()) === "1"; } catch(e){ return false; } };
 function routeView(){
@@ -835,7 +911,7 @@ function chrome(){
 /* Every page is built once and stays in place, so moving between pages is instant.
    Each page remembers how far the guest had scrolled, like the tabs of a phone app. */
 const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8); };
-function buildProgram(){ const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); const vis = visible(); if (newDay || !vis.includes(sel)){ sel = vis.includes(T) ? T : vis[0]; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
+function buildProgram(){ const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); if (newDay || !visible().includes(sel)){ sel = R; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
 let built = false, late = false;
 function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); ports(); }
 function buildAll(){ built = true; buildProgram(); P.feedback.innerHTML = feedbackView(); if (late){ morph(P.route, routeView()); P.health.innerHTML = healthView(); } chrome(); }
@@ -846,20 +922,21 @@ function goTab(t, top){
   buildLate();
   if (t === "feedback" && fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); pos.feedback = 0; }
   pos[shown] = scrollY; if (top) pos[t] = 0; tab = t;
-  swap(() => { chrome(); shown = tab; scrollTo(0, pos[tab] || 0); fade(); }, P[t]);
+  swap(() => { chrome(); shown = tab; scrollTo(0, pos[tab] || 0); fade(); entrance(); }, P[t]);
 }
-function goDay(i){ if (!visible().includes(i) || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); track("day", "", i + 1); }
+function goDay(i){ if (!visible().includes(i) || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); if (dayAt(i)) track("day", "", i + 1); }
 
 /* ---------- Sheets ---------- */
 const dlg = $("#dlg");
-const open = (label, html) => { dlg.innerHTML = `<div class="sh-top"><span class="caps">${label}</span><button class="caps" data-act="close">Close<svg viewBox="0 0 13 13" aria-hidden="true"><path d="M1 1l11 11M12 1L1 12"/></svg></button></div><div class="sh">${html}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
+const open = (label, html) => { dlg.innerHTML = `<div class="sh-top"><span class="caps">${label}</span><button class="caps" data-act="close">Close<svg viewBox="0 0 13 13" aria-hidden="true"><path d="M1 1l11 11M12 1L1 12"/></svg></button></div><div class="sh">${html}</div>`; const was = dlg.open; if (!was) dlg.showModal(); dlg.scrollTop = 0;
+  arrive("sheet", dlg, ".sh > *", {wait:was ? 0 : 150, step:42, max:7}); };
 let closing = false;
 function close(dy){
   if (!dlg.open || closing) return;
   dlg.style.transition = dlg.style.transform = "";
   if (still){ dlg.close(); return; }
   closing = true; dlg.style.setProperty("--dy", (dy||0) + "px"); dlg.classList.add("closing");
-  setTimeout(() => { dlg.close(); dlg.classList.remove("closing"); closing = false; }, 400);
+  setTimeout(() => { dlg.close(); dlg.classList.remove("closing"); closing = false; }, 300);
 }
 dlg.addEventListener("cancel", e => { e.preventDefault(); close(); });
 dlg.addEventListener("click", e => { if (e.target === dlg) close(); });
@@ -950,29 +1027,30 @@ window.TC = { role:"ship", today: () => todayIdx(), get program(){ return progra
   morph, hard, swap, pic, seen, renew, ship,
   on: f => listeners.push(f),
   /* Back to the guest app. From the "Guest app" button the screen dissolves; after a sign out it changes at once, because the sign in sheet follows. */
-  exit(soft){ const go = () => { document.body.classList.remove("crewmode"); unveil(); if (location.hash === "#crew") history.replaceState(null, "", location.pathname + location.search); buildAll(); pos.program = 0; scrollTo(0,0); warm(); }; if (soft) swap(go, app, true); else go(); } };
+  exit(soft){ const go = () => { document.body.classList.remove("crewmode"); unveil(); if (location.hash === "#crew") history.replaceState(null, "", location.pathname + location.search); buildAll(); pos.program = 0; scrollTo(0,0); warm(); entrance(); }; if (soft) swap(go, app, true); else go(); } };
 
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act]"); if (!b || b.closest("#crew")) return;
   const a = b.dataset.act;
   if (a==="day") goDay(+b.dataset.i);
   else if (a==="tab") goTab(b.dataset.t);
-  else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); }
+  else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(); }
   else if (a==="city"){ const i = +b.dataset.i, k = imgOf(program.days[i]); Promise.race([Promise.all([ports(), k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
-  else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); }
+  else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
   else if (a==="close") close();
   else if (a==="open") eventSheet(b.dataset.id);
-  else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => { s.classList.toggle("on", i < pick.rating); s.setAttribute("aria-pressed", i === pick.rating - 1); }); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr(); }
-  else if (a==="pick"){ pick[b.dataset.g] = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o===b)); clearErr(); }
+  else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => { s.classList.toggle("on", i < pick.rating); s.setAttribute("aria-pressed", i === pick.rating - 1); }); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
+    b.parentElement.querySelectorAll("button.on svg").forEach((s,i) => pop(s, .5, i * 40)); }
+  else if (a==="pick"){ pick[b.dataset.g] = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o===b)); clearErr(); pop(b, .93); }
   else if (a==="sendfb"){
     if (!pick.rating) return fail("Please tap a star to rate.", "e-rating");
     if (!pick.topic) return fail("Please choose what it is about.", "e-topic");
-    const di = T >= 0 ? T : sel;
+    const di = nearDay();
     sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim().slice(0,2000), port:program.days[di].port, day:di+1, ts:Date.now()});
-    fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0);
+    fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(140);
   }
-  else if (a==="reco"){ const di = T >= 0 ? T : sel; sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); $("#reco").innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; }
+  else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); $("#reco").innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop($("#reco"), .96); }
   else if (a==="install") install();
   else if (a==="later") hideInstall();
   else if (a==="instdone"){ setInstalled(); track("install", "done"); hideInstall(true); close(); }
@@ -1089,6 +1167,7 @@ addEventListener("scroll", () => { if (tick) return; tick = true; requestAnimati
   const st = $("#stack"); if (st && !still) st.style.transform = innerWidth < 1000 && y < 700 ? `translate3d(0,${(y * .22).toFixed(1)}px,0)` : ""; }); }, {passive:true});
 addEventListener("hashchange", () => { if ((location.hash === "#crew" || location.hash === "#setup") && !document.body.classList.contains("crewmode")) pinSheet(); });
 
+document.addEventListener("touchstart", () => {}, {passive:true});     /* iPhones show the pressed look of a button only when the page listens for touches */
 try { history.scrollRestoration = "manual"; } catch(e){}
 if (AS){ const c = document.createElement("div"); c.className = "aschip"; c.textContent = "Preview: " + new Date(AS.y, AS.mo-1, AS.d).toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"}) + ", " + fmt(String(AS.h).padStart(2,"0") + ":" + String(AS.mi).padStart(2,"0")); c.title = "Tap to hide"; c.addEventListener("click", () => c.remove()); document.body.appendChild(c); }
 const teamBoot = document.documentElement.classList.contains("boot-team");   /* the team link: the guest app is not built or loaded until it is needed */
@@ -1098,17 +1177,17 @@ if (location.hash === "#crew" || location.hash === "#setup"){ if (teamDevice()) 
 /* Launch: the page waits for the fonts of its first screen and then appears in one move, so no text changes shape
    after it is shown. One second at most, even on the slowest connection. The first photo fades in if it is later than that.
    After that the remaining fonts and photos of the sailing are fetched quietly, so every page opens complete. */
-const fontsIn = fontsOf(FONTS), firstPhoto = teamBoot ? null : imgOf(program.days[sel]);
-const warm = () => { if (!built || document.body.classList.contains("crewmode")) return; const k0 = imgOf(program.days[sel]);
+const fontsIn = fontsOf(FONTS), firstPhoto = teamBoot || !dayAt(sel) ? null : imgOf(dayAt(sel));
+const warm = () => { if (!built || document.body.classList.contains("crewmode")) return; const k0 = dayAt(sel) ? imgOf(dayAt(sel)) : null;
   Promise.race([k0 ? pic(k0) : 0, wait(2500)]).then(() => (window.requestIdleCallback || setTimeout)(() => { if (document.body.classList.contains("crewmode")) return; buildLate(); for (const d of program.days){ const k = imgOf(d); if (k) pic(k); } })); };
-Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => { document.documentElement.classList.remove("boot"); fontsOf(LATER); warm(); setTimeout(helper, 1200); });
+Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => { document.documentElement.classList.remove("boot"); if (built && !document.body.classList.contains("crewmode")){ entrance(40); pop($("#track .day.today .caps"), .6, 380); } fontsOf(LATER); warm(); setTimeout(helper, 1200); });
 /* The clock moves on: countdowns and "happening now" are brought up to date. Only the lines that changed are touched. */
-const clockMoved = () => { if (built && !drag && !document.body.classList.contains("crewmode")){ if (rawIdx() !== R) refresh(); else if (sel === T) fillDay(null); } };
+const clockMoved = () => { if (built && !drag && !document.body.classList.contains("crewmode")){ if (rawIdx() !== R) refresh(); else if (sel === R) fillDay(null); } };
 setInterval(clockMoved, 30000);
 /* Back at the front: "now" is brought up to date at once. After more than 20 minutes away the app opens on today again. */
 let awayAt = 0;
 document.addEventListener("visibilitychange", () => { if (document.hidden){ awayAt = Date.now(); return; }
-  if (built && awayAt && Date.now() - awayAt > 20 * 60000 && T >= 0 && sel !== T && !dlg.open && !document.body.classList.contains("crewmode")){ sel = T; showEarlier = false; fillDay(null); }
+  if (built && awayAt && Date.now() - awayAt > 20 * 60000 && sel !== R && !dlg.open && !document.body.classList.contains("crewmode")){ sel = R; showEarlier = false; fillDay(null); }
   clockMoved(); });
 </script>
 </body>
