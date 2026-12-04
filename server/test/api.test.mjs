@@ -110,7 +110,10 @@ test("feedback: guests send it, the team reads it and follows up", async () => {
   const done = await ship("PATCH", "feedback/" + low.id, { note: "Spoke with the guest, room serviced" }); assert.equal(done.body.feedback.handledBy, "Simona"); assert.ok(done.body.feedback.handledAt);
   assert.equal((await ship("GET", "workspace")).body.openFollowUps, 0);
   const s = (await exec("GET", "sailings")).body.sailings[0]; assert.equal(s.n, 3); assert.equal(s.happy, 2); assert.equal(s.low, 1); assert.equal(s.rn, 2); assert.equal(s.promoters, 1); assert.equal(s.detractors, 1); assert.equal(s.title, "Live two"); assert.equal(s.guests, 50);
-  const flood = browser(); let last; for (let i = 0; i < 301; i++) last = await flood("POST", "feedback", { rating: 5, sid: "x" }, { ip: "7.7.7.7" }); assert.equal(last.status, 429);
+  // 301 ratings from one address inside an hour: every phone is thanked, 300 are stored. A whole ship shares one address, so the limit is generous.
+  const flood = browser(); for (let i = 0; i < 301; i++) assert.equal((await flood("POST", "feedback", { rating: 5, sid: "x" }, { ip: "7.7.7.7" })).status, 201);
+  await exec("GET", "feedback?sid=x"); assert.equal((await exec("GET", "feedback?sid=x")).body.feedback.length, 300);
+  assert.equal((await guest("GET", "pulse")).body.n, 0);                                                          // nothing is left waiting
 });
 test("management: change level, reset password, remove access", async () => {
   assert.equal((await boss("PATCH", "users/" + shipId, { role: "management" })).body.users.find(u => u.id === shipId).role, "management");
@@ -244,6 +247,58 @@ test("city pages: what may be stored, and the AI button", async () => {
     let last = 200; for (let i = 0; i < 40 && last === 200; i++) last = (await two("POST", "city", { port: "Port " + i })).status;
     assert.equal(last, 429);
   } finally { globalThis.fetch = real; delete process.env.ANTHROPIC_BASE_URL; delete process.env.ANTHROPIC_API_KEY; }
+});
+test("the database sleeps while only guests are busy", async () => {
+  const { asked } = await import("../db.mjs"), { memoryBox } = await import("../box.mjs"), shelf = memoryBox();
+  const send = (dev, events) => api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://app.test", "content-type": "text/plain" }, body: JSON.stringify({ sid: "quiet-sailing", dev, form: "phone", app: false, events }) }), { ip: "10.0.0.9" });
+  const ver = (await boss("GET", "workspace")).body.ver;                    // the team looked once: nothing waits, the guests' copy is in place
+  await guest("GET", "setup");
+  // a busy hour of guests: reading the program, rating, tapping around. Not one question reaches the database.
+  const before = asked.n;
+  for (let i = 0; i < 5; i++) assert.equal((await guest("GET", "program")).body.ver, ver);
+  assert.equal((await guest("POST", "feedback", { rating: 1, topic: "Quiet", text: "Cold soup", sid: "quiet-sailing", cid: "quiet-0001" })).status, 201);
+  assert.equal((await guest("POST", "feedback", { rating: 1, topic: "Quiet", text: "Cold soup", sid: "quiet-sailing", cid: "quiet-0001" })).status, 201);   // weak Wi-Fi: sent twice
+  assert.equal((await guest("POST", "feedback", { rating: 5, topic: "Quiet", sid: "quiet-sailing" })).status, 201);                                    // an older phone that sends no number
+  assert.equal((await send("q-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "route", d: "2026-12-05", h: 9 }])).status, 201);
+  assert.equal((await send("q-b", [{ k: "open", d: "2026-12-05", h: 10 }])).status, 201);
+  assert.equal((await guest("GET", "setup")).body.needed, false); assert.equal((await guest("GET", "me")).status, 401);      // someone opens the team sign in and closes it again
+  const pulse = (await guest("GET", "pulse")).body; assert.equal(pulse.n, 2); assert.equal(pulse.low, 1);       // two ratings wait, one of them low. The workspace sees that without the database
+  assert.equal(asked.n, before, "guests woke the database");
+  // the rating keeps the minute the guest sent it, not the minute it was moved
+  const k = "in/fb/low.quiet-0001", sent = Date.now() - 50 * 60000; shelf._m.set(k, JSON.stringify({ ...JSON.parse(shelf._m.get(k)), at: sent }));
+  // the team opens the workspace: the ratings are moved in, once each
+  assert.equal((await boss("GET", "workspace?sid=quiet-sailing")).body.openFollowUps, 1);
+  let fb = (await exec("GET", "feedback?sid=quiet-sailing")).body.feedback; assert.equal(fb.length, 2);
+  assert.ok(Math.abs(fb.find(f => f.rating === 1).ts - sent) < 2000); assert.equal((await guest("GET", "pulse")).body.n, 0);
+  // a rating moved twice, because it could not be taken off the shelf the first time, is still stored once
+  shelf.fail = (op, key) => op === "delete" && key.startsWith("in/");
+  await guest("POST", "feedback", { rating: 3, topic: "Quiet", sid: "quiet-sailing", cid: "quiet-0002" });
+  await exec("GET", "feedback?sid=quiet-sailing"); fb = (await exec("GET", "feedback?sid=quiet-sailing")).body.feedback; assert.equal(fb.length, 3);
+  // usage counts wait until the admin opens Insights. Moved twice, counted once.
+  let ins = (await boss("GET", "insights?sid=quiet-sailing")).body; assert.equal(ins.totals.opens, 2); assert.equal(ins.totals.total, 3);
+  ins = (await boss("GET", "insights?sid=quiet-sailing")).body; assert.equal(ins.totals.total, 3); assert.equal(ins.totals.devices, 2);
+  shelf.fail = null; await boss("GET", "insights?sid=quiet-sailing"); assert.equal((await shelf.list({ prefix: "in/" })).blobs.length, 0);
+  assert.equal((await boss("GET", "insights?sid=quiet-sailing")).body.totals.total, 3);
+  // something on the shelf that is not a rating at all is put aside, and the next ones still get through
+  shelf._m.set("in/fb/ok.broken-1", JSON.stringify({ sid: "quiet-sailing", kind: "rating", rating: 99, cid: "broken-1", at: Date.now() }));
+  await guest("POST", "feedback", { rating: 4, topic: "Quiet", sid: "quiet-sailing", cid: "quiet-0003" });
+  assert.equal((await exec("GET", "feedback?sid=quiet-sailing")).body.feedback.length, 4); assert.equal((await shelf.list({ prefix: "bad/" })).blobs.length, 1);
+  // the shelf cannot be reached when a guest sends a rating: the phone is told, keeps the rating and sends it again later. Nothing is lost quietly.
+  shelf.fail = op => op === "set"; assert.ok((await guest("POST", "feedback", { rating: 5, sid: "quiet-sailing", cid: "quiet-0004" })).status >= 500);
+  // the shelf cannot be read: guests still get the program, this time from the database
+  shelf.fail = op => op === "get"; const asks = asked.n; assert.equal((await guest("GET", "program")).body.ver, ver); assert.ok(asked.n > asks);
+  // a publish that cannot replace the guests' copy removes it, so no phone is left with the old program
+  const pub = async title => { const w = (await boss("GET", "workspace")).body; return boss("PUT", "program", { program: program(title), base: w.ver }); };
+  shelf.fail = (op, key) => op === "set" && key === "current"; const p1 = await pub("Quiet one"); assert.equal(p1.status, 200);
+  shelf.fail = null; assert.equal((await guest("GET", "program")).body.program.title, "Quiet one");
+  // the shelf is down completely during a publish: the old copy survives, and the next workspace load puts it right
+  shelf.fail = (op, key) => key === "current" && op !== "get"; assert.equal((await pub("Quiet two")).status, 200);
+  shelf.fail = null; assert.equal((await guest("GET", "program")).body.program.title, "Quiet one");
+  await boss("GET", "workspace"); assert.equal((await guest("GET", "program")).body.program.title, "Quiet two");
+  // open workspaces are told when a colleague saves a draft, publishes or closes a follow up
+  const s0 = (await guest("GET", "pulse")).body.s, w = (await boss("GET", "workspace")).body;
+  assert.equal((await boss("PUT", "draft", { draft: program("Quiet three"), ver: w.draft.ver })).status, 200); const s1 = (await guest("GET", "pulse")).body.s; assert.notEqual(s1, s0);
+  assert.equal((await pub("Quiet three")).status, 200); assert.notEqual((await guest("GET", "pulse")).body.s, s1);
 });
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);

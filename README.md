@@ -14,7 +14,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
 | `sailings/` | Every sailing file kept by date. Not published. |
 | `netlify/functions/api.mjs` | The server. Everything under `/api/`. |
-| `server/` | Sign in and database helpers, the local test server, and the server tests. |
+| `server/` | Sign in and database helpers, the shelf beside the database (`box.mjs`), the local test server, and the server tests. |
 | `netlify/database/migrations/` | Database tables. Netlify applies them on deploy. |
 | `tests/browser/` | The app used in a real browser, the way guests and the team use it. Not published. |
 
@@ -109,8 +109,34 @@ Devices where the team has signed in are left out, and so are browsers that ask 
 1. The team edits one shared draft. It saves by itself.
 2. Publish opens a review: what changes for guests, and what the checks found.
 3. After the second confirmation the program is stored as a new version, with who and when.
-4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds.
+4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds. The answer comes from the shelf beside the database (see "The database sleeps").
 5. If a colleague published in the meantime, the review opens again against their version.
+
+## The database sleeps
+
+Netlify charges for the database by the hour it is awake: 10 credits an hour, and it stays awake for five minutes after each question.
+Guest phones ask for the program every 90 seconds. If each of those questions reached the database it would never sleep,
+and a sailing would use well over a thousand credits. The Free plan has 300 a month, and at zero Netlify pauses the site.
+
+So guests never reach the database. What they read and send lies on a shelf beside it (Netlify Blobs, `server/box.mjs`):
+
+| Guest action | Where it goes |
+|---|---|
+| Reads the program | The copy on the shelf, written at every publish |
+| Sends a rating | Waits on the shelf under its own number |
+| Usage counts | Wait on the shelf in batches |
+
+The database wakes only when the team works: sign in, workspace, publish, KPIs, Insights.
+
+- When the team opens the workspace, KPIs or Insights, waiting ratings are moved into the database. Each is stored once, with the minute the guest sent it.
+- Usage counts are moved in when the admin opens Insights.
+- An open workspace does not ask the database every 45 seconds. It asks a small question (`/api/pulse`): has the team changed something, is a rating waiting, is one of them low? A low rating is loaded at once and raises its alert within 45 seconds. Good ratings wait for the next news, for someone opening KPIs, or 15 minutes at the latest.
+- The team sign in asks whether a first account is still needed. Once one exists the answer is noted on the shelf.
+- If the shelf cannot be reached, guests get the program from the database, and a phone that could not hand over a rating keeps it and sends it again.
+- If a publish cannot replace the guests' copy, the copy is removed so no phone keeps an old program, and every workspace load checks it against the database.
+- The live site has its own shelf. Every preview gets a separate one.
+
+`npm test` proves it: a busy hour of guests asks the database nothing ("the database sleeps while only guests are busy"). `tests/browser/quiet.py` proves the same for an open workspace.
 
 ## Protection
 
