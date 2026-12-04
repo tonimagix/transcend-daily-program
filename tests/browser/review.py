@@ -100,7 +100,7 @@ with sync_playwright() as p:
     pg.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)"); pg.wait_for_timeout(1500); load(pg)
     ok("offline helper: in charge of the page", pg.evaluate("!!navigator.serviceWorker.controller"))
     saved = pg.evaluate("caches.keys().then(async ks => { const c = await caches.open(ks[0]); return [ks.join(), (await c.keys()).length]; })")
-    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v7" and 14 <= saved[1] <= 40, saved)
+    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v8" and 14 <= saved[1] <= 40, saved)
     pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(1500); pg.tap('#tabs [data-t="program"]'); pg.wait_for_timeout(2500)
     c.set_offline(True); pg.reload(); 
     up = until(pg, "!document.documentElement.classList.contains('boot')", 9000)

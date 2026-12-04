@@ -217,7 +217,8 @@ test("city pages: what may be stored, and the AI button", async () => {
   const real = globalThis.fetch, asked = []; process.env.ANTHROPIC_BASE_URL = "https://gateway.test/anthropic/"; process.env.ANTHROPIC_API_KEY = "test-key";
   const answer = body => new Response(JSON.stringify({ content: [{ type: "text", text: body }] }), { status: 200, headers: { "content-type": "application/json" } });
   let reply = () => answer('Here you go: {"lead": "The Dutch capital, built on canals.", "know": ["Founded around 1275.", "It has 165 canals.", "<b>Bold</b> claim.", "Fourth."], "see": [["Rijksmuseum", "The national museum."], ["Dam Square", "The main square."]], "photos": [2, 1, 9, 2, "x"]}');
-  globalThis.fetch = async (u, o) => { if (!String(u).startsWith("https://gateway.test/")) return real(u, o); asked.push({ u: String(u), o }); return reply(); };
+  let own = () => new Response("not stubbed", { status: 500 });        // what the Claude API itself answers. The tests never call the real one.
+  globalThis.fetch = async (u, o) => { if (String(u).startsWith("https://api.anthropic.com/")) { asked.push({ u: String(u), o }); return own(); } if (!String(u).startsWith("https://gateway.test/")) return real(u, o); asked.push({ u: String(u), o }); return reply(); };
   try {
     assert.equal((await two("GET", "workspace")).body.ai, true);
     const r = await two("POST", "city", { port: "Amsterdam", country: "Netherlands", titles: ["Canal houses at dusk", "Royal Palace", "A parked bicycle"] });
@@ -243,11 +244,23 @@ test("city pages: what may be stored, and the AI button", async () => {
     asked.length = 0; reply = () => answer("I cannot help with that."); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502); assert.equal(asked.length, 3);
     asked.length = 0; reply = () => new Response("busy", { status: 529 }); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502); assert.equal(asked.length, 1);   // a busy service is not asked three times
     asked.length = 0; reply = () => { throw new Error("network down"); }; assert.equal((await two("POST", "city", { port: "Basel" })).status, 502); assert.equal(asked.length, 1);
+    // the team's own Claude key, set in the Netlify settings: it is asked first, at Claude's own address, and the answer says which door was used
+    process.env.TC_CLAUDE_KEY = " own-key-123 "; asked.length = 0; reply = () => answer('{"lead": "From Netlify.", "know": [], "see": [], "photos": []}'); own = () => answer('{"lead": "From the own key.", "know": [], "see": [], "photos": []}');
+    const o1 = await two("POST", "city", { port: "Basel" }); assert.deepEqual([o1.status, o1.body.city.lead, o1.body.via], [200, "From the own key.", "own"]);
+    assert.deepEqual([asked.length, asked[0].u, asked[0].o.headers["x-api-key"]], [1, "https://api.anthropic.com/v1/messages", "own-key-123"]); assert.equal((await two("GET", "workspace")).body.aiVia, "own");
+    assert.ok(!JSON.stringify(o1.body).includes("own-key-123") && !JSON.stringify((await two("GET", "workspace")).body).includes("own-key-123"));       // the key never leaves the server
+    // the own key is wrong, out of credit, or Claude is busy: Netlify's door answers, so the button keeps working
+    for (const bad of [() => new Response('{"error":{"type":"authentication_error"}}', { status: 401 }), () => new Response('{"error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}', { status: 400 }), () => new Response("overloaded", { status: 529 }), () => { throw new Error("network down"); }]) {
+      asked.length = 0; own = bad; const o2 = await two("POST", "city", { port: "Basel" }); assert.deepEqual([o2.status, o2.body.city.lead, o2.body.via], [200, "From Netlify.", "netlify"]); assert.equal(asked.length, 2); }
+    // the own key alone, without Netlify's door, is enough
+    const keepUrl = process.env.ANTHROPIC_BASE_URL; delete process.env.ANTHROPIC_BASE_URL; own = () => answer('{"lead": "Own key only.", "know": [], "see": [], "photos": []}');
+    assert.equal((await two("GET", "workspace")).body.ai, true); assert.equal((await two("POST", "city", { port: "Basel" })).body.via, "own");
+    process.env.ANTHROPIC_BASE_URL = keepUrl; delete process.env.TC_CLAUDE_KEY; assert.equal((await two("GET", "workspace")).body.aiVia, "netlify");
     // the daily limit
     reply = () => answer('{"lead": "Ok.", "know": [], "see": [], "photos": []}');
     let last = 200; for (let i = 0; i < 40 && last === 200; i++) last = (await two("POST", "city", { port: "Port " + i })).status;
     assert.equal(last, 429);
-  } finally { globalThis.fetch = real; delete process.env.ANTHROPIC_BASE_URL; delete process.env.ANTHROPIC_API_KEY; }
+  } finally { globalThis.fetch = real; delete process.env.ANTHROPIC_BASE_URL; delete process.env.ANTHROPIC_API_KEY; delete process.env.TC_CLAUDE_KEY; }
 });
 test("the database sleeps while only guests are busy", async () => {
   const { asked } = await import("../db.mjs"), { memoryBox } = await import("../box.mjs"), shelf = memoryBox();

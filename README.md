@@ -66,7 +66,10 @@ A city page made here comes before the built-in one in `site/ports.js`.
 
 - The built-in places in `site/ports.js` carry the number Google Maps knows them by (its place ID), so the pin is exact. Places the team or the AI wrote are looked up by name, port and country, so the name should be the one found on a map (`mapLink()` in `site/index.html`).
 - Insights counts which places guests opened in Google Maps.
-- The AI runs through Netlify's AI Gateway. Netlify gives the function its access by itself: no account, no key. Each page costs a small fraction of one Netlify credit.
+- The AI has two doors (`doors()` in `netlify/functions/api.mjs`).
+  - **Your own Claude API key.** Set it in Netlify under Project configuration, Environment variables, with the name `TC_CLAUDE_KEY`, marked as a secret. The app asks Claude directly and the cost goes to that Claude account. A new deploy is needed after the variable is added or changed.
+  - **Netlify's AI Gateway.** Needs no account and no key. Each page costs a small fraction of one Netlify credit.
+  - The own key is asked first. If it is wrong, out of credit, busy or unreachable, Netlify's door answers, so the button keeps working. The key is never in the code, never sent to a browser and never part of an answer.
 - At most 40 AI city pages in 24 hours (`AI_DAY`).
 - If the AI is not switched on for the site, the button still finds photos and says so.
 - The model is told to answer directly, which takes about two seconds. If that way of asking is refused or the answer is cut short, it is asked again with more room, then an older model is tried (`AI_TRIES`). One press never waits longer than 24 seconds.
@@ -104,6 +107,14 @@ Works on iPhones with iOS 15.4 or newer and on any Android phone with a current 
 ### A new version
 
 The server sends the deploy id with the program. An open app that sees a new id reloads itself once, at a quiet moment: no sheet open, nobody typing, no rating half written, nothing unsaved in the workspace.
+
+## Privacy and terms
+
+At the bottom of every guest page stand two quiet links: **Privacy** and **Terms of use**. The texts are in `site/legal.js`, in plain words, and describe what the app really does. If the app changes what it collects, change that file with it.
+
+- Live now is the general version: no company name, no address, contact through the front desk on board.
+- Still to come is the version read by the company's legal counsel. It names the company, its address and a contact, and says how long ratings and counts are kept. `site/legal.js` explains how to fill those in. A value left empty shows as a marked gap and `tests/browser/legal.py` fails, so a gap never reaches guests by accident.
+- The texts name no tool the app is built with. They do name what a guest's phone talks to: Google Maps, the public media library the photos come from, and the health partner.
 
 ## Insights
 
