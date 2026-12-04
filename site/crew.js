@@ -202,7 +202,8 @@ async function cityAI(){
     const pick = r && r.pick && r.pick.length >= 2 ? r.pick : found.slice(0, 5).map((_, i) => i), photos = pick.map(i => found[i]).filter(Boolean).slice(0, 6).map(f => ({src:f.src, by:f.by, lic:f.lic, page:f.page}));
     if (!r && !photos.length){ toast(why || "Nothing was found for " + port + "."); return; }
     const keep = ownCity(cur);
-    cur.city = Object.assign({port}, r ? r.city : {lead:keep ? keep.lead : "", know:keep ? keep.know : [], see:keep ? keep.see : []}, {photos});
+    /* The port goes in last: the page must carry the port it was written for, whatever the answer says, so a renamed day never shows another city's page. */
+    cur.city = Object.assign({}, r ? r.city : {lead:keep ? keep.lead : "", know:keep ? keep.know : [], see:keep ? keep.see : []}, {port, photos});
     S.cityFound = {key, list:found}; S.cityRev++; S.cityBusy = ""; changed(true);
     toast(r ? "Done. Read it before you publish." : (why || "The photos are in. The text could not be written this time."));
   } finally { if (S.cityBusy){ S.cityBusy = ""; renderMain(); } }

@@ -218,7 +218,7 @@ test("city pages: what may be stored, and the AI button", async () => {
     assert.equal((await two("GET", "workspace")).body.ai, true);
     const r = await two("POST", "city", { port: "Amsterdam", country: "Netherlands", titles: ["Canal houses at dusk", "Royal Palace", "A parked bicycle"] });
     assert.equal(r.status, 200); assert.deepEqual(r.body.pick, [1, 0]);                 // numbers outside the list and repeats are dropped
-    assert.deepEqual([r.body.city.lead, r.body.city.know.length, r.body.city.see.length, r.body.city.ai, r.body.city.photos], ["The Dutch capital, built on canals.", 4, 2, true, []]);
+    assert.deepEqual([r.body.city.port, r.body.city.lead, r.body.city.know.length, r.body.city.see.length, r.body.city.ai, r.body.city.photos], ["Amsterdam", "The Dutch capital, built on canals.", 4, 2, true, []]);   // the page carries the port it was written for
     assert.equal(asked[0].u, "https://gateway.test/anthropic/v1/messages"); const sent = JSON.parse(asked[0].o.body);
     assert.equal(asked[0].o.headers["x-api-key"], "test-key"); assert.ok(sent.messages[0].content.includes("Amsterdam, Netherlands") && sent.messages[0].content.includes("2. Royal Palace"));
     assert.deepEqual(sent.thinking, { type: "disabled" }); assert.equal(asked.length, 1);      // the quick way first, and one good answer is enough

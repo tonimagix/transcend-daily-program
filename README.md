@@ -66,6 +66,10 @@ A city page made here comes before the built-in one in `site/ports.js`.
 - The AI runs through Netlify's AI Gateway. Netlify gives the function its access by itself: no account, no key. Each page costs a small fraction of one Netlify credit.
 - At most 40 AI city pages in 24 hours (`AI_DAY`).
 - If the AI is not switched on for the site, the button still finds photos and says so.
+- The model is told to answer directly, which takes about two seconds. If that way of asking is refused or the answer is cut short, it is asked again with more room, then an older model is tried (`AI_TRIES`). One press never waits longer than 24 seconds.
+- The page carries the port it was written for. If the day's port is renamed, guests get the built-in page again and the workspace says so.
+- Wikimedia adds a tracking tail (`?utm_...`) to the addresses it hands out. It is cut off before a photo is checked or stored.
+- Weak Wi-Fi: these photos come from outside and are not kept by the offline helper. The ship's own photo of the port lies underneath and shows until they arrive, or stays if none does. A photographer is named only once the photo is on screen.
 - Only photo addresses on `upload.wikimedia.org` and `thumb.wikimedia.org` can be stored. The site rules in `netlify.toml` allow those two outside addresses for pictures, and `commons.wikimedia.org` for the search.
 - The AI can be wrong. Nothing it writes reaches guests until a person on the team has published it.
 
