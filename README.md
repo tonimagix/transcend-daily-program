@@ -28,7 +28,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | Share the app: code and link | Yes | Yes | No | Yes |
 | Cruise settings | No | Yes | No | Yes |
 | Add people and set their level | No | Yes | No | Yes |
-| Insights: what guests open and tap | No | No | No | Yes |
+| Insights: what guests open and tap | No | No | View only | Yes |
 | Give or remove admin access | No | No | No | Yes |
 
 The server checks the level on every request. The browser is never trusted.
@@ -108,9 +108,9 @@ Works on iPhones with iOS 15.4 or newer and on any Android phone with a current 
 
 The server sends the deploy id with the program. An open app that sees a new id reloads itself once, at a quiet moment: no sheet open, nobody typing, no rating half written, nothing unsaved in the workspace.
 
-## Privacy and terms
+## Privacy, terms and disclaimer
 
-At the bottom of every guest page stand two quiet links: **Privacy** and **Terms of use**. The texts are in `site/legal.js`, in plain words, and describe what the app really does. If the app changes what it collects, change that file with it.
+At the bottom of every guest page stand three quiet links: **Privacy**, **Terms of use** and **Disclaimer**. The texts are in `site/legal.js`, in plain words, and describe what the app really does. If the app changes what it collects, change that file with it.
 
 - Live now is the general version: no company name, no address, contact through the front desk on board.
 - Still to come is the version read by the company's legal counsel. It names the company, its address and a contact, and says how long ratings and counts are kept. `site/legal.js` explains how to fill those in. A value left empty shows as a marked gap and `tests/browser/legal.py` fails, so a gap never reaches guests by accident.
