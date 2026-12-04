@@ -55,6 +55,7 @@ function mount(){
 
   root.addEventListener("click", onClick);
   root.addEventListener("input", onInput);
+  root.addEventListener("error", e => { const s = e.target && e.target.closest && e.target.closest(".shot"); if (s) s.hidden = true; }, true);     /* a photo that does not load is not offered */
   root.addEventListener("change", onChange);
   root.addEventListener("focusin", e => { const el = e.target; if (el.isContentEditable) before = el.textContent; if (el.id === "aiText" && !aiOpen){ aiOpen = true; renderLog(); } });
   root.addEventListener("focusout", onFocusOut);
@@ -141,11 +142,67 @@ function programHTML(){
         <div class="note pad"><p contenteditable="true" spellcheck="true" data-df="note" data-ph="Write a short note for this day">${esc(d.note)}</p><span class="caps" contenteditable="true" spellcheck="false" data-df="by" data-ph="Signed by (optional)">${esc(d.by||"")}</span></div>
         <dl class="cw-kv"><div><dt class="caps">Country</dt><dd contenteditable="true" spellcheck="false" data-df="country" data-ph="Country">${esc(d.country)}</dd></div>
           <div><dt class="caps">Photo</dt><dd><select class="in" data-df="img" aria-label="Photo"><option value="">Automatic${auto ? ", " + cap(auto) : ", brand image"}</option>${IMGS.map(k => `<option value="${k}" ${cur===k?"selected":""}>${cap(k)}</option>`).join("")}<option value="none" ${cur==="none"?"selected":""}>Brand image</option></select></dd></div></dl>
+        ${cityHTML(d)}
         <button class="cw-link red cw-rmday" data-c="rmday" ${N<2?"disabled":""}>Remove this day</button>
       </div>
       <div class="g-b cw-b">${live}${sched || `<p class="cw-hint">${LIVE() ? "Nothing on this day yet. Add the first event below." : "Nothing on this day yet. Add an event, or drop your program anywhere on this page."}</p>`}
         <button class="cw-add" data-c="addev"><span>Add an event</span><b>+</b></button></div>
     </div>`;
+}
+/* ---------- The city page of a port. One button: photos are looked up in Wikimedia Commons, the free picture library behind
+   Wikipedia, and the AI writes the text and chooses the photos that show the place. The team reads it, changes what it likes,
+   and publishes with the program. Guests open it from the itinerary. ---------- */
+const small = src => String(src).replace(/\/\d{2,4}px-/, "/330px-");
+const ownCity = d => d.city && TC.portKey(d.city.port || d.port) === TC.portKey(d.port) ? d.city : null;
+function cityHTML(d){
+  if (!window.TC_PORTS && !cityHTML.asked){ cityHTML.asked = true; TC.ports().then(() => { if (draft && $("#cwMain")) renderMain(); }); }     /* the built-in pages, to say whether this port has one */
+  const own = ownCity(d), other = d.city && !own, built = !!(window.TC_PORTS || {})[TC.portKey(d.port)], port = esc(d.port || "this port"), busy = S.cityBusy, noAI = LIVE() && !S.ai;
+  const say = busy ? busy + "." : other ? `This page was written for ${esc(d.city.port)}. Ask the AI for ${port}.` : own ? `${own.ai ? "Written with AI. " : ""}Read it before you publish. Guests open it from the itinerary.` : (built ? `Guests see the built-in page for ${port}. ${noAI ? "More photos can be added here." : "The AI can write a new one with more photos."}` : `No city page for ${port} yet.`) + (noAI ? " The AI is not switched on for this site, so only photos are found." : "");
+  const found = S.cityFound && S.cityFound.key === TC.portKey(d.port) ? S.cityFound.list : [], picked = own ? own.photos || [] : [], rest = found.filter(f => !picked.some(x => x.src === f.src));
+  const shot = (f, on, n) => `<button class="shot ${on ? "on" : ""}" data-c="cityshot" data-src="${esc(f.src)}" aria-pressed="${on}" aria-label="Photo ${n + 1}${f.by ? " by " + esc(f.by) : ""}" title="${esc([f.by, f.lic].filter(Boolean).join(", "))}"><img src="${esc(small(f.src))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`;
+  return `<div class="cw-city"><span class="caps">City page</span><p class="cw-hint">${say}</p>
+    <div class="acts"><button class="cw-btn" data-c="cityai" ${busy ? "disabled" : ""}>${busy ? "One moment" : noAI ? "Find photos" : own ? "Ask the AI again" : "Write with AI and find photos"}</button>${d.city && !busy ? `<button class="cw-link red" data-c="cityrm">Remove</button>` : ""}</div>
+    ${own ? `${picked.length || rest.length ? `<span class="caps lb">Photos guests see: ${picked.length} of 6. Click to add or take out.</span><div class="shots">${picked.map((f, n) => shot(f, true, n)).join("")}${rest.map((f, n) => shot(f, false, picked.length + n)).join("")}</div>` : ""}
+      <span class="caps lb">In one sentence</span><p class="cw-ed" contenteditable="true" spellcheck="true" data-cf="lead" data-ph="What this place is">${esc(own.lead || "")}</p>
+      <label class="caps lb" for="cityKnow${S.cityRev}">Good to know, one fact per line</label><textarea class="in cw-ta" id="cityKnow${S.cityRev}" data-cf="know" rows="5">${esc((own.know || []).join("\n"))}</textarea>
+      <label class="caps lb" for="citySee${S.cityRev}">Worth seeing, one per line. Name: what it is</label><textarea class="in cw-ta" id="citySee${S.cityRev}" data-cf="see" rows="5">${esc((own.see || []).map(x => x[0] + (x[1] ? ": " + x[1] : "")).join("\n"))}</textarea>` : ""}</div>`;
+}
+/* The photo search. Two looks into Wikimedia Commons: its "Quality images" first, then a plain search. Only landscape photos,
+   large enough, under a license that allows use with the photographer's name. Maps, flags and coats of arms are left out. */
+async function findPhotos(port, country){
+  const look = async q => { try { const u = "https://commons.wikimedia.org/w/api.php?" + new URLSearchParams({action:"query", format:"json", formatversion:"2", origin:"*", generator:"search", gsrnamespace:"6", gsrlimit:"40", gsrsearch:q, prop:"imageinfo", iiprop:"url|size|mime|extmetadata", iiurlwidth:"1280", iiextmetadatafilter:"Artist|LicenseShortName|ImageDescription"});
+      const c = new AbortController(), tm = setTimeout(() => c.abort(), 9000), j = await fetch(u, {signal:c.signal, credentials:"omit", referrerPolicy:"no-referrer"}).then(r => r.json()); clearTimeout(tm);
+      return ((j.query && j.query.pages) || []).sort((a, b) => (a.index || 0) - (b.index || 0)); } catch(e){ return []; } };
+  const plain = v => String(v || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ").trim();
+  const [a, b] = await Promise.all([look(`${port} incategory:"Quality images" filetype:bitmap filew:>1400`), look(`${port} ${country || ""} (skyline OR "old town" OR cityscape OR view) filetype:bitmap filew:>1400`)]);
+  const out = [], seen = new Set();
+  for (const p of a.concat(b)){ const ii = p.imageinfo && p.imageinfo[0], m = (ii && ii.extmetadata) || {}; if (!ii || seen.has(p.title)) continue; seen.add(p.title);
+    const lic = plain((m.LicenseShortName || {}).value), ratio = ii.width / Math.max(1, ii.height), name = plain(p.title.replace(/^File:/, "").replace(/\.[a-z]{3,4}$/i, "").replace(/_/g, " "));
+    if (ii.mime !== "image/jpeg" || ii.width < 1400 || ratio < 1.25 || ratio > 2.1 || !/^(CC BY(-SA)? \d|CC0|Public domain)/i.test(lic)) continue;
+    if (/\b(map|karte|plan|wappen|coat of arms|flag|flagge|logo|diagram|locator|stamp|poster|document|portrait)\b/i.test(name)) continue;
+    if (!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[^\/?#"'<>\\\s]{1,240}\/\d{2,4}px-[^\/?#"'<>\\\s]{1,260}$/.test(ii.thumburl || "")) continue;
+    out.push({src:ii.thumburl, by:str(plain((m.Artist || {}).value), 60), lic:str(lic, 40), page:/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^?#"'<>\\\s]{1,260}$/.test(ii.descriptionurl || "") ? ii.descriptionurl : "", title:str(name + ". " + plain((m.ImageDescription || {}).value), 150)});
+    if (out.length >= 14) break; }
+  return out;
+}
+async function cityAI(){
+  const d = draft.days[dsel], port = str(d.port, 60), key = TC.portKey(port);
+  if (S.cityBusy) return; if (port.length < 2){ toast("Type the port name first."); return; }
+  S.cityBusy = "Looking for photos of " + port; renderMain();
+  try {
+    const found = await findPhotos(port, str(d.country, 60));
+    S.cityBusy = "Writing about " + port; renderMain();
+    let r = null, why = "";
+    if (LIVE() && S.ai){ try { r = await TC.api("POST", "city", {port, country:str(d.country, 60), titles:found.map(f => f.title)}); } catch(e){ if (e.status === 401){ S.cityBusy = ""; return signedOut(); } why = e.message; } }
+    else why = LIVE() ? "The photos are in. The AI is not switched on for this site, so there is no text." : "The photos are in. The preview cannot write the text. On the live site the AI does.";
+    const cur = draft.days[dsel]; if (!cur || TC.portKey(cur.port) !== key) return;      /* the day or its port changed while waiting */
+    const pick = r && r.pick && r.pick.length >= 2 ? r.pick : found.slice(0, 5).map((_, i) => i), photos = pick.map(i => found[i]).filter(Boolean).slice(0, 6).map(f => ({src:f.src, by:f.by, lic:f.lic, page:f.page}));
+    if (!r && !photos.length){ toast(why || "Nothing was found for " + port + "."); return; }
+    const keep = ownCity(cur);
+    cur.city = Object.assign({port}, r ? r.city : {lead:keep ? keep.lead : "", know:keep ? keep.know : [], see:keep ? keep.see : []}, {photos});
+    S.cityFound = {key, list:found}; S.cityRev++; S.cityBusy = ""; changed(true);
+    toast(r ? "Done. Read it before you publish." : (why || "The photos are in. The text could not be written this time."));
+  } finally { if (S.cityBusy){ S.cityBusy = ""; renderMain(); } }
 }
 function tidy(){ draft.title = str(draft.title, 80); for (const d of draft.days){ for (const k of ["port","country"]) d[k] = str(d[k], 60); d.note = str(d.note, 400); if (d.by !== undefined) d.by = str(d.by, 60); for (const e of d.events){ e.title = str(e.title, 120); e.venue = str(e.venue, 80); e.note = str(e.note, 300); } } }
 function validate(){
@@ -419,19 +476,19 @@ async function send(text){
 
 /* ---------- the live site: the server keeps the program, the shared draft, the team and the ratings ---------- */
 const LIVE = () => TC.store.api === true;
-const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false};
+const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false, ai:false, cityBusy:"", cityFound:null, cityRev:0};
 const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
 /* The same program with its fields always in the same order, so "is anything different" never trips over formatting. */
-const canon = p => JSON.stringify({title:str(p.title,120), start:p.start||null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"",
+const canon = p => JSON.stringify({title:str(p.title,120), start:p.start||null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
   events:(d.events||[]).map(e => ({id:e.id, t:e.t||"", e:e.e||"", title:e.title||"", venue:e.venue||"", cat:e.cat||"ship", note:e.note||""}))}))});
 
 async function loadWorkspace(first, force){
   const r = await TC.api("GET", "workspace?sid=" + encodeURIComponent(TC.sidOf(TC.program))), prevVer = S.ver, prevOpen = S.open;
   TC.store.user = r.user; TC.role = r.user.role;
   if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
-  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps});
+  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai});
   if (r.program && (first || r.ver !== prevVer)) TC.setProgram(r.program, r.ver);
   const sd = r.draft || {}, theirs = sd.draft && Array.isArray(sd.draft.days) && sd.draft.days.length ? sd.draft : null;
   if (first || force || sd.ver > S.draftVer){
@@ -542,7 +599,7 @@ function alerts(){
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars and nobody has marked it as handled.", c:"nav", s:"feedback", go:"Open KPIs"});
   return out;
 }
-const ACT = {published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -675,6 +732,13 @@ function onClick(ev){
   else if (c === "dsel"){ dsel = +b.dataset.i; renderMain(); }
   else if (c === "addday"){ draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
   else if (c === "rmday"){ if (b.dataset.sure){ draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); } else { b.dataset.sure = "1"; b.textContent = "Click again to remove this day"; } }
+  else if (c === "cityai") cityAI();
+  else if (c === "cityrm"){ delete draft.days[dsel].city; S.cityRev++; changed(true); }
+  else if (c === "cityshot"){ const own = ownCity(draft.days[dsel]); if (!own) return; const src = b.dataset.src, list = own.photos || (own.photos = []), k = list.findIndex(x => x.src === src);
+    if (k >= 0) list.splice(k, 1); else { const f = S.cityFound && S.cityFound.list.find(x => x.src === src); if (!f) return; if (list.length >= 6){ toast("Six photos at most. Take one out first."); return; } list.push({src:f.src, by:f.by, lic:f.lic, page:f.page}); }
+    if (!S.cityFound || S.cityFound.key !== TC.portKey(draft.days[dsel].port)) S.cityFound = {key:TC.portKey(draft.days[dsel].port), list:[]};
+    if (k >= 0 && !S.cityFound.list.some(x => x.src === src)) S.cityFound.list.push({src, by:b.title.split(", ")[0] || "", lic:b.title.split(", ").slice(1).join(", "), page:"", title:""});      /* a photo taken out stays in the row, so it can be put back */
+    changed(true); }
   else if (c === "addev"){ const d = draft.days[dsel], last = d.events.filter(x => normTime(x.t)).sort((a,b) => a.t < b.t ? -1 : 1).pop(), e = {id:uid(), t: last && last.e ? last.e : "", e:"", title:"", venue:"", cat:"ship", note:""}; d.events.push(e); changed(true, `.er[data-id="${e.id}"] [data-f="${e.t ? "title" : "t"}"]`); }
   else if (c === "delev"){ const id = b.closest(".er").dataset.id, d = draft.days[dsel]; d.events = d.events.filter(e => e.id !== id); changed(true); }
   else if (c === "publish"){ if (b.dataset.close) TC.closeSheet(); if (!dirty()){ toast("Everything is already published."); return; } setTimeout(() => publishSheet(), b.dataset.close ? 450 : 0); }
@@ -718,6 +782,11 @@ function onInput(ev){
   if (el.id === "aiText"){ el.style.height = "auto"; el.style.height = Math.min(150, el.scrollHeight) + "px"; return; }
   if (el.isContentEditable && el.children.length) el.textContent = el.textContent;
   if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; changed(false); }
+  else if (el.dataset.cf){ const own = ownCity(draft.days[dsel]), k = el.dataset.cf; if (!own) return;
+    if (k === "lead") own.lead = str(el.textContent, 300);
+    else if (k === "know") own.know = el.value.split("\n").map(x => str(x, 320)).filter(Boolean).slice(0, 6);
+    else own.see = el.value.split("\n").map(x => { const i = x.indexOf(":"); return i > 0 ? [str(x.slice(0, i), 80), str(x.slice(i + 1), 320)] : [str(x, 80), ""]; }).filter(x => x[0]).slice(0, 6);
+    changed(false); }
   else if (el.dataset.f){ const r = el.closest(".er"), e = r && draft.days[dsel].events.find(x => x.id === r.dataset.id); if (e){ e[el.dataset.f] = valOf(el); changed(false); } }
   else if (el.dataset.sf){ const k = el.dataset.sf; draft[k] = k === "guests" ? (el.value === "" ? null : Math.max(0, Math.round(+el.value) || 0)) : k === "start" ? (ISO.test(el.value) ? el.value : null) : el.value; changed(false); }
 }

@@ -187,6 +187,51 @@ test("release review: the rules a careful reviewer checks", async () => {
   assert.equal((await far("POST", "login", { email: "carmen@hq.co", password: "carmens-password-1" }, { ip: "203.0.113.5" })).status, 429);   // the stranger's place is blocked
   assert.equal((await browser()("POST", "login", { email: "carmen@hq.co", password: "carmens-password-1" }, { ip: "10.0.0.77" })).status, 200);   // Carmen, from the ship, is not
 });
+test("city pages: what may be stored, and the AI button", async () => {
+  const W = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Amsterdam_Canals.jpg/1280px-Amsterdam_Canals.jpg";
+  const two = browser(); assert.equal((await two("POST", "login", { email: "carmen@hq.co", password: "carmens-password-1" }, { ip: "10.0.0.78" })).status, 200);
+  // only photos from Wikimedia Commons are kept, with photographer and license. Everything else is dropped.
+  const ws = (await two("GET", "workspace")).body, p = program("City test");
+  p.days[0].city = { port: "Amsterdam", lead: "A city of canals. <script>alert(1)</script>", know: ["Fact one.", "", "Fact two."], see: [["Rijksmuseum", "The national museum."], "not a pair", ["", "no name"]], ai: true, extra: "dropped",
+    photos: [{ src: W, by: "Jane Doe", lic: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Amsterdam_Canals.jpg" }, { src: "https://evil.test/x.jpg" }, { src: "javascript:alert(1)" }, { src: W + '"onerror="x' }, { src: W, page: "https://evil.test/" }, { src: W.replace("upload.", "thumb."), lic: "CC0" }, { src: W.replace("upload.wikimedia.org", "upload.wikimedia.org.evil.test") }] };
+  assert.equal((await two("PUT", "draft", { draft: p, ver: ws.draft.ver })).status, 200);
+  const c = (await two("GET", "workspace")).body.draft.draft.days[0].city;
+  assert.deepEqual(c.photos, [{ src: W, by: "Jane Doe", lic: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Amsterdam_Canals.jpg" }, { src: W, by: "", lic: "" }, { src: W.replace("upload.", "thumb."), by: "", lic: "CC0" }]);
+  assert.deepEqual([c.port, c.know, c.see, c.ai, c.extra], ["Amsterdam", ["Fact one.", "Fact two."], [["Rijksmuseum", "The national museum."]], true, undefined]);
+  assert.equal(c.lead, "A city of canals. <script>alert(1)</script>");       // kept as plain text. The app never treats it as code.
+  const pub = await two("PUT", "program", { program: p, base: ws.ver }); assert.equal(pub.status, 200);
+  assert.equal((await guest("GET", "program")).body.program.days[0].city.photos.length, 3);       // guests get the city page with the program
+  assert.equal((await two("GET", "workspace")).body.ai, false);
+  // the AI button: who may press it, and what happens when the AI is not switched on
+  assert.equal((await guest("POST", "city", { port: "Amsterdam" })).status, 401);
+  assert.equal((await exec("POST", "city", { port: "Amsterdam" })).status, 403);
+  assert.equal((await two("POST", "city", { port: "" })).status, 400);
+  const off = await two("POST", "city", { port: "Amsterdam" }); assert.equal(off.status, 503); assert.equal(off.body.off, true);
+  // switched on: the model answers, the answer is cleaned, the photos it chose come back as numbers
+  const real = globalThis.fetch, asked = []; process.env.ANTHROPIC_BASE_URL = "https://gateway.test/anthropic/"; process.env.ANTHROPIC_API_KEY = "test-key";
+  const answer = body => new Response(JSON.stringify({ content: [{ type: "text", text: body }] }), { status: 200, headers: { "content-type": "application/json" } });
+  let reply = () => answer('Here you go: {"lead": "The Dutch capital, built on canals.", "know": ["Founded around 1275.", "It has 165 canals.", "<b>Bold</b> claim.", "Fourth."], "see": [["Rijksmuseum", "The national museum."], ["Dam Square", "The main square."]], "photos": [2, 1, 9, 2, "x"]}');
+  globalThis.fetch = async (u, o) => { if (!String(u).startsWith("https://gateway.test/")) return real(u, o); asked.push({ u: String(u), o }); return reply(); };
+  try {
+    assert.equal((await two("GET", "workspace")).body.ai, true);
+    const r = await two("POST", "city", { port: "Amsterdam", country: "Netherlands", titles: ["Canal houses at dusk", "Royal Palace", "A parked bicycle"] });
+    assert.equal(r.status, 200); assert.deepEqual(r.body.pick, [1, 0]);                 // numbers outside the list and repeats are dropped
+    assert.deepEqual([r.body.city.lead, r.body.city.know.length, r.body.city.see.length, r.body.city.ai, r.body.city.photos], ["The Dutch capital, built on canals.", 4, 2, true, []]);
+    assert.equal(asked[0].u, "https://gateway.test/anthropic/v1/messages"); const sent = JSON.parse(asked[0].o.body);
+    assert.equal(asked[0].o.headers["x-api-key"], "test-key"); assert.ok(sent.messages[0].content.includes("Amsterdam, Netherlands") && sent.messages[0].content.includes("2. Royal Palace")); assert.ok(sent.max_tokens <= 1000);
+    assert.ok((await two("GET", "workspace")).body.activity.some(a => a.kind === "ai_city" && a.detail === "Amsterdam"));
+    // a model this site cannot use: the next one is tried
+    asked.length = 0; let n = 0; reply = () => (++n === 1 ? new Response("{}", { status: 404 }) : answer('{"lead": "Second model.", "know": [], "see": [], "photos": []}'));
+    const r2 = await two("POST", "city", { port: "Basel" }); assert.equal(r2.status, 200); assert.equal(r2.body.city.lead, "Second model."); assert.equal(asked.length, 2); assert.notEqual(JSON.parse(asked[0].o.body).model, JSON.parse(asked[1].o.body).model);
+    // an answer that is not usable is refused, never stored
+    reply = () => answer("I cannot help with that."); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502);
+    reply = () => new Response("busy", { status: 529 }); assert.equal((await two("POST", "city", { port: "Basel" })).status, 502);
+    // the daily limit
+    reply = () => answer('{"lead": "Ok.", "know": [], "see": [], "photos": []}');
+    let last = 200; for (let i = 0; i < 40 && last === 200; i++) last = (await two("POST", "city", { port: "Port " + i })).status;
+    assert.equal(last, 429);
+  } finally { globalThis.fetch = real; delete process.env.ANTHROPIC_BASE_URL; delete process.env.ANTHROPIC_API_KEY; }
+});
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);
 });
