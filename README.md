@@ -45,12 +45,13 @@ The server checks the level on every request. The browser is never trusted.
 
 ## What guests see
 
-- Always three days: yesterday, today and tomorrow, by the ship's calendar. Today is marked and opens first. The workspace always shows every day.
-- A day outside the sailing has no program. It says when the cruise begins or ended, with the date and port taken from the program, and offers the way on (`offDay()` in `site/index.html`).
+- Only while their cruise is running (see "Cruises by date"). Before it starts and after it ends: the welcome page, with nothing of any cruise on it.
+- During the cruise always three days: yesterday, today and tomorrow, by the ship's calendar. Today is marked and opens first. The workspace always shows every day.
+- On the first day "yesterday", and on the last day "tomorrow", lie outside the cruise and have no program. They say when the cruise began or ends (`offDay()` in `site/index.html`).
 - The day follows the ship's clock (`TZ` in `site/index.html`, Europe/Berlin), not the phone's. A phone still on home time shows the right day.
 - A new day arrives by itself at midnight ship time. After 20 minutes away the app opens on today again.
 - Itinerary: every port of the sailing. Choosing a port opens its city page from `site/ports.js`. A port without an entry shows its times only.
-- This is a rule of the screens. The whole sailing is still inside `site/program.js` and `/api/program`.
+- These are rules of the screens. The cruise that comes with the app is a file every phone downloads (`site/program.js`). A cruise the team adds in the workspace is sent to phones only while it is running.
 
 To add a port by hand: one entry in `site/ports.js` under the same key the photos use (`wurzburg` for Würzburg).
 Facts only, checked against a source. No opening hours, no prices, no businesses.
@@ -127,25 +128,34 @@ Devices where the team has signed in are left out, and so are browsers that ask 
 
 ## Cruises by date
 
-The site holds any number of cruises. Each one has a first day, and can have a start time on that day and an end time on its last day
-(ship time, `Europe/Berlin`). Without times a cruise runs from the start of its first day to the end of its last.
+The site holds any number of cruises. Each one has a first day, a start time on that day and an end time on its last day
+(ship time, `Europe/Berlin`). The standard is the swap at noon: a cruise starts at 12:00 PM on its first day and ends at
+12:00 PM on its last day. A new cruise comes with these times. Without times a cruise runs from the start of its first day
+to the end of its last.
 
-Which cruise guests see is one rule, the same on the server (`server/cruises.mjs`) and on every phone (`best` in `site/index.html`):
+**Guests see a cruise only between its start and its end.** One rule, the same on the server (`server/cruises.mjs`) and on
+every phone (`running` in `site/index.html`):
 
 1. The cruise that is running. If two run at once, the one that started later.
-2. Between two cruises: the next one. Before its first day the page says when the cruise begins.
-3. Nothing coming: the last one, with "Thank you for sailing with us".
+2. No cruise is running: the welcome page. No schedule, no itinerary, no cruise name. It says when the daily program opens, if a next cruise is known.
 
-Example: one cruise from December 1, 3:00 PM to December 8, 10:00 AM, the next from December 8, 2:00 PM. Guests see the first until 10:00 AM
-on the 8th and the second from 10:01 AM, four hours before it starts.
+So a guest never sees the program of a cruise that is over, or of one that has not begun.
 
-- The team adds a cruise on the **Cruises** tab (management and admin). It starts as a draft. Guests see nothing of it until it is published and its time comes.
-- Every cruise has its own draft, its own versions, its own ratings, usage counts and reports. The bar under the tabs says which cruise is open and whether guests see it now.
+Example, the day one cruise ends and the next begins, both at 12:00 PM: until 11:59 AM guests see the old cruise, from 12:00 PM the new one.
+If the new cruise starts at 11:30 AM, it is on from 11:30 AM. One field on the new cruise moves the swap.
+If it starts at 1:00 PM, guests see the welcome page between 12:00 PM and 1:00 PM.
+
+- The swap happens by itself on a phone that has the app open: with a connection it asks the server in that very minute, without one it decides by its own clock.
+- While a phone can reach the server, the server decides. If the team moved a start time, a phone does not open that cruise early from the file it came with, also not when it is opened again without a connection.
+- The team adds a cruise on the **Cruises** tab (management and admin). It starts as a draft. Guests see nothing of it until it is published and its time has come.
+- **Change times** in the list of cruises opens two fields: starts at, ends at. Saving publishes only the times, at once, and the draft of that cruise gets the same times.
+- Every cruise has its own draft, its own versions, its own ratings, usage counts and reports. The bar under the tabs says which cruise is open and from when guests see it.
 - A cruise can have an **internal name** (the client or the group). The team sees it in the lists, the KPIs and on reports. It is never sent to a guest phone.
 - **A cruise counts from its start.** Ratings and usage counts sent before that moment (a test the day before, say) stay in the database but are not part of the numbers of that cruise.
 - The cruise that comes with the app (`site/program.js`) is in the list from the first minute, also before anyone has published.
 - Taking a cruise off the list (management and admin, two clicks) hides it from guests and from the lists. Its data stays. The cruise guests see right now cannot be taken off.
 - **Cruise by cruise** on the KPIs page puts every cruise on one line: ratings, average, satisfied, recommend score, low ratings, and for executives and the admin devices and opens. Up and down compare each cruise with the one before it.
+- A link with a shown moment (`?as=`, see "Show a moment of the sailing") follows its own clock, so it opens the cruise on any day.
 
 ## Official reports
 
@@ -268,6 +278,7 @@ sh tests/browser/run.sh   # the app used in a real browser: every flow, weak Wi-
 
 The local server lives on a fixed day in the middle of the December 2026 cruise, so the numbers of that cruise count. Set `TC_TIME` to another moment
 (`TC_TIME=2027-03-01T09:00:00+01:00 node server/dev.mjs`) or to `now` for the real time.
+The browser checks move its clock with `/__clock?at=<moment>` (only on the local server), so the server and a test phone stand at the same moment.
 
 The browser checks are described in `tests/browser/README.md`. Run them before every release.
 

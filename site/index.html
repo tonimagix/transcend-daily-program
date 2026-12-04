@@ -263,6 +263,12 @@ li:last-child>.stop{border-bottom:1px solid var(--line)}
 .empty{padding:6px 24px 30px}
 .empty p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:24px}
 /* A day outside the sailing */
+/* No cruise is running: one calm page, nothing of any cruise on it */
+.closedpg{min-height:calc(100dvh - 260px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 28px 64px}
+.closedpg img{height:44px;margin-bottom:26px}
+.closedpg h1{margin-top:0}
+.closedpg p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-top:18px;max-width:17em;text-wrap:balance;font-variant-numeric:lining-nums}
+html.closed .tabs,html.closed .install{display:none}
 .offday{padding:2px 24px 44px;display:flex;flex-direction:column;gap:12px}
 .offday p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:16px;font-variant-numeric:lining-nums}
 .offday .btn+.btn{margin-top:0}
@@ -605,7 +611,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const FILE = window.TC_PROGRAM && Array.isArray(window.TC_PROGRAM.days) && window.TC_PROGRAM.days.length ? window.TC_PROGRAM : null;
 const revOf = p => +(p && p.rev) || 0;
 let program = FILE ? clone(FILE) : sample(), feedback = [];
-let KEPT = null;      /* the program this phone kept from last time. Further down, best() decides between it and the one that came with the app */
+let KEPT = null;      /* the program this phone kept from last time. Further down, settle() decides between it and the one that came with the app */
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.program && Array.isArray(s.program.days) && s.program.days.length) KEPT = s.program; if (s && Array.isArray(s.feedback)) feedback = s.feedback; } catch(e){}
 const cache = () => { try { localStorage.setItem(KEY, JSON.stringify({program, feedback})); } catch(e){} };
 let big = false; try { big = localStorage.getItem(KEY+"-big") === "1"; } catch(e){}
@@ -621,23 +627,32 @@ async function api(method, path, data){
   if (!r.ok) throw Object.assign(new Error(b.error || "Something went wrong. Please try again."), {status:r.status, body:b});
   return b;
 }
-/* The server has answered: this is the cruise guests see now (or, with no program, it is the cruise that came with the app).
-   Together with the one that came with the app, the right cruise for this moment is chosen. A cruise the server no longer
-   offers is let go. Within one cruise the newer version wins, as before. */
-function offer(p, sid, ver){
+/* The server has answered. Either a cruise is running: the phone shows it (with no program in the answer it is the
+   cruise that came with the app). Or none is running: the phone shows the welcome page and remembers until when, so it
+   does not open a cruise early from its own files. Within one cruise the newer version wins, as before. A shown moment
+   (the link with ?as=) follows its own clock: the server only brings it a newer version of the same cruise. */
+function offer(p, sid, ver, opens){
   const got = p && Array.isArray(p.days) && p.days.length ? p : null, mine = sidOf(program);
-  if (!got && !(FILE && sid && sid === sidOf(FILE) && mine !== sid)) return;                 /* nothing new, or nothing known: this phone keeps what it has */
-  const cands = [got, FILE]; if ((got && mine === sidOf(got)) || (FILE && mine === sidOf(FILE))) cands.push(program);
-  const next = best(cands); if (!next) return;
-  if (sidOf(next) !== mine){ R = NaN; setProgram(next, next === got ? ver : 0); }           /* another cruise: the page opens on its today */
-  else if (revOf(next) > revOf(program)) setProgram(next, next === got ? ver : undefined);
+  if (AS){ if (got && sidOf(got) === mine && revOf(got) > revOf(program)) setProgram(got, ver); return; }
+  saidAt = Date.now();
+  if (!sid){
+    const h = WHEN.test(opens || "") ? opens : "9999"; if (h !== hold){ hold = h; keepHold(); }
+    const o = h < "9" ? h : ""; if (!closed || opensAt !== o){ closed = true; opensAt = o; refresh(); }
+    return;
+  }
+  if (hold){ hold = ""; keepHold(); }
+  const next = got || (FILE && sid === sidOf(FILE) ? FILE : null); if (!next) return;       /* a cruise this phone was not given: it keeps what it has */
+  const then = WHEN.test(opens || "") ? opens : "";      /* when the next cruise starts: at that minute the phone asks again, because it takes over from this one */
+  if (closed || sidOf(next) !== mine){ closed = false; opensAt = then; R = NaN; setProgram(next, next === got ? ver : 0); warm(); }      /* another cruise, or the first one after the welcome page: the page opens on its today, and its photos are fetched for later */
+  else { opensAt = then; if (revOf(next) > revOf(program)) setProgram(next, next === got ? ver : undefined); }
 }
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
 let pulled = Promise.resolve();
 async function pull(){
   try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; seen(r.build);
-    if (!document.body.classList.contains("crewmode")) offer(r.program, r.sid, r.ver);
-    if (!opened){ opened = true; track("open"); }
+    /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
+    if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
+    if (!opened && !closed){ opened = true; track("open"); }
     drain();
   } catch(e){ if (store.api !== true) store.api = false; }   /* not reached this time. The app asks again: every 90 seconds, when it comes back to the front, when the phone is online again */
   notify("sync");
@@ -653,7 +668,7 @@ const TRK = []; let trkT = null;
 const deviceId = (() => { try { let d = localStorage.getItem("tc-device"); if (!d){ d = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("tc-device", d); } return d; } catch(e){ return "anon"; } })();
 const teamDevice = () => { try { return localStorage.getItem("tc-team") === "1"; } catch(e){ return false; } };
 function track(kind, name, ref){
-  if (AS || store.api !== true || teamDevice() || document.body.classList.contains("crewmode") || navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;      /* a shown moment is not real use: nothing is counted */
+  if (AS || closed || store.api !== true || teamDevice() || document.body.classList.contains("crewmode") || navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;      /* a shown moment is not real use: nothing is counted */
   const n = ship(); TRK.push({k:kind, n:String(name || ""), r:ref === undefined ? "" : String(ref), d:n.y + "-" + String(n.mo).padStart(2,"0") + "-" + String(n.d).padStart(2,"0"), h:n.h});
   clearTimeout(trkT); if (TRK.length >= 25) flush(); else trkT = setTimeout(flush, 12000);
 }
@@ -791,21 +806,36 @@ const find = id => { for (const [i,d] of program.days.entries()) { const e = d.e
 const slug = v => String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const sidOf = p => slug(p.sid) || slug((p.start || "sailing") + "-" + (p.title || "")) || "sailing";
 /* ---------- Which cruise this phone shows. Every cruise has a first day, a start time on that day and an end time on its
-   last day, in ship time. The cruise that is running is shown. If two are running, the one that started later. Between
-   two cruises: the next one. When none is coming: the last one. A program without a first day is a demonstration and
-   stands behind every cruise that has dates. The server answers by the same rule (server/cruises.mjs). This copy is for
-   the cruise that came with the app and for phones without a connection. ---------- */
-const HM = /^([01]\d|2[0-3]):[0-5]\d$/, z2 = n => String(n).padStart(2, "0");
+   last day, in ship time. A cruise is shown only between its start and its end. If two are running, the one that
+   started later. When none is running the phone shows a welcome page: no schedule, no itinerary, no cruise name. So a
+   guest never sees the program of a cruise that is over, or of one that has not begun. A program without a first day is
+   a demonstration and stands behind every cruise that has dates. The server answers by the same rule
+   (server/cruises.mjs) and is followed while the phone can reach it. This copy is for the cruise that came with the
+   app and for phones without a connection. ---------- */
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/, WHEN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, z2 = n => String(n).padStart(2, "0");
 const span = p => { if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(p.start || "")) return {a:"", b:"9999"}; const e = dateFor(p, Math.max(1, (p.days || []).length) - 1);
   return {a: p.start + "T" + (HM.test(p.from || "") ? p.from : "00:00"), b: e.getFullYear() + "-" + z2(e.getMonth()+1) + "-" + z2(e.getDate()) + "T" + (HM.test(p.until || "") ? p.until : "23:59")}; };
 const shipText = () => { const t = ship(); return t.y + "-" + z2(t.mo) + "-" + z2(t.d) + "T" + z2(t.h) + ":" + z2(t.mi); };
-function best(list){
-  const by = {}; for (const p of list) if (p && Array.isArray(p.days) && p.days.length){ const k = sidOf(p); if (!by[k] || revOf(p) > revOf(by[k])) by[k] = p; }      /* several copies of one cruise: the newest */
-  const now = shipText(), all = Object.keys(by).map(k => Object.assign({k, p:by[k]}, span(by[k]))), ord = (f, dir) => (x, y) => f(x) === f(y) ? (x.k < y.k ? -1 : 1) : (f(x) < f(y) ? -dir : dir);
-  const hit = all.filter(x => x.a <= now && now <= x.b).sort(ord(x => x.a, -1))[0] || all.filter(x => x.a > now).sort(ord(x => x.a, 1))[0] || all.filter(x => x.b < now).sort(ord(x => x.b, -1))[0];
+/* Every cruise this phone has, once: of several copies of one cruise the newest. */
+const known = list => { const by = {}; for (const p of list) if (p && Array.isArray(p.days) && p.days.length){ const k = sidOf(p); if (!by[k] || revOf(p) > revOf(by[k])) by[k] = p; } return Object.keys(by).map(k => Object.assign({k, p:by[k]}, span(by[k]))); };
+function running(list){
+  const now = shipText(), hit = known(list).filter(x => x.a <= now && now <= x.b).sort((x, y) => x.a === y.a ? (x.k < y.k ? -1 : 1) : (x.a < y.a ? 1 : -1))[0];
   return hit ? hit.p : null;
 }
-{ const b = best([FILE, KEPT]); if (b) program = b === FILE ? clone(FILE) : b; }
+const nextStart = list => { const now = shipText(); return known(list).map(x => x.a).filter(a => a > now).sort()[0] || ""; };
+/* closed: no cruise is running, the welcome page shows. opensAt: when the next cruise starts, if this phone knows (on
+   the welcome page it is shown, during a cruise it is only the minute to ask the server again).
+   hold: the server said that nothing runs before this moment ("9999": until it says otherwise). saidAt: when it last spoke. */
+let closed = false, opensAt = "", hold = "", saidAt = 0, askedAt = 0;
+try { const h = localStorage.getItem(KEY + "-hold") || ""; if (h === "9999" || WHEN.test(h)) hold = h; } catch(e){}
+const keepHold = () => { try { if (hold) localStorage.setItem(KEY + "-hold", hold); else localStorage.removeItem(KEY + "-hold"); } catch(e){} };
+/* What this phone shows right now, decided from what it has. */
+function settle(list){
+  const now = shipText(), held = !AS && !!hold && now < hold, b = held ? null : running(list);
+  closed = !b; opensAt = b ? "" : held ? (hold < "9" ? hold : "") : nextStart(list);
+  return b;
+}
+{ const b = settle([FILE, KEPT]); if (b) program = b === FILE ? clone(FILE) : b; }
 /* A port may be typed the English way or without the umlaut. It is still the same port, with the same photo and the same city page. */
 const SAME = {nuremberg:"nurnberg", nuernberg:"nurnberg", wuerzburg:"wurzburg", koln:"cologne", koeln:"cologne", strassburg:"strasbourg", "frankfurt-am-main":"frankfurt"};
 const portKey = name => { const k = slug(name); return SAME[k] || k; };
@@ -1001,6 +1031,7 @@ function citySheet(i){
   tr.addEventListener("scroll", count, {passive:true});
 }
 function chrome(){
+  document.documentElement.classList.toggle("closed", closed && !document.body.classList.contains("crewmode")); if (closed) tab = "program";
   const t = $("#tabs"); t.style.setProperty("--i", TABS.indexOf(tab));
   t.querySelectorAll(".tab").forEach(b => b.dataset.t === tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   for (const k of TABS) P[k].hidden = k !== tab;
@@ -1010,7 +1041,19 @@ function chrome(){
 /* Every page is built once and stays in place, so moving between pages is instant.
    Each page remembers how far the guest had scrolled, like the tabs of a phone app. */
 const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8); };
-function buildProgram(){ const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); if (newDay || !visible().includes(sel)){ sel = R; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
+/* No cruise is running. Nothing of any cruise is on this page: only when the daily program opens, if that is known. */
+function closedHTML(){
+  let line = "Your daily program opens when your cruise begins.";
+  if (opensAt){ const [y, mo, d] = opensAt.slice(0, 10).split("-").map(Number), day = new Date(y, mo-1, d), t = ship(), same = t.y === y && t.mo === mo && t.d === d;
+    line = `Your daily program opens ${same ? "today" : esc(day.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}))} at ${fmt(opensAt.slice(11))}.`; }
+  /* The team signs in from here too: a cruise is prepared before it begins. */
+  return `<div class="closedpg"><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p>${line}</p></div>
+    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
+}
+function buildProgram(){
+  if (closed){ if (!P.program.querySelector(".closedpg")) P.program._h = null; morph(P.program, closedHTML()); R = NaN; return; }
+  if (P.program.querySelector(".closedpg")){ P.program.innerHTML = ""; P.program._h = null; }
+  const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); if (newDay || !visible().includes(sel)){ sel = R; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
 let built = false, late = false;
 function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); ports(); }
 function buildAll(){ built = true; buildProgram(); P.feedback.innerHTML = feedbackView(); if (late){ morph(P.route, routeView()); P.health.innerHTML = healthView(); } chrome(); }
@@ -1123,7 +1166,7 @@ function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgra
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
+window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
   morph, hard, swap, pic, seen, renew, ship, portKey, ports,
   on: f => listeners.push(f),
@@ -1281,18 +1324,28 @@ if (location.hash === "#crew" || location.hash === "#setup"){ if (teamDevice()) 
    after it is shown. One second at most, even on the slowest connection. The first photo fades in if it is later than that.
    After that the remaining fonts and photos of the sailing are fetched quietly, so every page opens complete. */
 const fontsIn = fontsOf(FONTS), firstPhoto = teamBoot || !dayAt(sel) ? null : imgOf(dayAt(sel));
-const warm = () => { if (!built || document.body.classList.contains("crewmode")) return; const k0 = dayAt(sel) ? imgOf(dayAt(sel)) : null;
+const warm = () => { if (!built || closed || document.body.classList.contains("crewmode")) return; const k0 = dayAt(sel) ? imgOf(dayAt(sel)) : null;
   Promise.race([k0 ? pic(k0) : 0, wait(2500)]).then(() => (window.requestIdleCallback || setTimeout)(() => { if (document.body.classList.contains("crewmode")) return; buildLate(); for (const d of program.days){ const k = imgOf(d); if (k) pic(k); } })); };
 Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => { document.documentElement.classList.remove("boot"); if (built && !document.body.classList.contains("crewmode")){ entrance(40); pop($("#track .day.today .caps"), .6, 380); } fontsOf(LATER); warm(); setTimeout(helper, 1200); });
 /* The clock moves on: countdowns and "happening now" are brought up to date. Only the lines that changed are touched. */
 const clockMoved = () => { if (built && !drag && !document.body.classList.contains("crewmode")){
-  const b = best([program, FILE]); if (b && sidOf(b) !== sidOf(program)){ R = NaN; setProgram(b, 0); return; }      /* the cruise on screen is over and the one that came with the app is on, or the other way round */
+  /* The moment may have passed the end of the cruise on screen, or reached the start of the next one. With a connection
+     the server is asked at once and followed: it knows every cruise and its times. Without one, or for a shown moment,
+     the phone decides from what it has. */
+  const now = shipText(), w = closed ? null : span(program), edge = closed ? (!!opensAt && now >= opensAt) || (!(hold && now < hold) && !!running([program, FILE, KEPT])) : now >= w.b || now < w.a || (!!opensAt && now >= opensAt);      /* from the very minute a cruise ends or the next one starts, the server is asked */
+  if (edge){
+    const live = !AS && CAN_API && Date.now() - saidAt < 100000;
+    if (!AS && CAN_API && Date.now() - askedAt > 20000){ askedAt = Date.now(); pulled = pull(); }
+    if (!live){ const was = closed, mine = sidOf(program), b = settle([program, FILE, KEPT]);
+      if (b && (was || sidOf(b) !== mine)){ R = NaN; setProgram(b); warm(); } else if (!b) refresh(); }
+    return; }
+  if (closed) return;
   if (rawIdx() !== R) refresh(); else if (sel === R) fillDay(null); } };
 setInterval(clockMoved, 30000);
 /* Back at the front: "now" is brought up to date at once. After more than 20 minutes away the app opens on today again. */
 let awayAt = 0;
 document.addEventListener("visibilitychange", () => { if (document.hidden){ awayAt = Date.now(); return; }
-  if (built && awayAt && Date.now() - awayAt > 20 * 60000 && sel !== R && !dlg.open && !document.body.classList.contains("crewmode")){ sel = R; showEarlier = false; fillDay(null); }
+  if (built && !closed && awayAt && Date.now() - awayAt > 20 * 60000 && sel !== R && !dlg.open && !document.body.classList.contains("crewmode")){ sel = R; showEarlier = false; fillDay(null); }
   clockMoved(); });
 </script>
 </body>

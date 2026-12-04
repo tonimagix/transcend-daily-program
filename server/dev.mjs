@@ -17,6 +17,7 @@ process.env.TC_SETUP_CODE = process.env.TC_SETUP_CODE || "LOCAL-SETUP";
 if (process.env.TC_TIME === "now") delete process.env.TC_TIME; else process.env.TC_TIME = process.env.TC_TIME || "2026-12-08T09:00:00+01:00";
 const api = (await import("../netlify/functions/api.mjs")).default;
 const { asked } = await import("./db.mjs");
+const { setClock, shipNow } = await import("./cruises.mjs");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const port = +process.env.PORT || 8765;
 // The same protection headers the live site sends, read from netlify.toml, so the tests run under the same rules.
@@ -28,6 +29,8 @@ http.createServer(async (rq, rs) => {
     const url = new URL(rq.url, `http://localhost:${port}`);
     // Only on this local server, for the tests: how many questions the database has been asked so far.
     if (url.pathname === "/__asked") { rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ n: asked.n })); return; }
+    // Only on this local server, for the tests: move the server's clock, so the server and a test phone stand at the same moment.
+    if (url.pathname === "/__clock") { const at = url.searchParams.get("at"); if (at && Number.isFinite(Date.parse(at))) setClock(at); rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ now: shipNow() })); return; }
     if (url.pathname.startsWith("/api/")) {
       const chunks = []; for await (const c of rq) chunks.push(c);
       const res = await api(new Request(url, { method: rq.method, headers: rq.headers, body: ["GET", "HEAD"].includes(rq.method) ? undefined : Buffer.concat(chunks) }), { ip: rq.socket.remoteAddress });

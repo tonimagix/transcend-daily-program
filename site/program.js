@@ -3,6 +3,8 @@ window.TC_PROGRAM = {
  "sid": "2026-12-05-magic",
  "title": "The Christmas Spectacular: Markets & Magic on the Rhine",
  "start": "2026-12-05",
+ "from": "12:00",
+ "until": "12:00",
  "guests": 53,
  "demo": ["2026-12-07T14:30"],
  "rev": 1796318016256,

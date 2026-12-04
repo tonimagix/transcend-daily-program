@@ -1,11 +1,12 @@
 // Cruises by date.
 //
 // Every cruise has a first day, a start time on that day and an end time on its last day. All of it is ship time.
-// Guests see the cruise that is running. If two are running, the one that started later. Between two cruises they see
-// the next one. When none is coming, the last one that ended. A program without a first day is a demonstration: it is
-// always "running", behind every cruise that has dates.
+// Guests see a cruise only between its start and its end. If two are running, the one that started later. When none is
+// running they see no cruise at all: a welcome page without a schedule, an itinerary or a cruise name. So a guest never
+// sees the program of a cruise that is over, or of one that has not begun. A program without a first day is a
+// demonstration: it is always "running", behind every cruise that has dates.
 //
-// The same rule is written once more in site/index.html (function best), for phones that have no connection.
+// The same rule is written once more in site/index.html (function running), for phones that have no connection.
 // server/test/api.test.mjs keeps the two in step.
 import "./window-on.mjs";
 import "../site/program.js";
@@ -37,15 +38,17 @@ export function windowOf(p) {
   const n = Math.max(1, Array.isArray(p.days) ? p.days.length : 1);
   return { a: p.start + "T" + (HM.test(p.from || "") ? p.from : "00:00"), b: addDays(p.start, n - 1) + "T" + (HM.test(p.until || "") ? p.until : "23:59") };
 }
-// Which of these cruises guests see at this moment. Each entry carries sid, a and b.
+// Which of these cruises guests see at this moment: the one that is running. Nothing is running: none. Each entry carries sid, a and b.
+const by = (f, dir) => (x, y) => (f(x) === f(y) ? (x.sid < y.sid ? -1 : 1) : (f(x) < f(y) ? -dir : dir));
 export function choose(list, now = shipNow()) {
-  const by = (f, dir) => (x, y) => (f(x) === f(y) ? (x.sid < y.sid ? -1 : 1) : (f(x) < f(y) ? -dir : dir));
-  const running = list.filter(x => x.a <= now && now <= x.b).sort(by(x => x.a, -1))[0];      // started last
-  if (running) return running;
-  const next = list.filter(x => x.a > now).sort(by(x => x.a, 1))[0];                           // starts first
-  if (next) return next;
-  return list.filter(x => x.b < now).sort(by(x => x.b, -1))[0] || null;                        // ended last
+  return list.filter(x => x.a <= now && now <= x.b).sort(by(x => x.a, -1))[0] || null;        // of two that run at once: the one that started last
 }
+// The cruise the team most likely means when none is named: the running one, else the next one, else the one that ended last.
+export function nearest(list, now = shipNow()) {
+  return choose(list, now) || list.filter(x => x.a > now).sort(by(x => x.a, 1))[0] || list.filter(x => x.b < now).sort(by(x => x.b, -1))[0] || null;
+}
+// When the next cruise starts, as ship time. Empty when none is coming. This is all a guest phone is told about a cruise that has not begun.
+export const opensNext = (list, now = shipNow()) => list.map(x => x.a).filter(a => a > now).sort()[0] || "";
 export const stateOf = (x, now = shipNow()) => (x.a <= now && now <= x.b ? "running" : x.a > now ? "coming" : "ended");
 
 // The cruise that comes with the app. Tests switch it off or put their own in its place.

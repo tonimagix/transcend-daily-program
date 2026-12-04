@@ -29,7 +29,7 @@ const guest = browser(), boss = browser(), ship = browser(), exec = browser(), e
 let shipCode, execCode, shipId;
 
 test("guests can read the program and nothing else", async () => {
-  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, sid: "", program: null, build: "" });
+  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, sid: "", program: null, opens: "", rule: 2, build: "" });      // no cruise at all: the welcome page
   // the live version travels with the program, so open apps can tell when a newer one is out
   const live = await api(new Request("https://app.test/api/program"), { deploy: { id: "deploy-123" } });
   assert.equal((await live.json()).build, "deploy-123");
@@ -80,7 +80,7 @@ test("guessing is slowed down", async () => {
 test("ship team: shared draft, publish with conflict check", async () => {
   // The cruise that comes with the app: the server knows it before anyone has published anything, and the ship team may work on it.
   cruisesMod.setBuiltin(program("Came with the app"));
-  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, sid: "2026-12-05-test", program: null, build: "" });      // phones already have it, so it is not sent
+  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, sid: "2026-12-05-test", program: null, opens: "", rule: 2, build: "" });      // phones already have it, so it is not sent
   const w = await ship("GET", "workspace"); assert.equal(w.body.ver, 0); assert.equal(w.body.draft.ver, 0);
   assert.equal(w.body.cruise, "2026-12-05-test"); assert.equal(w.body.live, "2026-12-05-test"); assert.equal(w.body.program.title, "Came with the app");
   assert.deepEqual(w.body.cruises.map(c => [c.sid, c.kind, c.state]), [["2026-12-05-test", "builtin", "running"]]);
@@ -337,17 +337,25 @@ test("the share page gives guests the main address of the live site", async () =
 });
 
 test("cruises by date: each cruise shows in its own time", async () => {
-  const { choose, windowOf, stateOf, setClock } = cruisesMod, { asked } = await import("../db.mjs");
-  // ---- the rule, on the example from the brief: one cruise from Dec 1, 3:00 PM to Dec 8, 10:00 AM, the next from Dec 8, 2:00 PM
+  const { choose, nearest, opensNext, windowOf, stateOf, setClock } = cruisesMod, { asked } = await import("../db.mjs");
+  // ---- the rule, on the example from the brief: one cruise from Dec 1, 3:00 PM to Dec 8, 10:00 AM, the next from Dec 8, 2:00 PM.
+  //      Guests see a cruise only while it runs. Before, between and after: no cruise, only when the next one opens.
   const A = { sid: "a", ...windowOf({ start: "2026-12-01", from: "15:00", until: "10:00", days: Array(8).fill({}) }) }, B = { sid: "b", ...windowOf({ start: "2026-12-08", from: "14:00", until: "10:00", days: Array(8).fill({}) }) };
   assert.deepEqual([A.a, A.b, B.a, B.b], ["2026-12-01T15:00", "2026-12-08T10:00", "2026-12-08T14:00", "2026-12-15T10:00"]);
-  const at = t => { const c = choose([B, A], t); return c.sid + " " + stateOf(c, t); };
-  assert.deepEqual(["2026-11-20T09:00", "2026-12-01T14:59", "2026-12-01T15:00", "2026-12-08T10:00", "2026-12-08T10:01", "2026-12-08T13:59", "2026-12-08T14:00", "2026-12-15T10:01", "2027-03-01T00:00"].map(at),
-    ["a coming", "a coming", "a running", "a running", "b coming", "b coming", "b running", "b ended", "b ended"]);
+  const at = t => { const c = choose([B, A], t); return c ? c.sid : "none, opens " + (opensNext([B, A], t) || "never"); };
+  assert.deepEqual(["2026-11-20T09:00", "2026-12-01T14:59", "2026-12-01T15:00", "2026-12-08T10:00", "2026-12-08T10:01", "2026-12-08T13:59", "2026-12-08T14:00", "2026-12-15T10:00", "2026-12-15T10:01", "2027-03-01T00:00"].map(at),
+    ["none, opens 2026-12-01T15:00", "none, opens 2026-12-01T15:00", "a", "a", "none, opens 2026-12-08T14:00", "none, opens 2026-12-08T14:00", "b", "b", "none, opens never", "none, opens never"]);
+  // the standard swap at noon: one cruise ends at 12:00 PM, the next starts at 12:00 PM the same day. Until 11:59 AM the old one, from 12:00 PM the new one, never both, never a gap.
+  const N1 = { sid: "n1", ...windowOf({ start: "2026-12-05", from: "12:00", until: "12:00", days: Array(8).fill({}) }) }, N2 = { sid: "n2", ...windowOf({ start: "2026-12-12", from: "12:00", until: "12:00", days: Array(8).fill({}) }) };
+  assert.deepEqual(["2026-12-05T11:59", "2026-12-05T12:00", "2026-12-12T11:59", "2026-12-12T12:00", "2026-12-12T12:01", "2026-12-19T12:00", "2026-12-19T12:01"].map(t => (choose([N1, N2], t) || { sid: "none" }).sid), ["none", "n1", "n1", "n2", "n2", "n2", "none"]);
+  // the new cruise starts half an hour earlier: it is on from 11:30 AM, the old one is gone that minute, though its own end still says 12:00 PM
+  assert.deepEqual(["2026-12-12T11:29", "2026-12-12T11:30"].map(t => choose([N1, { ...N2, a: "2026-12-12T11:30" }], t).sid), ["n1", "n2"]);
+  // the cruise the team most likely means when it names none: the running one, else the next, else the last
+  assert.deepEqual(["2026-11-20T09:00", "2026-12-03T00:00", "2026-12-08T12:00", "2026-12-09T00:00", "2027-03-01T00:00"].map(t => nearest([B, A], t).sid + " " + stateOf(nearest([B, A], t), t)), ["a coming", "a running", "b coming", "b running", "b ended"]);
   assert.deepEqual(windowOf({ start: "2026-12-05", days: [{}, {}] }), { a: "2026-12-05T00:00", b: "2026-12-06T23:59" });       // no times: the whole first and the whole last day
   assert.equal(choose([{ sid: "demo", ...windowOf({ days: [{}] }) }, A], "2026-12-03T00:00").sid, "a");                         // a program without dates stands behind every cruise that has them
   assert.equal(choose([{ sid: "x", a: "2026-12-01T00:00", b: "2026-12-09T00:00" }, { sid: "y", a: "2026-12-05T00:00", b: "2026-12-12T00:00" }], "2026-12-06T00:00").sid, "y");   // two at once: the one that started later
-  assert.equal(choose([], "2026-12-06T00:00"), null);
+  assert.equal(choose([], "2026-12-06T00:00"), null); assert.equal(nearest([], "2026-12-06T00:00"), null);
 
   // ---- a second cruise is added while the first one is running
   const deck = browser(), u = await boss("POST", "users", { name: "Deck", email: "deck@hq.co", role: "ship" });
@@ -371,15 +379,46 @@ test("cruises by date: each cruise shows in its own time", async () => {
   assert.equal((await boss("PUT", "program", { program: second, base: 0 })).status, 409);                                       // its own chain of versions
   assert.equal((await boss("GET", "workspace?cruise=2026-12-05-test")).body.draft.draft.title, "Running, being changed");       // publishing one cruise leaves the other draft alone
 
-  // ---- guests: the running cruise now, the next one when its time comes. The database is not asked.
-  const seen = async () => { const r = (await guest("GET", "program")).body; return [r.sid, r.program && r.program.title, r.program && "name" in r.program]; };
-  assert.deepEqual(await seen(), ["2026-12-05-test", "Quiet three", false]);
+  // ---- guests: a cruise only while it runs. Between two cruises nothing of either, only when the next one opens. The database is not asked.
+  const seen = async () => { const r = (await guest("GET", "program")).body; return [r.sid, r.program && r.program.title, r.opens, r.program ? "name" in r.program : null]; };
+  assert.deepEqual(await seen(), ["2026-12-05-test", "Quiet three", "2026-12-08T14:00", false]);                                  // the running cruise, and the minute to ask again: when the next one starts
   const n0 = asked.n;
   setClock("2026-12-05T23:58:00+01:00"); assert.equal((await seen())[0], "2026-12-05-test");
-  setClock("2026-12-06T00:01:00+01:00"); assert.deepEqual(await seen(), ["c-second", "Second cruise", false]);                  // the first cruise is over: the next one, and never its internal name
-  setClock("2026-12-08T14:00:00+01:00"); assert.equal((await seen())[0], "c-second");
-  setClock("2027-02-01T09:00:00+01:00"); assert.equal((await seen())[0], "c-second");                                           // nothing is coming: the last cruise stays
+  setClock("2026-12-06T00:01:00+01:00"); assert.deepEqual(await seen(), ["", null, "2026-12-08T14:00", null]);                  // the first cruise is over: not a word of it, and of the next one only the hour it opens
+  setClock("2026-12-08T13:59:00+01:00"); assert.deepEqual(await seen(), ["", null, "2026-12-08T14:00", null]);
+  setClock("2026-12-08T14:00:00+01:00"); assert.deepEqual(await seen(), ["c-second", "Second cruise", "", false]);              // its time has come. The internal name never travels
+  setClock("2026-12-10T10:01:00+01:00"); assert.deepEqual(await seen(), ["", null, "", null]);                                  // over, and nothing is coming
+  setClock("2027-02-01T09:00:00+01:00"); assert.deepEqual(await seen(), ["", null, "", null]);
   assert.equal(asked.n, n0, "guests woke the database");
+  // between cruises the workspace opens the nearest one by itself, and says that guests see none
+  setClock("2026-12-07T09:00:00+01:00"); w = (await boss("GET", "workspace")).body; assert.deepEqual([w.live, w.near, w.cruise, w.opens], ["", "c-second", "c-second", "2026-12-08T14:00"]);
+
+  // ---- the quick way to change when guests see a cruise: its two times, on their own
+  assert.equal((await exec("PUT", "cruises/c-second/times", { from: "11:30", until: "12:00" })).status, 403);
+  assert.equal((await guest("PUT", "cruises/c-second/times", { from: "11:30", until: "12:00" })).status, 401);
+  assert.equal((await boss("PUT", "cruises/c-second/times", { from: "half past", until: "12:00" })).status, 400);
+  assert.equal((await boss("PUT", "cruises/no-such-cruise/times", { from: "11:30", until: "12:00" })).status, 404);
+  await boss("PUT", "draft", { sid: "c-second", draft: { ...second, title: "Second cruise, being changed" }, ver: (await boss("GET", "workspace?cruise=c-second")).body.draft.ver });
+  const t1 = await deck("PUT", "cruises/c-second/times", { from: "11:30", until: "12:00" }); assert.equal(t1.status, 200); assert.deepEqual([t1.body.a, t1.body.b], ["2026-12-08T11:30", "2026-12-10T12:00"]);
+  w = (await boss("GET", "workspace?cruise=c-second")).body;
+  assert.deepEqual([w.program.from, w.program.until, w.program.title, w.ver], ["11:30", "12:00", "Second cruise", t1.body.ver]);         // published at once, the rest of the program as it was
+  assert.deepEqual([w.draft.draft.from, w.draft.draft.until, w.draft.draft.title], ["11:30", "12:00", "Second cruise, being changed"]);     // the draft keeps its changes and gets the new times
+  assert.ok(w.activity.some(a => a.kind === "times" && a.actor === "Deck" && a.detail === "Rhine group, internal: starts 11:30 AM, ends 12:00 PM"));
+  setClock("2026-12-08T11:29:00+01:00"); assert.deepEqual((await seen()).slice(0, 3), ["", null, "2026-12-08T11:30"]);
+  setClock("2026-12-08T11:30:00+01:00"); assert.equal((await seen())[0], "c-second");
+  assert.equal((await boss("PUT", "cruises/c-second/times", { from: "", until: "" })).status, 200);                             // empty: the whole first and the whole last day
+  assert.deepEqual((await boss("GET", "workspace?cruise=c-second")).body.cruises.find(c => c.sid === "c-second").a, "2026-12-08T00:00");
+  assert.equal((await boss("PUT", "cruises/2026-12-05-test/times", { from: "12:00", until: "11:00" })).status, 400);            // a one day cruise cannot end before it starts
+  assert.equal((await boss("PUT", "cruises/c-second/times", { from: "14:00", until: "10:00" })).status, 200);                   // back to what the rest of this test expects
+  await boss("PUT", "draft", { sid: "c-second", draft: null, ver: (await boss("GET", "workspace?cruise=c-second")).body.draft.ver });
+  // the cruise that came with the app, before anyone has published it: its times can be changed the same way. That makes its first version.
+  const came = cruisesMod.builtin(); cruisesMod.setBuiltin({ ...program("Came later"), sid: "came-later", start: "2027-05-01", from: "12:00", until: "12:00", days: [day, day] });
+  assert.deepEqual((await boss("GET", "workspace?cruise=came-later")).body.cruises.find(c => c.sid === "came-later").kind, "builtin");
+  const t2 = await boss("PUT", "cruises/came-later/times", { from: "11:30", until: "12:00" }); assert.equal(t2.status, 200); assert.deepEqual([t2.body.a, t2.body.b], ["2027-05-01T11:30", "2027-05-02T12:00"]);
+  w = (await boss("GET", "workspace?cruise=came-later")).body; assert.deepEqual([w.program.title, w.program.from, w.ver, w.cruises.find(c => c.sid === "came-later").kind], ["Came later", "11:30", t2.body.ver, "published"]);
+  setClock("2027-05-01T11:29:00+02:00"); assert.deepEqual((await seen()).slice(0, 3), ["", null, "2027-05-01T11:30"]);
+  setClock("2027-05-01T11:30:00+02:00"); assert.deepEqual((await seen()).slice(0, 2), ["came-later", "Came later"]);           // phones get the program with the new time, not the file they came with
+  cruisesMod.setBuiltin(came); setClock("2026-12-07T09:00:00+01:00"); assert.equal((await boss("DELETE", "cruises/came-later")).status, 200);
 
   // ---- a cruise counts from its start
   setClock("2026-12-07T09:00:00+01:00"); await guest("POST", "feedback", { rating: 5, topic: "Early", text: "Before the cruise", sid: "c-second", cid: "second-0001" });
@@ -397,11 +436,11 @@ test("cruises by date: each cruise shows in its own time", async () => {
   assert.equal((await boss("DELETE", "cruises/c-second")).status, 409);                                                         // guests see it right now
   assert.equal((await boss("DELETE", "cruises/2026-12-05-test")).status, 400);                                                  // the cruise that came with the app stays
   assert.equal((await boss("DELETE", "cruises/no-such-cruise")).status, 404);
-  setClock("2026-12-20T09:00:00+01:00"); assert.equal((await seen())[0], "c-third");                                            // between cruises: the next one
+  setClock("2026-12-20T09:00:00+01:00"); assert.deepEqual((await seen()).slice(0, 3), ["", null, "2027-01-10T14:00"]);          // between cruises: none, and when the next one opens
   setClock("2026-12-09T09:00:00+01:00"); assert.equal((await boss("DELETE", "cruises/c-third")).status, 200);
   assert.ok(!(await boss("GET", "workspace")).body.cruises.some(c => c.sid === "c-third"));
   assert.equal((await boss("PUT", "draft", { sid: "c-third", draft: third, ver: 0 })).status, 410); assert.equal((await boss("PUT", "program", { program: third, base: 0 })).status, 410);
-  setClock("2026-12-20T09:00:00+01:00"); assert.equal((await seen())[0], "c-second");                                           // it is gone for guests too
+  setClock("2026-12-20T09:00:00+01:00"); assert.deepEqual((await seen()).slice(0, 3), ["", null, ""]);                          // it is gone for guests too: nothing is coming any more
   assert.ok((await boss("GET", "workspace")).body.activity.some(a => a.kind === "cruise_removed" && a.detail === "Third cruise"));
   setClock("2026-12-05T12:00:00+01:00"); assert.equal((await seen())[0], "2026-12-05-test");
 });

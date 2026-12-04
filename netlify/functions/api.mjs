@@ -14,7 +14,7 @@ import { q, one } from "../../server/db.mjs";
 import * as A from "../../server/auth.mjs";
 import { createHash } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
-import { clock, shipNow, toUtc, windowOf, choose, stateOf, builtin } from "../../server/cruises.mjs";
+import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, builtin } from "../../server/cruises.mjs";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -140,7 +140,7 @@ const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WH
 const admins = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND active`)).n;
 
 /* ---------- the shelf beside the database (server/box.mjs) ---------- */
-// Guests see one cruise at a time: the one that is running (server/cruises.mjs has the rule). The shelf holds what is
+// Guests see one cruise at a time, and only while it is running (server/cruises.mjs has the rule). The shelf holds what is
 // needed to answer that without the database:
 //   plan         the list of published cruises: which one, which version, from when to when
 //   sail/<sid>   the program of one cruise, as guests get it
@@ -161,14 +161,17 @@ async function plan(bx) {
 // What guests see right now, without waking the database. The database is asked only when the shelf has no copy yet,
 // or cannot be reached.
 async function current(bx) {
-  const pick = choose(withBuiltin((await plan(bx)).list));
-  if (!pick || pick.builtin) return { ver: 0, sid: pick ? pick.sid : "", program: null };       // the cruise that came with the app: every phone already has it
+  // opens: when the next cruise starts, as ship time. A phone on the welcome page shows it. A phone that shows a cruise
+  // asks again at that minute, because a cruise that starts later takes over from the one that is running.
+  const list = withBuiltin((await plan(bx)).list), pick = choose(list), opens = opensNext(list);
+  if (!pick) return { ver: 0, sid: "", program: null, opens };                                  // no cruise is running: the phone shows the welcome page, and is told only when the next one starts
+  if (pick.builtin) return { ver: 0, sid: pick.sid, program: null, opens };                     // the cruise that came with the app: every phone already has it
   let c = null; try { c = await bx.get("sail/" + pick.sid, { type: "json" }); } catch (e) { console.error("shelf read", e && e.message); }
-  if (c && c.ver === pick.ver) return c;
-  const row = await latestOf(pick.sid); if (!row) return { ver: 0, sid: "", program: null };
+  if (c && c.ver === pick.ver) return { ...c, opens };
+  const row = await latestOf(pick.sid); if (!row) return { ver: 0, sid: "", program: null, opens };
   c = guestCopy(row);
   try { await bx.setJSON("sail/" + pick.sid, c); } catch (e) { console.error("shelf write", e && e.message); }
-  return c;
+  return { ...c, opens };
 }
 // After a publish or when a cruise is taken off the list, the shelf is brought in line. Three tries. If the shelf cannot be
 // reached, the list is removed if possible, so the next phone is answered from the database instead of an old list.
@@ -247,7 +250,8 @@ export default async (req, context) => {
     if (path === "program" && m === "GET") {
       // Guests' phones ask often. The answer comes from the shelf, so the database sleeps, and it is kept at the edge for 30 seconds on top.
       const cur = await current(bx);
-      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, build }, 200,
+      // rule 2: a cruise shows only between its start and its end. A phone follows the answer only when it carries this number.
+      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
     }
     // An open workspace asks this every 45 seconds: has the team changed something, is a rating waiting, is one of them low?
@@ -349,8 +353,9 @@ export default async (req, context) => {
       // In the order they sail. A new cruise that has no date yet stands at the end.
       const key = c => c.a || (c.kind === "draft" ? "~" : "0");
       list.sort((x, y) => key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : x.sid < y.sid ? -1 : 1);
-      const live = choose(list.filter(c => c.kind !== "draft"), now);
-      return { rows, drafts, list, live: live ? live.sid : "" };
+      // live: the cruise guests see right now, if one is running. near: the cruise the team most likely means when none is named.
+      const pub = list.filter(c => c.kind !== "draft"), live = choose(pub, now), near = nearest(pub, now);
+      return { rows, drafts, list, live: live ? live.sid : "", near: near ? near.sid : "", opens: live ? "" : opensNext(pub, now) };
     };
     // From which moment the numbers of a cruise count (see sinceOf). Unknown cruises count everything.
     const sinceBy = list => Object.fromEntries(list.map(c => [c.sid, c.since || 0]));
@@ -359,18 +364,18 @@ export default async (req, context) => {
       // The shelf is checked against the database on every load, and put right if a publish could not reach it.
       try { const fresh = { list: C.rows.map(r => entry(r.sid, r.ver, r.program)) }, have = await bx.get("plan", { type: "json" }); if (!have || JSON.stringify(have.list) !== JSON.stringify(fresh.list)) await bx.setJSON("plan", fresh); } catch (e) { console.error("shelf check", e && e.message); }
       // Which cruise this person is working on: the one they ask for, or the one guests see now.
-      const want = slug(url.searchParams.get("cruise")), sel = C.list.find(c => c.sid === want) || C.list.find(c => c.sid === C.live) || C.list[0] || null;
+      const want = slug(url.searchParams.get("cruise")), sel = C.list.find(c => c.sid === want) || C.list.find(c => c.sid === C.near) || C.list[0] || null;
       const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
       const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
       // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
-      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live, sinceBy(C.list)[C.live] || 0]);
+      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
       // The address guests are given on the Share page. On the live site it is the main address of the site,
       // whichever address the team happens to be working on. A preview or a local copy keeps its own address.
       const main = String((context && context.site && context.site.url) || "").replace(/\/+$/, "");
       const home = context && context.deploy && context.deploy.context === "production" && /^https:\/\/[a-z0-9.-]+$/i.test(main) ? main + "/" : "";
       return json({ user: A.publicUser(me), build, home, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", now: shipNow(),
-        cruise: sel ? sel.sid : "", live: C.live, cruises: C.list.map(({ since, ...c }) => c),
+        cruise: sel ? sel.sid : "", live: C.live, near: C.near, opens: C.opens, cruises: C.list.map(({ since, ...c }) => c),
         ver: row ? Number(row.ver) : 0, program: base, publishedBy: row ? row.by : "", publishedAt: row ? new Date(row.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
         activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
@@ -432,6 +437,31 @@ export default async (req, context) => {
       await keep(bx, { ver: Number(row.ver), sid: p.sid, program: p }); await bump(bx);          // guests read the shelf: from this moment the new version is what they get when its cruise is on
       return json({ ver: Number(row.ver), program: p, publishedBy: me.name, publishedAt: new Date(row.at).getTime() });
     }
+    // The start and end time of a cruise, changed on their own: no draft, no review of the whole program. The newest
+    // published program of that cruise is published again with the new times, and guests switch by them from the next
+    // minute. A draft that is being worked on gets the same times, so publishing it later does not undo them.
+    const tm = /^cruises\/([a-z0-9-]{1,80})\/times$/.exec(path);
+    if (tm && m === "PUT") {
+      if (!editor) return fail(403, "Your access level cannot change the cruise times.");
+      const sid = tm[1], b = await body(req), ok = v => v === "" || v === null || v === undefined || !!time(v);
+      if (!ok(b.from) || !ok(b.until)) return fail(400, "A time looks like 1:00 PM. Leave it empty for the whole day.");
+      if (await one(`SELECT 1 AS x FROM cruises_removed WHERE sid = $1`, [sid])) return fail(410, "This cruise was taken off the list.");
+      const from = time(b.from) || "", until = time(b.until) || "", ampm = hm => { const [h, mi] = hm.split(":").map(Number); return ((h % 12) || 12) + ":" + String(mi).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+      for (let i = 0; i < 2; i++) {                             // a colleague published in the same instant: once more, on top of their version
+        const cur = await latestOf(sid), src = cur ? cur.program : sid === builtinSid() ? builtin() : null;
+        if (!src) return fail(404, "That cruise is not on the list, or it has not been published yet.");
+        const whole = cleanProgram(src); if (!whole) return fail(400, "The published program of this cruise is not complete. Publish it from the Program page first.");
+        const { from: _f, until: _u, ...rest } = whole, p = { ...rest, ...(from ? { from } : {}), ...(until ? { until } : {}) }, w = windowOf(p);
+        if (!w.a) return fail(400, "This cruise has no first day yet. Set the first day, then the times.");
+        if (w.b <= w.a) return fail(400, "This cruise would end before it starts. Check the two times.");
+        let row; try { row = await one(`INSERT INTO programs (sid, program, published_by, published_name, summary, base) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ver, published_at AS "at"`,
+          [sid, JSON.stringify(p), me.id, me.name, "Cruise times changed", cur ? Number(cur.ver) : 0]); } catch (e) { if (e && e.code === "23505" && i === 0) continue; throw e; }
+        await q(`UPDATE cruise_drafts SET draft = (draft - 'from' - 'until') || $2::jsonb, ver = ver + 1 WHERE sid = $1 AND draft IS NOT NULL`, [sid, JSON.stringify({ ...(from ? { from } : {}), ...(until ? { until } : {}) })]);
+        await log(me.name, "times", str(`${p.name || p.title || sid}: starts ${from ? ampm(from) : "with its first day"}, ends ${until ? ampm(until) : "with its last day"}`, 400));
+        await keep(bx, { ver: Number(row.ver), sid, program: p }); await bump(bx);
+        return json({ ok: true, ver: Number(row.ver), a: w.a, b: w.b });
+      }
+    }
     // A cruise is taken off the list. Guests never see it again. Its ratings and counts stay in the database.
     const rm = /^cruises\/([a-z0-9-]{1,80})$/.exec(path);
     if (rm && m === "DELETE") {
@@ -448,7 +478,7 @@ export default async (req, context) => {
       return json({ ok: true });
     }
     if (path === "feedback" && m === "GET") {
-      const C = await cruises(), sid = slug(url.searchParams.get("sid")) || C.live, since = sinceBy(C.list)[sid] || 0;
+      const C = await cruises(), sid = slug(url.searchParams.get("sid")) || C.live || C.near, since = sinceBy(C.list)[sid] || 0;
       const rows = await q(`SELECT * FROM feedback WHERE sid = $1 AND created_at >= to_timestamp($2::float8 / 1000) ORDER BY created_at DESC LIMIT 3000`, [sid, since]);
       return json({ sid, since, feedback: rows.map(fbRow) });
     }
@@ -487,7 +517,7 @@ export default async (req, context) => {
       for (const x of agg) if (!out.some(c => c.sid === x.sid) && !removed.has(x.sid) && !C.list.some(c => c.sid === x.sid)) out.push({ sid: x.sid, name: "", title: x.sid, start: null, from: "", until: "", guests: null, ports: [], ver: 0, kind: "unknown", a: "", b: "", state: "ended", ...zero, ...x });
       return out;
     };
-    if (path === "sailings" && m === "GET") { const C = await cruises(); return json({ sailings: await numbers(C, can("executive", "admin")), live: C.live }); }
+    if (path === "sailings" && m === "GET") { const C = await cruises(); return json({ sailings: await numbers(C, can("executive", "admin")), live: C.live, near: C.near }); }
 
     // What guests opened and tapped on one cruise, counted from its start.
     const insightsOf = async (sid, since) => {
@@ -514,7 +544,7 @@ export default async (req, context) => {
       if (!can("executive", "admin")) return fail(403, "Only executives and the admin can see this.");
       // Usage counts that waited on the shelf are moved in now. A very long queue is finished over the next visits, so this page never hangs.
       for (let i = 0, t0 = Date.now(); i < 6 && Date.now() - t0 < 6000; i++) if ((await moveCounts(bx)) < 400) break;
-      const C = await cruises(), sid = slug(url.searchParams.get("sid")) || C.live, since = sinceBy(C.list)[sid] || 0;
+      const C = await cruises(), sid = slug(url.searchParams.get("sid")) || C.live || C.near, since = sinceBy(C.list)[sid] || 0;
       return json({ sid, since, ...(await insightsOf(sid, since)) });
     }
 
