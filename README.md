@@ -130,7 +130,8 @@ The database wakes only when the team works: sign in, workspace, publish, KPIs, 
 
 - When the team opens the workspace, KPIs or Insights, waiting ratings are moved into the database. Each is stored once, with the minute the guest sent it.
 - Usage counts are moved in when the admin opens Insights.
-- An open workspace does not ask the database every 45 seconds. It asks a small question (`/api/pulse`): has the team changed something, is a rating waiting? Only then it loads the news. A low rating still raises its alert within 45 seconds.
+- An open workspace does not ask the database every 45 seconds. It asks a small question (`/api/pulse`): has the team changed something, is a rating waiting, is one of them low? A low rating is loaded at once and raises its alert within 45 seconds. Good ratings wait for the next news, for someone opening KPIs, or 15 minutes at the latest.
+- The team sign in asks whether a first account is still needed. Once one exists the answer is noted on the shelf.
 - If the shelf cannot be reached, guests get the program from the database, and a phone that could not hand over a rating keeps it and sends it again.
 - If a publish cannot replace the guests' copy, the copy is removed so no phone keeps an old program, and every workspace load checks it against the database.
 - The live site has its own shelf. Every preview gets a separate one.

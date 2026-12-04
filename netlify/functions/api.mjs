@@ -200,10 +200,11 @@ export default async (req, context) => {
       return json({ ver: cur.ver, program: cur.program, build }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
     }
-    // An open workspace asks this every 45 seconds: has the team changed something, is a rating waiting? It never wakes the database.
+    // An open workspace asks this every 45 seconds: has the team changed something, is a rating waiting, is one of them low?
+    // It never wakes the database.
     if (path === "pulse" && m === "GET") {
-      const [s, n] = await Promise.all([bx.get("stamp").catch(() => null), waiting(bx, "fb", 1000).then(k => k.length, () => 0)]);
-      return json({ s: s || "", n });
+      const [s, keys] = await Promise.all([bx.get("stamp").catch(() => null), waiting(bx, "fb", 1000).catch(() => [])]);
+      return json({ s: s || "", n: keys.length, low: keys.filter(k => k.startsWith("in/fb/low.")).length });
     }
     if (path === "feedback" && m === "POST") {
       const b = await body(req), kind = b.kind === "recommend" ? "recommend" : "rating", rating = Math.round(+b.rating);
@@ -211,7 +212,8 @@ export default async (req, context) => {
       // The rating waits on the shelf and is moved into the database when the team next looks. The database is not woken for it.
       // A phone on weak Wi-Fi may send the same rating twice. The number it carries makes sure it is kept once.
       const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
-      await bx.setJSON("in/fb/" + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: Date.now() }, { onlyIfNew: true });
+      // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
+      await bx.setJSON("in/fb/" + (kind === "rating" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: Date.now() }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
 
@@ -225,7 +227,13 @@ export default async (req, context) => {
     }
 
     /* ---------- signing in ---------- */
-    if (path === "setup" && m === "GET") return json({ needed: (await managers()) === 0 });
+    // Asked whenever someone opens the team sign in. Once the first account exists the answer never changes, so it is noted on the shelf
+    // and the database is not woken for it again. (The last admin can never be removed, so "not needed" stays true.)
+    if (path === "setup" && m === "GET") {
+      if ((await bx.get("setup").catch(() => null)) === "done") return json({ needed: false });
+      const needed = (await managers()) === 0; if (!needed) await bx.set("setup", "done").catch(() => {});
+      return json({ needed });
+    }
     if (path === "setup" && m === "POST") {
       // The very first management account. Works once, and only with the setup code kept in the Netlify settings.
       const b = await body(req), code = process.env.TC_SETUP_CODE || "";

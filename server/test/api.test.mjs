@@ -252,6 +252,7 @@ test("the database sleeps while only guests are busy", async () => {
   const { asked } = await import("../db.mjs"), { memoryBox } = await import("../box.mjs"), shelf = memoryBox();
   const send = (dev, events) => api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://app.test", "content-type": "text/plain" }, body: JSON.stringify({ sid: "quiet-sailing", dev, form: "phone", app: false, events }) }), { ip: "10.0.0.9" });
   const ver = (await boss("GET", "workspace")).body.ver;                    // the team looked once: nothing waits, the guests' copy is in place
+  await guest("GET", "setup");
   // a busy hour of guests: reading the program, rating, tapping around. Not one question reaches the database.
   const before = asked.n;
   for (let i = 0; i < 5; i++) assert.equal((await guest("GET", "program")).body.ver, ver);
@@ -260,10 +261,11 @@ test("the database sleeps while only guests are busy", async () => {
   assert.equal((await guest("POST", "feedback", { rating: 5, topic: "Quiet", sid: "quiet-sailing" })).status, 201);                                    // an older phone that sends no number
   assert.equal((await send("q-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "route", d: "2026-12-05", h: 9 }])).status, 201);
   assert.equal((await send("q-b", [{ k: "open", d: "2026-12-05", h: 10 }])).status, 201);
-  const pulse = (await guest("GET", "pulse")).body; assert.equal(pulse.n, 2);                                    // two ratings wait. The workspace sees that without the database
+  assert.equal((await guest("GET", "setup")).body.needed, false); assert.equal((await guest("GET", "me")).status, 401);      // someone opens the team sign in and closes it again
+  const pulse = (await guest("GET", "pulse")).body; assert.equal(pulse.n, 2); assert.equal(pulse.low, 1);       // two ratings wait, one of them low. The workspace sees that without the database
   assert.equal(asked.n, before, "guests woke the database");
   // the rating keeps the minute the guest sent it, not the minute it was moved
-  const k = "in/fb/quiet-0001", sent = Date.now() - 50 * 60000; shelf._m.set(k, JSON.stringify({ ...JSON.parse(shelf._m.get(k)), at: sent }));
+  const k = "in/fb/low.quiet-0001", sent = Date.now() - 50 * 60000; shelf._m.set(k, JSON.stringify({ ...JSON.parse(shelf._m.get(k)), at: sent }));
   // the team opens the workspace: the ratings are moved in, once each
   assert.equal((await boss("GET", "workspace?sid=quiet-sailing")).body.openFollowUps, 1);
   let fb = (await exec("GET", "feedback?sid=quiet-sailing")).body.feedback; assert.equal(fb.length, 2);
@@ -278,7 +280,7 @@ test("the database sleeps while only guests are busy", async () => {
   shelf.fail = null; await boss("GET", "insights?sid=quiet-sailing"); assert.equal((await shelf.list({ prefix: "in/" })).blobs.length, 0);
   assert.equal((await boss("GET", "insights?sid=quiet-sailing")).body.totals.total, 3);
   // something on the shelf that is not a rating at all is put aside, and the next ones still get through
-  shelf._m.set("in/fb/broken-1", JSON.stringify({ sid: "quiet-sailing", kind: "rating", rating: 99, cid: "broken-1", at: Date.now() }));
+  shelf._m.set("in/fb/ok.broken-1", JSON.stringify({ sid: "quiet-sailing", kind: "rating", rating: 99, cid: "broken-1", at: Date.now() }));
   await guest("POST", "feedback", { rating: 4, topic: "Quiet", sid: "quiet-sailing", cid: "quiet-0003" });
   assert.equal((await exec("GET", "feedback?sid=quiet-sailing")).body.feedback.length, 4); assert.equal((await shelf.list({ prefix: "bad/" })).blobs.length, 1);
   // the shelf cannot be reached when a guest sends a rating: the phone is told, keeps the rating and sends it again later. Nothing is lost quietly.
