@@ -16,6 +16,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `netlify/functions/api.mjs` | The server. Everything under `/api/`. |
 | `server/` | Sign in and database helpers, the local test server, and the server tests. |
 | `netlify/database/migrations/` | Database tables. Netlify applies them on deploy. |
+| `tests/browser/` | The app used in a real browser, the way guests and the team use it. Not published. |
 
 ## Access levels
 
@@ -116,7 +117,10 @@ The app is built so that nothing blinks or jumps. Keep these rules when you chan
 npm install
 npm test               # server tests against a throwaway local database
 node server/dev.mjs    # the whole app on http://localhost:8765, setup code LOCAL-SETUP
+sh tests/browser/run.sh   # the app used in a real browser: every flow, weak Wi-Fi, screen sizes, accessibility
 ```
+
+The browser checks are described in `tests/browser/README.md`. Run them before every release.
 
 Every push to `main` goes live on Netlify. Open a pull request first: Netlify builds a free preview with its own copy of the database.
 
