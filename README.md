@@ -49,8 +49,25 @@ The server checks the level on every request. The browser is never trusted.
 - Itinerary: every port of the sailing. Choosing a port opens its city page from `site/ports.js`. A port without an entry shows its times only.
 - This is a rule of the screens. The whole sailing is still inside `site/program.js` and `/api/program`.
 
-To add a port: one entry in `site/ports.js` under the same key the photos use (`wurzburg` for Würzburg).
+To add a port by hand: one entry in `site/ports.js` under the same key the photos use (`wurzburg` for Würzburg).
 Facts only, checked against a source. No opening hours, no prices, no businesses.
+
+### City pages with the AI button
+
+In the workspace every day has a **City page** block. One button does two things:
+
+1. **Photos.** The browser searches Wikimedia Commons, the free picture library behind Wikipedia (`findPhotos()` in `site/crew.js`): its "Quality images" first, then a plain search. Only landscape photos, large enough, under a license that allows use with the photographer's name. Maps, flags and coats of arms are left out.
+2. **Text.** The server asks an AI model for one sentence, four facts and four or five sights, and for the numbers of the photos that best show the place (`writeCity()` in `netlify/functions/api.mjs`).
+
+The team reads the text, changes what it likes, clicks photos in or out (six at most), and publishes with the program.
+Guests open the page from the itinerary. Several photos stand side by side, one on screen at a time, each with its photographer and license.
+A city page made here comes before the built-in one in `site/ports.js`.
+
+- The AI runs through Netlify's AI Gateway. Netlify gives the function its access by itself: no account, no key. Each page costs a small fraction of one Netlify credit.
+- At most 40 AI city pages in 24 hours (`AI_DAY`).
+- If the AI is not switched on for the site, the button still finds photos and says so.
+- Only photo addresses on `upload.wikimedia.org` can be stored. The site rules in `netlify.toml` allow that one outside address for pictures, and `commons.wikimedia.org` for the search.
+- The AI can be wrong. Nothing it writes reaches guests until a person on the team has published it.
 
 ### Show a moment of the sailing
 

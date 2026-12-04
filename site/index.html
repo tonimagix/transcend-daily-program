@@ -312,6 +312,18 @@ body.crewmode .aschip{display:none}
 @media (min-width:1000px){.aschip{bottom:18px}}
 .cityimg{margin:-30px -24px 0;aspect-ratio:16/10;overflow:hidden;background:var(--navy) url(img/water.jpg) center/cover}
 .cityimg img{width:100%;height:100%;object-fit:cover;display:block}
+/* City photos: side by side, one on screen at a time */
+.gal{position:relative}
+.gal-track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.gal-track::-webkit-scrollbar{display:none}
+.cityimg figure{flex:0 0 100%;height:100%;margin:0;position:relative;scroll-snap-align:center;scroll-snap-stop:always}
+.cityimg figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font-size:11.5px;line-height:1.3;color:#fff;background:linear-gradient(rgba(0,23,61,0),rgba(0,23,61,.62))}
+.gal-b{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;background:rgba(255,255,255,.92);transition:transform .5s var(--bounce)}
+.gal-b .chev{color:var(--navy);justify-self:center}
+.gal-b.prev{left:10px}.gal-b.next{right:10px}
+.gal-b.prev .chev{transform:scaleX(-1)}
+.gal-b:active{transform:scale(.92);transition-duration:.1s}
+.gal-n{position:absolute;top:10px;right:10px;background:rgba(0,23,61,.72);color:#fff;font-size:12.5px;font-weight:600;line-height:1;padding:6px 9px 5px;font-variant-numeric:tabular-nums}
 .facts.in{margin:0}
 .h3s{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.15;margin-bottom:14px}
 .h3s em{font-style:italic;color:var(--taupe-ink)}
@@ -890,16 +902,25 @@ function routeView(){
    which is fetched right after the first screen and kept on the phone for bad Wi-Fi. */
 let portsLoad = null;
 const ports = () => portsLoad || (portsLoad = new Promise(ok => { if (window.TC_PORTS) return ok(); const s = document.createElement("script"); s.src = "ports.js"; s.onload = ok; s.onerror = () => { portsLoad = null; ok(); }; document.head.appendChild(s); }));
+/* A city page the team made for this port (with the AI button) comes first, with its own photos. Otherwise the built-in page is used. */
+const cityOf = d => d && d.city && portKey(d.city.port || d.port) === portKey(d.port) ? d.city : null;
+const shotsOf = d => { const own = cityOf(d), k = imgOf(d); return own && own.photos && own.photos.length ? own.photos : k ? [{src:"img/" + k + ".jpg"}] : []; };
+const loadImg = src => new Promise(r => { const im = new Image(); im.referrerPolicy = "no-referrer"; im.onload = im.onerror = r; im.src = src; });
 function citySheet(i){
   const d = program.days[i]; if (!d) return;
-  const k = imgOf(d), c = (window.TC_PORTS || {})[portKey(d.port)], times = [["Arrive", d.arrive], ["Depart", d.depart]].filter(f => f[1]);
-  open(dstr(i,{weekday:"long",month:"long",day:"numeric"}), `${k ? `<div class="cityimg"><img src="img/${k}.jpg" alt="${esc(d.port)}"></div>` : ""}
+  const own = cityOf(d), c = own && (own.lead || (own.know || []).length || (own.see || []).length) ? own : (window.TC_PORTS || {})[portKey(d.port)], shots = shotsOf(d), many = shots.length > 1, times = [["Arrive", d.arrive], ["Depart", d.depart]].filter(f => f[1]);
+  /* Photos stand side by side, one on screen at a time. Swipe, or use the arrows. Each photo from Wikimedia Commons names its photographer and license. */
+  const gal = shots.length ? `<div class="cityimg${many ? " gal" : ""}"><div class="gal-track" id="galTrack">${shots.map((s, n) => `<figure><img src="${esc(s.src)}" alt="${esc(d.port)}${many ? ", photo " + (n + 1) + " of " + shots.length : ""}" referrerpolicy="no-referrer"${n ? ' loading="lazy"' : ""}>${s.by || s.lic ? `<figcaption>Photo: ${esc([s.by, s.lic].filter(Boolean).join(", "))}</figcaption>` : ""}</figure>`).join("")}</div>${many ? `<button class="gal-b prev" data-act="gal" data-d="-1" aria-label="Previous photo">${CHEV}</button><button class="gal-b next" data-act="gal" data-d="1" aria-label="Next photo">${CHEV}</button><span class="gal-n" id="galN">1 / ${shots.length}</span>` : ""}</div>` : "";
+  open(dstr(i,{weekday:"long",month:"long",day:"numeric"}), `${gal}
     <div><span class="caps">${esc(d.country)}${relDay(i) ? " &middot; " + relDay(i) : ""}</span><h2 id="dlgTitle">${esc(d.port)}</h2>${c ? `<p class="lede">${esc(c.lead)}</p>` : ""}</div>
     ${times.length ? `<dl class="facts in">${times.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : ""}
     ${c && c.know && c.know.length ? `<div><h3 class="h3s">Good to <em>know</em></h3><ul class="know">${c.know.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
     ${c && c.see && c.see.length ? `<div><h3 class="h3s">Worth <em>seeing</em></h3><ul class="feat one">${c.see.map(x => `<li><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p></li>`).join("")}</ul></div>` : ""}
     <button class="btn out" data-act="close">Close</button>`);
-  const im = dlg.querySelector(".cityimg img"); if (im) im.onerror = () => im.parentElement.remove();
+  const tr = $("#galTrack"); if (!tr) return;
+  const count = () => { const n = tr.children.length, at = $("#galN"); if (!n){ tr.parentElement.remove(); return; } if (at) at.textContent = Math.min(n, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1) + " / " + n; if (n < 2) tr.parentElement.querySelectorAll(".gal-b, .gal-n").forEach(x => x.remove()); };
+  tr.querySelectorAll("img").forEach(im => { im.onerror = () => { im.parentElement.remove(); count(); }; });     /* a photo that does not arrive is taken out, the others stay */
+  tr.addEventListener("scroll", count, {passive:true});
 }
 function chrome(){
   const t = $("#tabs"); t.style.setProperty("--i", TABS.indexOf(tab));
@@ -1024,7 +1045,7 @@ async function pushProgram(){ if (!store.db) return; pending = clone(program); i
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
 window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
-  morph, hard, swap, pic, seen, renew, ship,
+  morph, hard, swap, pic, seen, renew, ship, portKey, ports,
   on: f => listeners.push(f),
   /* Back to the guest app. From the "Guest app" button the screen dissolves; after a sign out it changes at once, because the sign in sheet follows. */
   exit(soft){ const go = () => { document.body.classList.remove("crewmode"); unveil(); if (location.hash === "#crew") history.replaceState(null, "", location.pathname + location.search); buildAll(); pos.program = 0; scrollTo(0,0); warm(); entrance(); }; if (soft) swap(go, app, true); else go(); } };
@@ -1035,7 +1056,8 @@ document.addEventListener("click", ev => {
   if (a==="day") goDay(+b.dataset.i);
   else if (a==="tab") goTab(b.dataset.t);
   else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(); }
-  else if (a==="city"){ const i = +b.dataset.i, k = imgOf(program.days[i]); Promise.race([Promise.all([ports(), k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
+  else if (a==="city"){ const i = +b.dataset.i, d = program.days[i], k = imgOf(d), first = shotsOf(d)[0]; Promise.race([Promise.all([ports(), first && /^https:/.test(first.src) ? loadImg(first.src) : k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
+  else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
   else if (a==="close") close();
