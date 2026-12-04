@@ -10,11 +10,11 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `site/` | The app guests and the team open. Plain files, no build step. |
 | `site/index.html` | Guest app: program, itinerary, feedback, add to home screen. Phone first, with its own laptop layout. |
 | `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPIs, team, share. Loaded only after sign in. |
-| `site/program.js` | The sailing that ships with the app. Guests see it until the team publishes from the workspace. |
+| `site/program.js` | The cruise that ships with the app. Guests see it until the team publishes from the workspace. |
 | `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
 | `sailings/` | Every sailing file kept by date. Not published. |
 | `netlify/functions/api.mjs` | The server. Everything under `/api/`. |
-| `server/` | Sign in and database helpers, the shelf beside the database (`box.mjs`), the local test server, and the server tests. |
+| `server/` | Sign in and database helpers, the shelf beside the database (`box.mjs`), which cruise shows when (`cruises.mjs`), the official reports as PDF (`report.mjs`), the local test server, and the server tests. |
 | `netlify/database/migrations/` | Database tables. Netlify applies them on deploy. |
 | `tests/browser/` | The app used in a real browser, the way guests and the team use it. Not published. |
 
@@ -26,7 +26,10 @@ Everything runs on GitHub and Netlify. Nothing else.
 | KPIs and guest feedback | Yes | Yes | View only | Yes |
 | Mark low ratings as handled | Yes | Yes | No | Yes |
 | Share the app: code and link | Yes | Yes | No | Yes |
-| Cruise settings | No | Yes | No | Yes |
+| Add a cruise, set its dates, take it off the list | No | Yes | No | Yes |
+| Compare cruises | Yes | Yes | View only | Yes |
+| Official report: guest feedback | Yes | Yes | Yes | Yes |
+| Official report: guest insights | No | No | Yes | Yes |
 | Add people and set their level | No | Yes | No | Yes |
 | Insights: what guests open and tap | No | No | View only | Yes |
 | Give or remove admin access | No | No | No | Yes |
@@ -122,9 +125,42 @@ The guest app counts what is opened and tapped: sections, days, events, city pag
 No name, no stateroom, no location. Each phone makes up a random number once, so it is counted once.
 Devices where the team has signed in are left out, and so are browsers that ask not to be tracked.
 
+## Cruises by date
+
+The site holds any number of cruises. Each one has a first day, and can have a start time on that day and an end time on its last day
+(ship time, `Europe/Berlin`). Without times a cruise runs from the start of its first day to the end of its last.
+
+Which cruise guests see is one rule, the same on the server (`server/cruises.mjs`) and on every phone (`best` in `site/index.html`):
+
+1. The cruise that is running. If two run at once, the one that started later.
+2. Between two cruises: the next one. Before its first day the page says when the cruise begins.
+3. Nothing coming: the last one, with "Thank you for sailing with us".
+
+Example: one cruise from December 1, 3:00 PM to December 8, 10:00 AM, the next from December 8, 2:00 PM. Guests see the first until 10:00 AM
+on the 8th and the second from 10:01 AM, four hours before it starts.
+
+- The team adds a cruise on the **Cruises** tab (management and admin). It starts as a draft. Guests see nothing of it until it is published and its time comes.
+- Every cruise has its own draft, its own versions, its own ratings, usage counts and reports. The bar under the tabs says which cruise is open and whether guests see it now.
+- A cruise can have an **internal name** (the client or the group). The team sees it in the lists, the KPIs and on reports. It is never sent to a guest phone.
+- **A cruise counts from its start.** Ratings and usage counts sent before that moment (a test the day before, say) stay in the database but are not part of the numbers of that cruise.
+- The cruise that comes with the app (`site/program.js`) is in the list from the first minute, also before anyone has published.
+- Taking a cruise off the list (management and admin, two clicks) hides it from guests and from the lists. Its data stays. The cruise guests see right now cannot be taken off.
+- **Cruise by cruise** on the KPIs page puts every cruise on one line: ratings, average, satisfied, recommend score, low ratings, and for executives and the admin devices and opens. Up and down compare each cruise with the one before it.
+
+## Official reports
+
+On the KPIs page (guest feedback) and on the Insights page (what guests opened) the team makes an official report of the open cruise.
+The server builds the PDF from the database at that moment, in the look of the site (`server/report.mjs`).
+
+- Every report gets a number (`TC-2026-0001`), the name of who issued it and when, and goes into the register (table `reports`).
+- Two fingerprints (SHA-256) are taken: one of the data the report was made from, printed at the foot of every page, and one of the finished file, kept in the register.
+- The file is kept on the shelf exactly as issued, so it can be downloaded again. Before it is handed out it is checked against the register once more.
+- **Check a report**: choose a PDF. The browser takes its fingerprint and asks the register. The issued file is genuine. The same file with one character changed is not in the register. The file itself is never sent anywhere.
+- The typefaces and the logo are inside `server/report-assets.mjs`, so making a report asks no other server for anything.
+
 ## How publishing works
 
-1. The team edits one shared draft. It saves by itself.
+1. The team edits one shared draft per cruise. It saves by itself.
 2. Publish opens a review: what changes for guests, and what the checks found.
 3. After the second confirmation the program is stored as a new version, with who and when.
 4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds. The answer comes from the shelf beside the database (see "The database sleeps").
@@ -170,7 +206,7 @@ So guests never reach the database. What they read and send lies on a shelf besi
 
 | Guest action | Where it goes |
 |---|---|
-| Reads the program | The copy on the shelf, written at every publish |
+| Reads the program | The list of cruises (`plan`) and the copy of each cruise (`sail/<cruise>`) on the shelf, written at every publish |
 | Sends a rating | Waits on the shelf under its own number |
 | Usage counts | Wait on the shelf in batches |
 
@@ -229,6 +265,9 @@ npm test               # server tests against a throwaway local database
 node server/dev.mjs    # the whole app on http://localhost:8765, setup code LOCAL-SETUP
 sh tests/browser/run.sh   # the app used in a real browser: every flow, weak Wi-Fi, screen sizes, accessibility
 ```
+
+The local server lives on a fixed day in the middle of the December 2026 cruise, so the numbers of that cruise count. Set `TC_TIME` to another moment
+(`TC_TIME=2027-03-01T09:00:00+01:00 node server/dev.mjs`) or to `now` for the real time.
 
 The browser checks are described in `tests/browser/README.md`. Run them before every release.
 

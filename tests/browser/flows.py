@@ -73,7 +73,7 @@ async def main():
         await s.fill("#liPass",code_ship); await s.click("[data-act=login]"); await s.wait_for_timeout(1200); ok("ship: must choose an own password first", "Choose your" in await s.inner_text("#dlgTitle")); await s.screenshot(path=S+"s_newpass.png")
         await s.fill("#pwNew","Ship-test-pass-1"); await s.fill("#pwNew2","different"); await s.click("[data-act=setpass]"); await s.wait_for_timeout(500); ok("ship: mismatch refused", "not the same" in await s.inner_text("#err"))
         await s.fill("#pwNew2","Ship-test-pass-1"); await s.click("[data-act=setpass]"); await s.wait_for_timeout(1800)
-        nav = await s.inner_text("#cwNav"); ok("ship: sees Program, KPIs, Share only", "PROGRAM" in nav and "SHARE" in nav and "TEAM" not in nav and "SAILING" not in nav and "INSIGHTS" not in nav, nav)
+        nav = await s.inner_text("#cwNav"); ok("ship: sees Program, KPIs, Share only", "PROGRAM" in nav and "SHARE" in nav and "TEAM" not in nav and "CRUISES" not in nav and "INSIGHTS" not in nav, nav)
         ok("ship: cannot read insights", (await s.evaluate("fetch('/api/insights',{headers:{'x-tc':'1'}}).then(r=>r.status)"))==403)
         ok("ship: cannot reach the team list", (await s.evaluate("fetch('/api/users',{headers:{'x-tc':'1'}}).then(r=>r.status)"))==403)
         await s.click("[data-c=nav][data-s=feedback]"); await s.wait_for_timeout(1300); t = await s.inner_text("#cwMain"); ok("ship KPIs: real ratings", "3 ratings" in t and "Example" not in t, t[:200]); ok("ship KPIs: recommend score from one answer", "+100" in t)

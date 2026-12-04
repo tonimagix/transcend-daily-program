@@ -12,6 +12,7 @@ The server tests are in `server/test/` and run with `npm test`.
 | `quiet.py` | The database sleeps: an open workspace and busy guests ask it nothing, and a low rating or a colleague's publish still shows within 45 seconds. |
 | `legal.py` | Privacy and terms: the links at the bottom of every page, the two pages, no dashes, no tool names, and no missing fact on a release. |
 | `twice.py` | Nothing is removed or changed by one click: every such button asks first, publishing and access levels ask on their own sheet. |
+| `cruises.py` | More than one cruise: adding one, its own times and numbers, the comparison, taking one off the list. Official reports: made, downloaded, checked as genuine, and refused with one byte changed. |
 | `voyage.py` | The whole sailing hour by hour on a guest phone: Happening now, countdowns, three days at the top, American times, city pages, photos. |
 | `old_links.py` | Old links and printed QR codes open the daily program. |
 | `sizes.py` | Eight screen sizes, normal and larger text: nothing runs off the screen. The team workspace too, every tab from the smallest phone to a laptop. |

@@ -12,6 +12,9 @@ const db = new NetlifyDB();
 process.env.TC_LOCAL_DB = await db.start();
 await db.applyMigrations(path.join(root, "netlify/database/migrations"));
 process.env.TC_SETUP_CODE = process.env.TC_SETUP_CODE || "LOCAL-SETUP";
+// The local copy lives in the middle of the sailing that comes with the app, so ratings sent here count for it
+// (a cruise counts from its start). Set TC_TIME to another moment, or to "now", to change that.
+if (process.env.TC_TIME === "now") delete process.env.TC_TIME; else process.env.TC_TIME = process.env.TC_TIME || "2026-12-08T09:00:00+01:00";
 const api = (await import("../netlify/functions/api.mjs")).default;
 const { asked } = await import("./db.mjs");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };

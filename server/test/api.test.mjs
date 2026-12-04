@@ -10,7 +10,10 @@ const db = new NetlifyDB();
 process.env.TC_LOCAL_DB = await db.start();
 await db.applyMigrations(path.join(root, "netlify/database/migrations"));
 process.env.TC_SETUP_CODE = "SETUP-123";
+process.env.TC_NO_BUILTIN = "1";          // the tests bring their own cruises; the one that comes with the app is put in where a test is about it
+process.env.TC_TIME = "2026-12-05T12:00:00+01:00";      // the server lives on the day of the test cruise, whatever the date really is
 const api = (await import("../../netlify/functions/api.mjs")).default;
+const cruisesMod = await import("../cruises.mjs");
 test.after(async () => { const { q } = await import("../db.mjs"); await db.stop().catch(() => {}); setTimeout(() => process.exit(0), 50); });
 
 // A tiny browser: remembers its cookie, sends the header the app sends.
@@ -18,6 +21,7 @@ const browser = () => { let cookie = ""; return async (method, p, data, opt = {}
   const headers = { "content-type": "application/json", ...(opt.noHeader ? {} : { "x-tc": "1" }), ...(cookie ? { cookie } : {}), ...(opt.origin ? { origin: opt.origin } : {}) };
   const res = await api(new Request("https://app.test/api/" + p, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) }), { ip: opt.ip || "10.0.0.1", ...(opt.ctx || {}) });
   const sc = res.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0].endsWith("=") ? "" : sc.split(";")[0];
+  if (opt.file) return { status: res.status, bytes: new Uint8Array(await res.clone().arrayBuffer()), headers: res.headers, body: res.status === 200 ? null : await res.json() };
   return { status: res.status, body: await res.json(), headers: res.headers };
 }; };
 const program = (title = "Test sailing") => ({ sid: "2026-12-05-test", title, start: "2026-12-05", guests: 50, days: [{ port: "Frankfurt", country: "Germany", img: "", arrive: "", aboard: "", depart: "23:59", note: "Hello", events: [{ id: "a", t: "12:00", e: "14:00", title: "Lunch", venue: "The Restaurant", cat: "dining", note: "" }] }] });
@@ -25,7 +29,7 @@ const guest = browser(), boss = browser(), ship = browser(), exec = browser(), e
 let shipCode, execCode, shipId;
 
 test("guests can read the program and nothing else", async () => {
-  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, program: null, build: "" });
+  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, sid: "", program: null, build: "" });
   // the live version travels with the program, so open apps can tell when a newer one is out
   const live = await api(new Request("https://app.test/api/program"), { deploy: { id: "deploy-123" } });
   assert.equal((await live.json()).build, "deploy-123");
@@ -74,7 +78,12 @@ test("guessing is slowed down", async () => {
   assert.equal((await b("POST", "login", { email: "kim@hq.co", password: "kims-password-9" }, { ip: "9.9.9.9" })).status, 429);
 });
 test("ship team: shared draft, publish with conflict check", async () => {
+  // The cruise that comes with the app: the server knows it before anyone has published anything, and the ship team may work on it.
+  cruisesMod.setBuiltin(program("Came with the app"));
+  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, sid: "2026-12-05-test", program: null, build: "" });      // phones already have it, so it is not sent
   const w = await ship("GET", "workspace"); assert.equal(w.body.ver, 0); assert.equal(w.body.draft.ver, 0);
+  assert.equal(w.body.cruise, "2026-12-05-test"); assert.equal(w.body.live, "2026-12-05-test"); assert.equal(w.body.program.title, "Came with the app");
+  assert.deepEqual(w.body.cruises.map(c => [c.sid, c.kind, c.state]), [["2026-12-05-test", "builtin", "running"]]);
   const d1 = await ship("PUT", "draft", { draft: program("Draft one"), ver: 0 }); assert.equal(d1.body.ver, 1);
   assert.equal((await boss("PUT", "draft", { draft: program("Late"), ver: 0 })).status, 409);                     // someone else was faster
   assert.equal((await boss("GET", "workspace")).body.draft.by, "Simona");
@@ -84,7 +93,7 @@ test("ship team: shared draft, publish with conflict check", async () => {
   assert.equal((await boss("PUT", "program", { program: program("Live two"), base: 1 })).body.ver, 2);
   const g = await guest("GET", "program"); assert.equal(g.body.program.title, "Live two"); assert.equal(g.body.ver, 2); assert.match(g.headers.get("netlify-cdn-cache-control"), /max-age=30/);
   const after = await ship("GET", "workspace"); assert.equal(after.body.draft.draft, null); assert.equal(after.body.publishedBy, "Antonio");
-  assert.ok(after.body.activity.some(a => a.kind === "published" && a.actor === "Simona" && a.detail === "First publish"));
+  assert.ok(after.body.activity.some(a => a.kind === "published" && a.actor === "Simona" && a.detail === "Live one: First publish"));
 });
 test("executive: reads KPIs, cannot change anything", async () => {
   assert.equal((await exec("PUT", "program", { program: program(), base: 2 })).status, 403);
@@ -282,7 +291,7 @@ test("the database sleeps while only guests are busy", async () => {
   // the rating keeps the minute the guest sent it, not the minute it was moved
   const k = "in/fb/low.quiet-0001", sent = Date.now() - 50 * 60000; shelf._m.set(k, JSON.stringify({ ...JSON.parse(shelf._m.get(k)), at: sent }));
   // the team opens the workspace: the ratings are moved in, once each
-  assert.equal((await boss("GET", "workspace?sid=quiet-sailing")).body.openFollowUps, 1);
+  await boss("GET", "workspace");
   let fb = (await exec("GET", "feedback?sid=quiet-sailing")).body.feedback; assert.equal(fb.length, 2);
   assert.ok(Math.abs(fb.find(f => f.rating === 1).ts - sent) < 2000); assert.equal((await guest("GET", "pulse")).body.n, 0);
   // a rating moved twice, because it could not be taken off the shelf the first time, is still stored once
@@ -304,10 +313,11 @@ test("the database sleeps while only guests are busy", async () => {
   shelf.fail = op => op === "get"; const asks = asked.n; assert.equal((await guest("GET", "program")).body.ver, ver); assert.ok(asked.n > asks);
   // a publish that cannot replace the guests' copy removes it, so no phone is left with the old program
   const pub = async title => { const w = (await boss("GET", "workspace")).body; return boss("PUT", "program", { program: program(title), base: w.ver }); };
-  shelf.fail = (op, key) => op === "set" && key === "current"; const p1 = await pub("Quiet one"); assert.equal(p1.status, 200);
+  const guestsCopy = key => key === "plan" || key.startsWith("sail/");
+  shelf.fail = (op, key) => op === "set" && guestsCopy(key); const p1 = await pub("Quiet one"); assert.equal(p1.status, 200);
   shelf.fail = null; assert.equal((await guest("GET", "program")).body.program.title, "Quiet one");
   // the shelf is down completely during a publish: the old copy survives, and the next workspace load puts it right
-  shelf.fail = (op, key) => key === "current" && op !== "get"; assert.equal((await pub("Quiet two")).status, 200);
+  shelf.fail = (op, key) => guestsCopy(key) && op !== "get"; assert.equal((await pub("Quiet two")).status, 200);
   shelf.fail = null; assert.equal((await guest("GET", "program")).body.program.title, "Quiet one");
   await boss("GET", "workspace"); assert.equal((await guest("GET", "program")).body.program.title, "Quiet two");
   // open workspaces are told when a colleague saves a draft, publishes or closes a follow up
@@ -324,6 +334,139 @@ test("the share page gives guests the main address of the live site", async () =
   // only a plain https address is ever passed on
   for (const url of ["http://www.example-ship.com", "https://www.example-ship.com/path?x=1", "javascript:alert(1)", ""])
     assert.equal((await boss("GET", "workspace", undefined, { ctx: { ...live, site: { url } } })).body.home, "", url);
+});
+
+test("cruises by date: each cruise shows in its own time", async () => {
+  const { choose, windowOf, stateOf, setClock } = cruisesMod, { asked } = await import("../db.mjs");
+  // ---- the rule, on the example from the brief: one cruise from Dec 1, 3:00 PM to Dec 8, 10:00 AM, the next from Dec 8, 2:00 PM
+  const A = { sid: "a", ...windowOf({ start: "2026-12-01", from: "15:00", until: "10:00", days: Array(8).fill({}) }) }, B = { sid: "b", ...windowOf({ start: "2026-12-08", from: "14:00", until: "10:00", days: Array(8).fill({}) }) };
+  assert.deepEqual([A.a, A.b, B.a, B.b], ["2026-12-01T15:00", "2026-12-08T10:00", "2026-12-08T14:00", "2026-12-15T10:00"]);
+  const at = t => { const c = choose([B, A], t); return c.sid + " " + stateOf(c, t); };
+  assert.deepEqual(["2026-11-20T09:00", "2026-12-01T14:59", "2026-12-01T15:00", "2026-12-08T10:00", "2026-12-08T10:01", "2026-12-08T13:59", "2026-12-08T14:00", "2026-12-15T10:01", "2027-03-01T00:00"].map(at),
+    ["a coming", "a coming", "a running", "a running", "b coming", "b coming", "b running", "b ended", "b ended"]);
+  assert.deepEqual(windowOf({ start: "2026-12-05", days: [{}, {}] }), { a: "2026-12-05T00:00", b: "2026-12-06T23:59" });       // no times: the whole first and the whole last day
+  assert.equal(choose([{ sid: "demo", ...windowOf({ days: [{}] }) }, A], "2026-12-03T00:00").sid, "a");                         // a program without dates stands behind every cruise that has them
+  assert.equal(choose([{ sid: "x", a: "2026-12-01T00:00", b: "2026-12-09T00:00" }, { sid: "y", a: "2026-12-05T00:00", b: "2026-12-12T00:00" }], "2026-12-06T00:00").sid, "y");   // two at once: the one that started later
+  assert.equal(choose([], "2026-12-06T00:00"), null);
+
+  // ---- a second cruise is added while the first one is running
+  const deck = browser(), u = await boss("POST", "users", { name: "Deck", email: "deck@hq.co", role: "ship" });
+  await deck("POST", "login", { email: "deck@hq.co", password: u.body.code }); await deck("POST", "password", { current: u.body.code, next: "deck-password-77" });
+  const day = program().days[0], second = { ...program("Second cruise"), sid: "c-second", name: "Rhine group, internal", start: "2026-12-08", from: "14:00", until: "10:00", days: [day, day, day] };
+  assert.equal((await deck("PUT", "draft", { sid: "c-second", draft: second, ver: 0 })).status, 403);                           // the ship team edits cruises, management adds them
+  assert.equal((await deck("PUT", "program", { program: second, base: 0 })).status, 403);
+  assert.equal((await boss("PUT", "draft", { sid: "c-second", draft: second, ver: 0 })).body.ver, 1);
+  let w = (await boss("GET", "workspace?cruise=c-second")).body;
+  assert.equal(w.cruise, "c-second"); assert.equal(w.live, "2026-12-05-test"); assert.equal(w.program, null); assert.equal(w.ver, 0); assert.equal(w.draft.draft.title, "Second cruise");
+  assert.deepEqual(w.cruises.map(c => [c.sid, c.kind, c.state]), [["2026-12-05-test", "published", "running"], ["c-second", "draft", "coming"]]);
+  assert.deepEqual((await exec("GET", "workspace?cruise=c-second")).body.cruises.map(c => c.sid), ["2026-12-05-test"]);         // people who only read do not see a cruise that is still a draft
+  // each cruise has its own draft: saving one never touches the other
+  const first = (await boss("GET", "workspace")).body; assert.equal(first.cruise, "2026-12-05-test");
+  assert.equal((await deck("PUT", "draft", { sid: "2026-12-05-test", draft: program("Running, being changed"), ver: first.draft.ver })).status, 200);
+  assert.equal((await boss("GET", "workspace?cruise=c-second")).body.draft.draft.title, "Second cruise");
+  assert.equal((await boss("GET", "workspace?cruise=2026-12-05-test")).body.draft.draft.title, "Running, being changed");
+  // a cruise that would end before it starts is refused
+  assert.equal((await boss("PUT", "program", { program: { ...second, days: [day], from: "10:00", until: "09:00" }, base: 0 })).status, 400);
+  const pub = await boss("PUT", "program", { program: second, base: 0, summary: "New cruise" }); assert.equal(pub.status, 200);
+  assert.equal((await boss("PUT", "program", { program: second, base: 0 })).status, 409);                                       // its own chain of versions
+  assert.equal((await boss("GET", "workspace?cruise=2026-12-05-test")).body.draft.draft.title, "Running, being changed");       // publishing one cruise leaves the other draft alone
+
+  // ---- guests: the running cruise now, the next one when its time comes. The database is not asked.
+  const seen = async () => { const r = (await guest("GET", "program")).body; return [r.sid, r.program && r.program.title, r.program && "name" in r.program]; };
+  assert.deepEqual(await seen(), ["2026-12-05-test", "Quiet three", false]);
+  const n0 = asked.n;
+  setClock("2026-12-05T23:58:00+01:00"); assert.equal((await seen())[0], "2026-12-05-test");
+  setClock("2026-12-06T00:01:00+01:00"); assert.deepEqual(await seen(), ["c-second", "Second cruise", false]);                  // the first cruise is over: the next one, and never its internal name
+  setClock("2026-12-08T14:00:00+01:00"); assert.equal((await seen())[0], "c-second");
+  setClock("2027-02-01T09:00:00+01:00"); assert.equal((await seen())[0], "c-second");                                           // nothing is coming: the last cruise stays
+  assert.equal(asked.n, n0, "guests woke the database");
+
+  // ---- a cruise counts from its start
+  setClock("2026-12-07T09:00:00+01:00"); await guest("POST", "feedback", { rating: 5, topic: "Early", text: "Before the cruise", sid: "c-second", cid: "second-0001" });
+  setClock("2026-12-08T15:00:00+01:00"); await guest("POST", "feedback", { rating: 2, topic: "Service and crew", text: "On board", sid: "c-second", cid: "second-0002" });
+  const fb = (await exec("GET", "feedback?sid=c-second")).body; assert.deepEqual(fb.feedback.map(f => f.text), ["On board"]); assert.equal(new Date(fb.since).toISOString(), "2026-12-08T13:00:00.000Z");
+  w = (await boss("GET", "workspace?cruise=2026-12-05-test")).body; assert.equal(w.live, "c-second"); assert.equal(w.openFollowUps, 1);        // the alert is about the cruise guests are on
+  const all = (await exec("GET", "sailings")).body; assert.equal(all.live, "c-second");
+  const s2 = all.sailings.find(x => x.sid === "c-second"); assert.equal(s2.n, 1); assert.equal(s2.low, 1); assert.equal(s2.name, "Rhine group, internal"); assert.equal(s2.state, "running"); assert.deepEqual([s2.a, s2.b], ["2026-12-08T14:00", "2026-12-10T10:00"]);
+  assert.ok(all.sailings.find(x => x.sid === "2026-12-05-test").n >= 3);
+
+  // ---- taking a cruise off the list
+  const third = { ...second, sid: "c-third", title: "Third cruise", name: "", start: "2027-01-10" };
+  await boss("PUT", "draft", { sid: "c-third", draft: third, ver: 0 }); assert.equal((await boss("PUT", "program", { program: third, base: 0 })).status, 200);
+  assert.equal((await deck("DELETE", "cruises/c-third")).status, 403);
+  assert.equal((await boss("DELETE", "cruises/c-second")).status, 409);                                                         // guests see it right now
+  assert.equal((await boss("DELETE", "cruises/2026-12-05-test")).status, 400);                                                  // the cruise that came with the app stays
+  assert.equal((await boss("DELETE", "cruises/no-such-cruise")).status, 404);
+  setClock("2026-12-20T09:00:00+01:00"); assert.equal((await seen())[0], "c-third");                                            // between cruises: the next one
+  setClock("2026-12-09T09:00:00+01:00"); assert.equal((await boss("DELETE", "cruises/c-third")).status, 200);
+  assert.ok(!(await boss("GET", "workspace")).body.cruises.some(c => c.sid === "c-third"));
+  assert.equal((await boss("PUT", "draft", { sid: "c-third", draft: third, ver: 0 })).status, 410); assert.equal((await boss("PUT", "program", { program: third, base: 0 })).status, 410);
+  setClock("2026-12-20T09:00:00+01:00"); assert.equal((await seen())[0], "c-second");                                           // it is gone for guests too
+  assert.ok((await boss("GET", "workspace")).body.activity.some(a => a.kind === "cruise_removed" && a.detail === "Third cruise"));
+  setClock("2026-12-05T12:00:00+01:00"); assert.equal((await seen())[0], "2026-12-05-test");
+});
+
+test("official reports: a number, two fingerprints, a register, and a check", async () => {
+  const { createHash } = await import("node:crypto"), { PDFDocument } = await import("pdf-lib"), { memoryBox } = await import("../box.mjs"), { setClock } = cruisesMod;
+  const sha = b => createHash("sha256").update(b).digest("hex"), HEX = /^[0-9a-f]{64}$/;
+  // the cruise "c-second" is running, with one low rating on board. A guest adds a comment in two alphabets and an emoji.
+  setClock("2026-12-09T09:00:00+01:00");
+  await guest("POST", "feedback", { rating: 5, topic: "Food and dining", text: "Спасибо, wonderful dinner 😀 ευχαριστώ", sid: "c-second", cid: "second-0003", day: 2, port: "Frankfurt" });
+  const deck = browser(), u = await boss("POST", "users", { name: "Purser", email: "purser@hq.co", role: "ship" });
+  await deck("POST", "login", { email: "purser@hq.co", password: u.body.code }); await deck("POST", "password", { current: u.body.code, next: "purser-password-77" });
+
+  // ---- making one
+  assert.equal((await guest("POST", "reports", { sid: "c-second", kind: "feedback" })).status, 401);
+  assert.equal((await guest("GET", "reports?sid=c-second")).status, 401);
+  assert.equal((await exec("POST", "reports", { sid: "no-such-cruise", kind: "feedback" })).status, 404);
+  const made = await exec("POST", "reports", { sid: "c-second", kind: "feedback" }); assert.equal(made.status, 201);
+  const r1 = made.body.report; assert.match(r1.number, /^TC-2026-\d{4}$/); assert.match(r1.fileHash, HEX); assert.match(r1.dataHash, HEX);
+  assert.equal(r1.kind, "feedback"); assert.equal(r1.cruise, "Rhine group, internal"); assert.ok(r1.bytes > 20000); assert.equal(new Date(r1.at).toISOString().slice(0, 16), "2026-12-09T08:00");
+
+  // ---- the file: a real PDF, and exactly the one whose fingerprint is in the register
+  const f1 = await exec("GET", `reports/${r1.id}/file`, undefined, { file: true }); assert.equal(f1.status, 200);
+  assert.equal(f1.headers.get("content-type"), "application/pdf"); assert.equal(f1.headers.get("content-disposition"), `attachment; filename="${r1.number}.pdf"`);
+  assert.equal(Buffer.from(f1.bytes.slice(0, 5)).toString(), "%PDF-"); assert.equal(f1.bytes.length, r1.bytes); assert.equal(sha(f1.bytes), r1.fileHash);
+  const doc = await PDFDocument.load(f1.bytes); assert.equal(doc.getTitle(), "Guest feedback report " + r1.number); assert.equal(doc.getAuthor(), "Kim"); assert.ok(doc.getPageCount() >= 1);
+
+  // ---- the check: the issued file is known, a file with one byte changed is not
+  const ok = await deck("POST", "reports/check", { hash: r1.fileHash }); assert.deepEqual(ok.body.match, { number: r1.number, kind: "feedback", cruise: "Rhine group, internal", by: "Kim", at: r1.at });
+  const bent = Uint8Array.from(f1.bytes); bent[bent.length - 20] ^= 1;
+  assert.equal((await deck("POST", "reports/check", { hash: sha(bent) })).body.match, null);
+  assert.equal((await deck("POST", "reports/check", { hash: "not a fingerprint" })).status, 400);
+  assert.equal((await guest("POST", "reports/check", { hash: r1.fileHash })).status, 401);
+
+  // ---- same data, a second report: its own number and file, the same data fingerprint. New data: a new data fingerprint.
+  const r2 = (await deck("POST", "reports", { sid: "c-second", kind: "feedback" })).body.report;
+  assert.notEqual(r2.number, r1.number); assert.notEqual(r2.fileHash, r1.fileHash); assert.equal(r2.dataHash, r1.dataHash); assert.equal(r2.by, "Purser");
+  await guest("POST", "feedback", { rating: 4, topic: "Excursions", text: "", sid: "c-second", cid: "second-0004" });
+  const r3 = (await deck("POST", "reports", { sid: "c-second", kind: "feedback" })).body.report; assert.notEqual(r3.dataHash, r1.dataHash);
+
+  // ---- insights reports are for the people who see Insights
+  assert.equal((await deck("POST", "reports", { sid: "c-second", kind: "insights" })).status, 403);
+  const ins = await exec("POST", "reports", { sid: "c-second", kind: "insights" }); assert.equal(ins.status, 201); const r4 = ins.body.report; assert.equal(r4.kind, "insights");
+  assert.equal((await deck("GET", `reports/${r4.id}/file`, undefined, { file: true })).status, 403);
+  const f4 = await exec("GET", `reports/${r4.id}/file`, undefined, { file: true }); assert.equal(sha(f4.bytes), r4.fileHash);
+  assert.equal((await PDFDocument.load(f4.bytes)).getTitle(), "Guest insights report " + r4.number);
+  // the register, newest first. The ship team sees the feedback reports only.
+  assert.deepEqual((await exec("GET", "reports?sid=c-second")).body.reports.map(r => r.number), [r4.number, r3.number, r2.number, r1.number]);
+  assert.deepEqual((await deck("GET", "reports?sid=c-second")).body.reports.map(r => r.number), [r3.number, r2.number, r1.number]);
+  assert.deepEqual((await exec("GET", "reports?sid=2026-12-05-test")).body.reports, []);
+  assert.ok((await boss("GET", "workspace")).body.activity.some(a => a.kind === "report" && a.detail.startsWith(r1.number + ", guest feedback")));
+
+  // ---- a cruise with nothing in it still gets a report, and a draft does not
+  assert.equal((await boss("PUT", "draft", { sid: "c-fourth", draft: { ...program("Fourth"), sid: "c-fourth", start: "2027-03-01" }, ver: 0 })).status, 200);
+  assert.equal((await boss("POST", "reports", { sid: "c-fourth", kind: "feedback" })).status, 404);
+  assert.equal((await boss("PUT", "program", { program: { ...program("Fourth"), sid: "c-fourth", start: "2027-03-01" }, base: 0 })).status, 200);
+  assert.equal((await boss("POST", "reports", { sid: "c-fourth", kind: "feedback" })).status, 201);
+  assert.equal((await exec("POST", "reports", { sid: "c-fourth", kind: "insights" })).status, 201);
+  assert.equal((await boss("DELETE", "cruises/c-fourth")).status, 200);
+
+  // ---- a stored file that no longer matches the register is not handed out
+  const shelf = memoryBox(); await shelf.set("rep/" + r2.id, bent.buffer);
+  assert.equal((await exec("GET", `reports/${r2.id}/file`, undefined, { file: true })).status, 500);
+  assert.equal((await exec("GET", "reports/999999/file", undefined, { file: true })).status, 404);
+  setClock("2026-12-05T12:00:00+01:00");
 });
 
 test("sign out ends the session", async () => {
