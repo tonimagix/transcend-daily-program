@@ -11,7 +11,7 @@ def ok(name, cond, extra=""):
     global ok_all; ok_all = ok_all and bool(cond); print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)[:300]) if (extra != "" and not cond) else ""))
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []
-    def page(w=390, h=844, at=None, sw="block", **kw):
+    def page(w=390, h=844, at="2026-12-08T09:05:00Z", sw="block", **kw):      # a day in the middle of the cruise, unless a check names another
         c = br.new_context(viewport={"width": w, "height": h}, service_workers=sw, **kw); pg = c.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append("blocked by the page rules: " + m.text[:200]) if ("Content Security Policy" in m.text or "Refused to" in m.text) else None)
         if at: pg.clock.install(time=at)

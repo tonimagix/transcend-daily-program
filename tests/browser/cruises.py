@@ -50,6 +50,7 @@ with sync_playwright() as p:
     ok("add a cruise: the first click only asks", "click again to add a cruise" in low("[data-c=addcruise]") and pg.locator(".mx.cruises tbody tr").count() == 1 and not sent, [low("[data-c=addcruise]"), sent])
     pg.click("[data-c=addcruise]"); pg.wait_for_timeout(900)
     ok("add a cruise: the second click opens a new, empty cruise as a draft", pg.locator(".mx.cruises tbody tr").count() == 2 and pg.input_value("#sfTitle") == "" and "not published yet" in low("#cwCruise"), txt("#cwCruise"))
+    ok("a new cruise comes with the standard swap: it starts at 12:00 PM and ends at 12:00 PM", pg.input_value("#sfFrom") == "12:00" and pg.input_value("#sfUntil") == "12:00", [pg.input_value("#sfFrom"), pg.input_value("#sfUntil")])
     two("[data-c=loadsample]"); nav("settings")
     pg.fill("#sfTitle", "Rhine in Spring"); pg.fill("#sfName", "Spring FAM, travel agents"); pg.fill("#sfStart", "2026-12-13"); pg.fill("#sfGuests", "60"); pg.fill("#sfFrom", "14:00"); pg.fill("#sfUntil", "10:00"); pg.wait_for_timeout(1900)
     opts = pg.locator("#cwCruise select option").all_inner_texts()
@@ -65,30 +66,30 @@ with sync_playwright() as p:
     ok("publish a coming cruise: the sheet says guests do not see it yet, and from when they will", "guests do not see this cruise yet" in sheet and "sun, dec 13, 2026, 2:00 pm" in sheet and "new cruise: 8 days" in sheet, sheet[:400])
     ok("publish a coming cruise: no warning when the dates do not overlap", "overlap" not in sheet and "yes, publish now" in sheet, sheet[-300:])
     pg.click("[data-c=publishgo]"); pg.wait_for_timeout(1500)
-    ok("publish a coming cruise: it says so", "guests see this cruise when its time comes" in low("#cwToast") and "PUT program" in sent, [low("#cwToast"), sent])
-    ok("the line at the top tells the truth about a cruise guests do not see yet", "guests see it when its time comes" in low("#cwNote") or "published" in low("#cwNote"), txt("#cwNote"))
+    ok("publish a coming cruise: it says from when guests see it", "guests see this cruise from sun, dec 13, 2:00 pm" in low("#cwToast") and "PUT program" in sent, [low("#cwToast"), sent])
+    ok("the line at the top tells the truth about a cruise guests do not see yet", "guests see it from sun, dec 13, 2:00 pm" in low("#cwNote") or low("#cwNote").startswith("published"), txt("#cwNote"))
     ok("the line at the top never says guests see this version", "guests see the version" not in low("#cwNote"), txt("#cwNote"))
     w = api("workspace"); L = {x["sid"]: x for x in w["cruises"]}
     ok("two cruises: each with its own times and state", L[MAGIC]["state"] == "running" and L[NEW]["state"] == "coming" and L[NEW]["kind"] == "published" and [L[NEW]["a"], L[NEW]["b"]] == ["2026-12-13T14:00", "2026-12-20T10:00"] and L[NEW]["name"] == "Spring FAM, travel agents", L)
     ok("guests keep the running cruise after the publish", api("program")["sid"] == MAGIC and w["live"] == MAGIC)
 
     # ---------- an overlap is pointed out before it goes live ----------
-    nav("settings"); pg.fill("#sfStart", "2026-12-12"); pg.wait_for_timeout(1900); pg.click("#cwPublish"); pg.wait_for_timeout(800)
+    nav("settings"); pg.fill("#sfStart", "2026-12-12"); pg.fill("#sfFrom", "11:00"); pg.wait_for_timeout(1900); pg.click("#cwPublish"); pg.wait_for_timeout(800)      # an hour before the running cruise ends
     ok("dates that overlap another cruise: the publish sheet points it out", "the dates overlap with" in low("#dlg") and "publish anyway" in low("#dlg"), low("#dlg")[:500])
     ok("with two cruises the publish sheet names the cruise it is about", "spring fam, travel agents" in low("#dlg"))
     ok("still coming: the sheet says guests do not see it yet", "guests do not see this cruise yet" in low("#dlg"))
     pg.click("#dlg [data-act=close] >> nth=-1"); pg.wait_for_timeout(600)
     # new dates can put a cruise in front of guests at once. The sheet says so before anything is live.
     pg.fill("#sfStart", "2026-12-07"); pg.wait_for_timeout(1900); pg.click("#cwPublish"); pg.wait_for_timeout(800)
-    ok("dates that make it the running cruise: the sheet says guests see it as soon as it is published", "with these dates guests see this cruise as soon as you publish" in low("#dlg"), low("#dlg")[:400])
+    ok("dates that make it the running cruise: the sheet says guests see it as soon as it is published", "with these dates this cruise is running, so guests see it as soon as you publish" in low("#dlg"), low("#dlg")[:400])
     pg.click("#dlg [data-act=close] >> nth=-1"); pg.wait_for_timeout(600); two("#cwDiscard")
     w = api("workspace?cruise=" + NEW); nav("settings")
-    ok("discard: the cruise is back to what was published", (w["draft"] or {}).get("draft") is None and pg.input_value("#sfStart") == "2026-12-13", [w["draft"], pg.input_value("#sfStart")])
+    ok("discard: the cruise is back to what was published", (w["draft"] or {}).get("draft") is None and pg.input_value("#sfStart") == "2026-12-13" and pg.input_value("#sfFrom") == "14:00", [w["draft"], pg.input_value("#sfStart"), pg.input_value("#sfFrom")])
 
     # and the other way round: dates that take the running cruise away from guests
     pg.select_option("#cwCruise select", MAGIC); pg.wait_for_timeout(1200); nav("settings")
     pg.fill("#sfStart", "2026-12-21"); pg.wait_for_timeout(1900); pg.click("#cwPublish"); pg.wait_for_timeout(800)
-    ok("dates that move the running cruise away: the sheet says guests no longer see it, and which cruise they see instead", "with these dates guests no longer see this cruise" in low("#dlg") and "they see spring fam, travel agents instead" in low("#dlg"), low("#dlg")[:400])
+    ok("dates that move the running cruise away: the sheet says guests no longer see it and get the welcome page", "with these dates guests no longer see this cruise. they see the welcome page instead" in low("#dlg"), low("#dlg")[:400])
     pg.click("#dlg [data-act=close] >> nth=-1"); pg.wait_for_timeout(600); two("#cwDiscard"); nav("settings")
     ok("discard: the running cruise has its dates back, and guests never saw a change", pg.input_value("#sfStart") == "2026-12-05" and api("program")["sid"] == MAGIC, pg.input_value("#sfStart"))
 

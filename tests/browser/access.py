@@ -35,6 +35,11 @@ with sync_playwright() as p:
             print("keyboard: focus inside sheet", inside, "| after Escape focus is on:", back)
             pg.keyboard.press("Tab"); ring = pg.evaluate("(() => { const e = document.activeElement, s = getComputedStyle(e); return [e.tagName, s.outlineStyle, s.outlineWidth]; })()"); print("keyboard: focus ring", ring)
         c.close()
+    # the welcome page: what a guest sees when no cruise is running (the server and the phone both stand on the day before the cruise)
+    for w, h, name in ((390, 844, "phone"), (1366, 768, "laptop")):
+        c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", has_touch=w < 700, is_mobile=w < 700); pg = c.new_page(); pg.request.get(B + "/__clock?at=2026-12-04T09:00:00Z"); pg.clock.install(time="2026-12-04T09:00:00Z")
+        pg.goto(B + "/"); pg.wait_for_function("!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(800)
+        print("welcome page on the", name + ":", pg.locator(".closedpg").count() == 1); axe(pg, name + ":welcome"); pg.request.get(B + "/__clock?at=2026-12-08T09:00:00%2B01:00"); c.close()
     # workspace
     c = br.new_context(viewport={"width": 1366, "height": 768}, service_workers="block"); pg = c.new_page()
     need = pg.request.get(B + "/api/setup").json().get("needed"); H = {"x-tc": "1", "origin": B, "content-type": "application/json"}
@@ -57,7 +62,8 @@ with sync_playwright() as p:
     sizes = {}; pg.on("response", lambda r: sizes.__setitem__(r.url.replace(B, ""), 0))
     def fin(ev): sizes[ev.get("requestId")] = ev.get("encodedDataLength", 0)
     cdp.on("Network.loadingFinished", fin)
-    pg.goto(B + "/"); pg.wait_for_timeout(2500); shown = pg.evaluate("window.__shown || -1")
+    # a moment in the middle of the cruise, the page with the most on it. The link with a shown moment is used, because a set clock would stop the browser's own measuring.
+    pg.goto(B + "/?as=2026-12-07T14:30"); pg.wait_for_timeout(2500); shown = pg.evaluate("window.__shown || -1")
     paint = pg.evaluate("(performance.getEntriesByType('paint').find(x => x.name === 'first-contentful-paint') || {}).startTime || 0")
     pg.wait_for_timeout(9000)
     res = pg.evaluate("performance.getEntriesByType('resource').map(r => [r.name.replace(location.origin, ''), r.transferSize, Math.round(r.responseEnd)])")

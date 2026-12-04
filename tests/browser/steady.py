@@ -58,28 +58,33 @@ with sync_playwright() as p:
     ok("a new program arriving shows on the page", "Changed by the team" in pg.inner_text("#glance"))
     c.close()
 
-    # ---------- always three days, also outside the sailing ----------
-    B4, AF = "Before sailing", "After sailing"
-    for label, at, want, head in (("day before the sailing", "2026-12-04T09:00:00Z", [f"Yesterday {B4}", f"Today {B4}", "Tomorrow Frankfurt"], "Your cruise begins tomorrow"),
-                                  ("a week before", "2026-11-28T09:00:00Z", [f"Yesterday {B4}", f"Today {B4}", f"Tomorrow {B4}"], "Your cruise begins in 7 days"),
+    # ---------- a cruise shows only between its start and its end. Outside of that: the welcome page, nothing of the cruise ----------
+    B4, AF = "Before sailing", "After sailing"; rq = p.request.new_context()
+    server_at = lambda at: rq.get(B + "/__clock?at=" + at)          # the server and the phone stand at the same moment, as they do on board
+    for label, at, want, head in (("day before the cruise", "2026-12-04T09:00:00Z", None, "Your daily program opens Saturday, December 5 at 12:00 PM."),
+                                  ("a week before", "2026-11-28T09:00:00Z", None, "Your daily program opens Saturday, December 5 at 12:00 PM."),
+                                  ("first day, half an hour before the cruise starts", "2026-12-05T10:30:00Z", None, "Your daily program opens today at 12:00 PM."),
                                   ("first day", "2026-12-05T13:00:00Z", [f"Yesterday {B4}", "Today Frankfurt", "Tomorrow Aschaffenburg"], "Today in Frankfurt"),
                                   ("last day", "2026-12-12T08:00:00Z", ["Yesterday Erlangen", "Today Nürnberg", f"Tomorrow {AF}"], "Today in Nürnberg"),
-                                  ("after the sailing", "2026-12-20T09:00:00Z", [f"Yesterday {AF}", f"Today {AF}", f"Tomorrow {AF}"], "Thank you for sailing with us")):
-        c, pg = page(has_touch=True, is_mobile=True, at=at); load(pg); s = pg.evaluate(strip); h1 = " ".join(pg.inner_text("#dayTitle h1").split())
-        ok(f"{label}: yesterday, today and tomorrow are there, today is open", s == want and h1 == head and pg.evaluate("document.querySelector('#track .day.today').getAttribute('aria-selected')") == "true", [s, h1])
-        if label == "day before the sailing":
-            pg.screenshot(path=SH + "day-before.png")
-            ok("day before: the page says when and where the cruise begins", "Your cruise begins Saturday, December 5 in Frankfurt." in pg.inner_text("#dayBody") and pg.evaluate("document.querySelectorAll('#stack > .brand').length") == 1 and pg.evaluate("document.querySelector('.band').hidden"))
-            pg.tap("#track .day:nth-child(1)"); pg.wait_for_timeout(900); ok("day before: yesterday opens too", " ".join(pg.inner_text("#dayTitle h1").split()) == "Before your cruise")
-            pg.tap("#track .day:nth-child(2)"); pg.wait_for_timeout(900); pg.tap('#dayBody [data-act="day"]'); pg.wait_for_timeout(1100)
-            ok("day before: 'See tomorrow's program' opens the first day", "Tomorrow in Frankfurt" in " ".join(pg.inner_text("#dayTitle h1").split()) and pg.locator("#dayBody .row").count() > 3)
-            pg.tap('#tabs [data-t="feedback"]'); pg.wait_for_timeout(500); pg.tap(".stars button:nth-child(5)"); pg.tap('.opts button >> nth=0'); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(700)
-            ok("day before: a rating can still be sent", pg.locator("#fbState").count() == 1)
+                                  ("last day, half an hour after the cruise has ended", "2026-12-12T11:30:00Z", None, "Your daily program opens when your cruise begins."),
+                                  ("a week after", "2026-12-20T09:00:00Z", None, "Your daily program opens when your cruise begins.")):
+        server_at(at); c, pg = page(has_touch=True, is_mobile=True, at=at); load(pg)
+        if want is None:
+            body = pg.inner_text("#app"); pg.screenshot(path=SH + "welcome-" + label.split(",")[0].replace(" ", "-") + ".png")
+            ok(f"{label}: the welcome page, and when the daily program opens", " ".join(pg.inner_text(".closedpg h1").split()) == "Welcome on board" and " ".join(pg.inner_text(".closedpg p").split()) == head, pg.inner_text(".closedpg"))
+            ok(f"{label}: no day, no event, no port and no cruise name on the page", pg.locator("#track, #dayBody, .row, .nowband").count() == 0 and not any(w in body for w in ("Frankfurt", "Nürnberg", "Wertheim", "Christmas", "Magic")), body[:300])
+            ok(f"{label}: no way to the itinerary, the feedback page or any other page", pg.evaluate("getComputedStyle(document.querySelector('#tabs')).display") == "none" and pg.evaluate("['route','feedback','health'].every(k => document.getElementById('p-' + k).hidden)"))
+            pg.goto(B + "/#route"); pg.wait_for_timeout(900)
+            ok(f"{label}: an old link to the itinerary lands on the welcome page too", pg.locator(".closedpg").count() == 1 and pg.evaluate("document.getElementById('p-route').hidden"))
+            ok(f"{label}: the legal pages are still there", pg.locator("footer.legal button").count() == 3)
+        else:
+            s = pg.evaluate(strip); h1 = " ".join(pg.inner_text("#dayTitle h1").split())
+            ok(f"{label}: yesterday, today and tomorrow are there, today is open", s == want and h1 == head and pg.evaluate("document.querySelector('#track .day.today').getAttribute('aria-selected')") == "true", [s, h1])
         if label == "last day":
             pg.tap("#track .day:nth-child(3)"); pg.wait_for_timeout(900); b = pg.inner_text("#dayBody")
             ok("last day: tomorrow says when the cruise ends and asks for feedback", "Your cruise ends Saturday, December 12 in Nürnberg." in b and "SHARE YOUR FEEDBACK" in b.upper() and "SEE TODAY'S PROGRAM" in b.upper())
-        if label == "after the sailing": ok("after the sailing: no day of the program can be reached", pg.locator("#dayBody .row").count() == 0 and pg.locator('#dayBody [data-act="day"]').count() == 0)
         c.close()
+    server_at("2026-12-08T09:00:00%2B01:00")
 
     # ---------- motion: things arrive, then everything stands still and is fully there ----------
     moving = "document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity && a.playState === 'running').length"

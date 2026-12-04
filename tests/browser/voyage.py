@@ -13,6 +13,8 @@ src = open(os.path.join(ROOT, "site", "program.js"), encoding="utf-8").read()
 P = json.loads(re.sub(r"^\s*/\*.*?\*/\s*", "", src, flags=re.S).replace("window.TC_PROGRAM =", "", 1).strip().rstrip(";"))
 start = datetime.date.fromisoformat(P["start"]); days = P["days"]; N = len(days)
 mins = lambda t: int(t[:2]) * 60 + int(t[3:])
+# Guests see the cruise only between its start and its end, to the minute (ship time).
+OPEN_A = P["start"] + "T" + (P.get("from") or "00:00"); OPEN_B = (start + datetime.timedelta(days=N - 1)).isoformat() + "T" + (P.get("until") or "23:59")
 def end_of(e):
     if not e.get("e"): return mins(e["t"]) + 45
     en = mins(e["e"]); return en + 1440 if en <= mins(e["t"]) else en
@@ -48,6 +50,13 @@ with sync_playwright() as p:
         for hm in (MOMENTS if 0 <= i < N else ["09:00", "21:30"]):
             m = mins(hm); where = f"{day:%a %b %d} {fmt(hm)}"; load(day, hm); seen += 1
             t = words(where)
+            moment = f"{day.isoformat()}T{hm}"
+            if not (OPEN_A <= moment <= OPEN_B):
+                # the cruise has not begun or is over: the welcome page, and nothing of the cruise on it
+                line = (f"Your daily program opens {'today' if day == start else f'{start:%A}, {start:%B} {start.day}'} at {fmt(OPEN_A[11:])}." if moment < OPEN_A else "Your daily program opens when your cruise begins.")
+                ok(f"{where}: no cruise is running, so the welcome page shows", pg.evaluate("document.documentElement.classList.contains('closed')") and " ".join(pg.inner_text(".closedpg h1").split()) == "Welcome on board" and " ".join(pg.inner_text(".closedpg p").split()) == line, t[:200])
+                ok(f"{where}: nothing of the cruise is on the page", pg.locator("#track, #dayBody, .row, .nowband").count() == 0 and pg.evaluate("getComputedStyle(document.querySelector('#tabs')).display") == "none" and not any(d["port"] in t for d in days) and P["title"] not in t, t[:200])
+                continue
             strip = pg.evaluate("[...document.querySelectorAll('#track .day')].map(d => [d.classList.contains('today'), d.innerText.replace(/\\s+/g, ' ').trim()])")
             want = [(day + datetime.timedelta(days=k)).day for k in (-1, 0, 1)]
             ok(f"{where}: three days at the top, yesterday, today and tomorrow", len(strip) == 3 and [int((re.search(r"(\d{1,2})", s[1]) or re.match("(0)", "0")).group(1)) for s in strip] == want and [s[0] for s in strip] == [False, True, False], strip)
@@ -96,8 +105,6 @@ with sync_playwright() as p:
                     pg.click('#tabs [data-t="health"]'); pg.wait_for_timeout(350); words(f"{where}, health")
                 if hm == "20:20" and i in (0, 3, 6):
                     pg.screenshot(path=SHOTS + f"voyage_day{i + 1}_evening.png", full_page=True)
-            else:
-                ok(f"{where}: outside the sailing the page says so and shows no schedule", pg.locator("#dayBody .offday").count() == 1 and pg.locator("#dayBody .nowband").count() == 0 and pg.locator("#dayBody ol li").count() == 0 and ("cruise" in t.lower()), t[:200])
     ok("no script errors during the whole walk", not errs, errs[:3])
     br.close()
 print(f"{seen} moments of the sailing walked, {len(fails)} problems")

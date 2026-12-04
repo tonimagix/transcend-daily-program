@@ -325,6 +325,8 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .mx.cruises td,.mx.reg td{font-family:var(--sans);font-size:15.5px;width:auto}
 .mx.cruises tr.cur th,.mx.sail tr.cur th{box-shadow:inset 3px 0 0 var(--navy);padding-left:14px}
 .mx.cruises td[data-l="From"],.mx.cruises td[data-l="To"]{white-space:nowrap}
+.mx.cruises td.r{white-space:nowrap}
+.mx.cruises td.r .cw-link+.cw-link,.mx.cruises td.r .cw-link+.caps{margin-left:20px}
 .mx.cruises td small,.mx.sail td small{display:block;font-family:var(--sans);font-size:12.5px;color:var(--grey);margin-top:2px;letter-spacing:0}
 .mx.sail td small.up{color:#256B4C}
 .mx.sail td small.dn{color:#8C2417}
