@@ -119,6 +119,15 @@ export default async (req, context) => {
     }
     const src = A.sha((context && context.ip ? context.ip : "") + (process.env.TC_SALT || "tc")).slice(0, 16);
 
+    // TEMPORARY, preview deploys only, never merged: runs the real city function against the AI gateway.
+    if (path === "selftest-7f3k9q" && m === "GET" && context && context.deploy && context.deploy.context === "deploy-preview") {
+      const out = [];
+      for (const [port, country, titles] of [["Amsterdam", "Netherlands", ["Canal houses at dusk", "Royal Palace", "A parked bicycle", "Rijksmuseum seen from Museumplein"]], ["Bamberg", "Germany", []], ["Kitzingen", "Germany", ["Old Main bridge", "Falterturm tower"]]]) {
+        const t0 = Date.now(); let r; try { r = await writeCity(port, country, titles); } catch (e) { r = { error: String(e && e.message) }; }
+        out.push({ port, ms: Date.now() - t0, r });
+      }
+      return json({ out });
+    }
     /* ---------- open to everyone ---------- */
     if (path === "program" && m === "GET") {
       const p = await latest();
