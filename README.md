@@ -59,6 +59,18 @@ A small "Preview" label says so, tap it to hide it. Nothing is counted in Insigh
 
 The pop-up never shows inside the installed app. It also stays away once the phone reports the install, once the app has been opened from its icon (`?app=1`), or once the guest answers "Done, it is on my phone".
 
+### Weak Wi-Fi
+
+A river ship loses its connection in locks and under bridges. The app is built for that.
+
+- The app keeps asking for the newest program: every 90 seconds, when it comes back to the front, when the phone is online again. A failed first try does not stop it.
+- A rating is written down on the phone first and stays there until the server confirms it. The guest is told when it is waiting. Each rating carries a random number, so it is stored once even if it arrives twice.
+- `site/sw.js` saves the first screen (page, sailing, fonts, logo) when the app is first opened, and each photo when it is first shown. If the network does not answer within 3.5 seconds, the saved page opens.
+- A photo that does not arrive is replaced by the brand image and fetched again on the next look.
+- A port typed as Nuremberg or Wuerzburg is the same port, with the same photo and city page: `SAME` in `site/index.html`.
+
+Works on iPhones with iOS 15.4 or newer and on any Android phone with a current browser.
+
 ### A new version
 
 The server sends the deploy id with the program. An open app that sees a new id reloads itself once, at a quiet moment: no sheet open, nobody typing, no rating half written, nothing unsaved in the workspace.
@@ -76,6 +88,15 @@ Devices where the team has signed in are left out, and so are browsers that ask 
 3. After the second confirmation the program is stored as a new version, with who and when.
 4. Guest phones ask for the newest version when the app opens, when it comes back to the front, and every 90 seconds.
 5. If a colleague published in the meantime, the review opens again against their version.
+
+## Protection
+
+- The access level is checked on the server for every request. The browser is never trusted.
+- `netlify.toml` sends a content security policy: the app loads only its own files and talks only to its own server.
+- Two people saving the draft or pressing Publish in the same instant: the database accepts one, the other is told.
+- Sign in: 8 wrong tries for one email from one place lock that place for 15 minutes. A stranger guessing from elsewhere cannot lock a colleague out that way.
+- Guest comments are plain text everywhere. In the spreadsheet download, a comment that starts like a formula gets a leading apostrophe.
+- A change typed just before the tab is closed is still saved.
 
 ## A steady screen
 

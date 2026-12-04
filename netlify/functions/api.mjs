@@ -22,13 +22,16 @@ const slug = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLow
 async function body(req) {
   const t = await req.text();
   if (t.length > 600000) throw Object.assign(new Error("too large"), { status: 413 });
-  try { return t ? JSON.parse(t) : {}; } catch { return {}; }
+  try { const b = t ? JSON.parse(t) : {}; return b && typeof b === "object" && !Array.isArray(b) ? b : {}; } catch { return {}; }
 }
+// A photo is named by a short key from the app's own list. Nothing else can be stored there.
+const imgKey = v => String(v ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+const sameHost = (origin, host) => { try { return new URL(origin).host === host; } catch { return false; } };
 // Only what the app understands is kept. Anything else in the request is dropped.
 function cleanProgram(p) {
   if (!p || !Array.isArray(p.days) || !p.days.length || p.days.length > 40) return null;
   const days = p.days.map(d => ({
-    port: str(d && d.port, 60), country: str(d && d.country, 60), img: str(d && d.img, 40),
+    port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img),
     arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
     note: str(d && d.note, 400), ...(str(d && d.by, 60) ? { by: str(d.by, 60) } : {}),
     events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({
@@ -56,7 +59,7 @@ export default async (req, context) => {
     if (m !== "GET" && m !== "HEAD") {
       const origin = req.headers.get("origin");
       // Usage counts are sent as the page closes, by a browser beacon that cannot carry our header. They are checked by origin only.
-      if ((req.headers.get("x-tc") !== "1" && path !== "track") || (origin && new URL(origin).host !== url.host)) return fail(403, "This request did not come from the app.");
+      if ((req.headers.get("x-tc") !== "1" && path !== "track") || (origin && !sameHost(origin, url.host))) return fail(403, "This request did not come from the app.");
     }
     const src = A.sha((context && context.ip ? context.ip : "") + (process.env.TC_SALT || "tc")).slice(0, 16);
 
@@ -72,9 +75,10 @@ export default async (req, context) => {
       if (!Number.isFinite(rating) || rating < (kind === "rating" ? 1 : 0) || rating > (kind === "rating" ? 5 : 10)) return fail(400, "That rating is not valid.");
       if ((await one(`SELECT count(*)::int AS n FROM feedback WHERE src = $1 AND created_at > now() - interval '1 hour'`, [src])).n >= 300)   // a whole ship shares one address, so the limit is generous
         return fail(429, "Thank you. Please try again a little later.");
-      const p = await latest(), day = Math.round(+b.day);
-      await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [slug(b.sid) || (p ? p.sid : ""), kind, rating, str(b.topic, 60), str(b.text, 2000), Number.isFinite(day) && day > 0 && day < 60 ? day : null, str(b.port, 60), src]);
+      const p = await latest(), day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : null;
+      // A phone on weak Wi-Fi may send the same rating twice. The number it carries makes sure it is stored once.
+      await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src, cid) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (cid) WHERE cid IS NOT NULL DO NOTHING`,
+        [slug(b.sid) || (p ? p.sid : ""), kind, rating, str(b.topic, 60), str(b.text, 2000), Number.isFinite(day) && day > 0 && day < 60 ? day : null, str(b.port, 60), src, cid]);
       return json({ ok: true }, 201);
     }
 
@@ -107,9 +111,11 @@ export default async (req, context) => {
     }
     if (path === "login" && m === "POST") {
       const b = await body(req), email = str(b.email, 200).toLowerCase(), wrong = "That email or password is not right.";
-      const tries = await one(`SELECT count(*) FILTER (WHERE email = $1)::int AS e, count(*) FILTER (WHERE src = $2)::int AS s
+      // Three limits in 15 minutes: 8 wrong tries for one email from one place, 30 from one place in total, 40 for one email from everywhere.
+      // The first is the one a person meets. Because it counts per place, a stranger guessing from somewhere else cannot lock a colleague out after 8 tries.
+      const tries = await one(`SELECT count(*) FILTER (WHERE email = $1 AND src = $2)::int AS es, count(*) FILTER (WHERE email = $1)::int AS e, count(*) FILTER (WHERE src = $2)::int AS s
                                FROM login_attempts WHERE NOT ok AND at > now() - interval '15 minutes'`, [email, src]);
-      if (tries.e >= 8 || tries.s >= 30) return fail(429, "Too many tries. Wait 15 minutes, then try again.");
+      if (tries.es >= 8 || tries.s >= 30 || tries.e >= 40) return fail(429, "Too many tries. Wait 15 minutes, then try again.");
       const u = await one(`SELECT id, email, name, role, pass, must_change AS "mustChange" FROM users WHERE email = $1 AND active`, [email]);
       // The check runs even when the email is unknown, so the answer takes the same time either way.
       const ok = await A.checkPassword(String(b.password ?? ""), u ? u.pass : "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=") && !!u;
@@ -151,19 +157,21 @@ export default async (req, context) => {
     }
     if (path === "draft" && m === "PUT") {
       if (!editor) return fail(403, "Your access level cannot change the program.");
-      const b = await body(req), cur = await one(`SELECT ver, updated_name AS "by" FROM drafts WHERE id = 1`);
-      if (Number(b.ver) !== Number(cur.ver)) return fail(409, `${cur.by || "Someone"} changed the draft a moment ago.`, { ver: Number(cur.ver) });
-      const draft = b.draft === null ? null : cleanDraft(b.draft);
-      const r = await one(`UPDATE drafts SET draft = $1, ver = ver + 1, updated_name = $2, updated_at = now() WHERE id = 1 RETURNING ver`, [draft === null ? null : JSON.stringify(draft), me.name]);
+      const b = await body(req), draft = b.draft === null ? null : cleanDraft(b.draft), ver = Number(b.ver);
+      // The check and the save are one step in the database, so two saves in the same instant cannot both win.
+      const r = Number.isSafeInteger(ver) ? await one(`UPDATE drafts SET draft = $1, ver = ver + 1, updated_name = $2, updated_at = now() WHERE id = 1 AND ver = $3 RETURNING ver`, [draft === null ? null : JSON.stringify(draft), me.name, ver]) : null;
+      if (!r) { const cur = await one(`SELECT ver, updated_name AS "by" FROM drafts WHERE id = 1`); return fail(409, `${cur.by || "Someone"} changed the draft a moment ago.`, { ver: Number(cur.ver) }); }
       return json({ ver: Number(r.ver) });
     }
     if (path === "program" && m === "PUT") {
       if (!editor) return fail(403, "Your access level cannot publish.");
       const b = await body(req), p = cleanProgram(b.program), cur = await latest(), curVer = cur ? Number(cur.ver) : 0;
       if (!p) return fail(400, "The program is not complete. Every day needs a port, and every event needs a title and a start time.");
-      if (Number(b.base) !== curVer) return fail(409, `${cur ? cur.by || "Someone" : "Someone"} published a newer version while you were editing.`, { ver: curVer, by: cur ? cur.by : "", at: cur ? new Date(cur.at).getTime() : null });
-      const row = await one(`INSERT INTO programs (sid, program, published_by, published_name, summary) VALUES ($1, $2, $3, $4, $5) RETURNING ver, published_at AS "at"`,
-        [p.sid, JSON.stringify(p), me.id, me.name, str(b.summary, 400)]);
+      const newer = c => fail(409, `${c ? c.by || "Someone" : "Someone"} published a newer version while you were editing.`, { ver: c ? Number(c.ver) : 0, by: c ? c.by : "", at: c ? new Date(c.at).getTime() : null });
+      if (Number(b.base) !== curVer) return newer(cur);
+      // Two people pressing Publish in the same instant: the database accepts one publish per earlier version, the other person is told.
+      let row; try { row = await one(`INSERT INTO programs (sid, program, published_by, published_name, summary, base) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ver, published_at AS "at"`,
+        [p.sid, JSON.stringify(p), me.id, me.name, str(b.summary, 400), curVer]); } catch (e) { if (e && e.code === "23505") return newer(await latest()); throw e; }
       await q(`UPDATE drafts SET draft = NULL, ver = ver + 1, updated_name = $1, updated_at = now() WHERE id = 1`, [me.name]);
       await log(me.name, "published", str(b.summary, 400) || "Program published");
       return json({ ver: Number(row.ver), program: p, publishedBy: me.name, publishedAt: new Date(row.at).getTime() });
@@ -173,7 +181,7 @@ export default async (req, context) => {
       const rows = await q(`SELECT * FROM feedback WHERE sid = $1 ORDER BY created_at DESC LIMIT 3000`, [sid]);
       return json({ sid, feedback: rows.map(fbRow) });
     }
-    const fbId = /^feedback\/(\d+)$/.exec(path);
+    const fbId = /^feedback\/(\d{1,15})$/.exec(path);
     if (fbId && m === "PATCH") {
       if (!editor) return fail(403, "Your access level cannot change follow ups.");
       const b = await body(req), done = b.handled !== false;
@@ -214,7 +222,7 @@ export default async (req, context) => {
     }
 
     /* ---------- management and admin: the team ---------- */
-    if (path === "users" || /^users\/\d+$/.test(path)) {
+    if (path === "users" || /^users\/\d{1,15}$/.test(path)) {
       if (!can("management", "admin")) return fail(403, "Only management can change the team.");
       const list = async () => (await q(`SELECT id, email, name, role, active, must_change AS "mustChange", last_login AS "lastLogin" FROM users ORDER BY active DESC, role, name`))
         .map(u => ({ ...u, id: String(u.id), lastLogin: u.lastLogin ? new Date(u.lastLogin).getTime() : null }));
@@ -270,7 +278,7 @@ function cleanDraft(p) {
   const g = Math.round(+p.guests);
   return { sid: slug(p.sid), title: str(p.title, 120), start: ISO.test(p.start || "") ? p.start : null,
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), ...(Number.isFinite(+p.rev) ? { rev: +p.rev } : {}),
-    days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: str(d && d.img, 40), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
+    days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
       note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}),
       events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({ id: str(e && e.id, 40) || "e" + i, t: time(e && e.t), e: time(e && e.e), title: str(e && e.title, 120), venue: str(e && e.venue, 80), cat: CATS.includes(e && e.cat) ? e.cat : "ship", note: str(e && e.note, 300) })) })) };
 }

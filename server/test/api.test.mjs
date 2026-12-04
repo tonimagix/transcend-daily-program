@@ -151,6 +151,42 @@ test("usage counts: sent without a login, read by the admin only", async () => {
   assert.deepEqual(r.cities, [{ name: "Bamberg", n: 1, devices: 1 }]);
   assert.deepEqual(r.events[0], { name: "Lunch", n: 2, devices: 2 }); assert.equal(r.days.length, 2); assert.equal(r.tabs[0].name, "health"); assert.equal(r.install.shown, 1); assert.equal(r.forms.laptop, 1);
 });
+test("release review: the rules a careful reviewer checks", async () => {
+  // input that is not what the app sends is refused, never a server error
+  const raw = (method, p, body, headers = {}) => api(new Request("https://app.test/api/" + p, { method, headers: { "content-type": "application/json", "x-tc": "1", ...headers }, body }), { ip: "10.0.0.9" });
+  assert.equal((await raw("POST", "feedback", "{}", { origin: "null" })).status, 403);              // a page inside a sandbox
+  assert.equal((await raw("POST", "feedback", "{}", { origin: "not a url" })).status, 403);
+  assert.equal((await raw("POST", "feedback", "null")).status, 400);
+  assert.equal((await raw("POST", "feedback", "[1,2]")).status, 400);
+  assert.equal((await raw("POST", "login", "\"x\"")).status, 401);
+  const two = browser(); assert.equal((await two("POST", "login", { email: "carmen@hq.co", password: "carmens-password-1" })).status, 200);   // a second editor
+  assert.equal((await two("PATCH", "feedback/99999999999999999999999", { note: "x" })).status, 404);
+  assert.equal((await boss("PATCH", "users/99999999999999999999999", { name: "x" })).status, 404);
+  // a rating sent twice by a phone on weak Wi-Fi is stored once
+  const n0 = (await exec("GET", "feedback")).body.feedback.length, twice = { rating: 4, topic: "Excursions", text: "Sent twice", day: 1, sid: "2026-12-05-test", cid: "0b7a51c2-aaaa-4bbb-8ccc-1234567890ab" };
+  assert.equal((await guest("POST", "feedback", twice)).status, 201); assert.equal((await guest("POST", "feedback", twice)).status, 201);
+  assert.equal((await exec("GET", "feedback")).body.feedback.length, n0 + 1);
+  assert.equal((await guest("POST", "feedback", { ...twice, cid: "<script>" })).status, 201);       // a bad id is dropped, the rating is kept
+  assert.equal((await exec("GET", "feedback")).body.feedback.length, n0 + 2);
+  // a photo key can only be a short name from the app's list
+  const v0 = (await two("GET", "workspace")).body, odd = program("Odd photo"); odd.days[0].img = '"><img src=x onerror=alert(1)>';
+  const dv = (await two("PUT", "draft", { draft: odd, ver: v0.draft.ver })).body.ver;
+  assert.equal((await two("GET", "workspace")).body.draft.draft.days[0].img, "imgsrcxonerroralert1");
+  // two saves of the draft in the same instant: one wins, the other is told
+  const both = await Promise.all([two("PUT", "draft", { draft: program("A"), ver: dv }), boss("PUT", "draft", { draft: program("B"), ver: dv })]);
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await two("PUT", "draft", { draft: program("C"), ver: "abc" })).status, 409);
+  // two publishes in the same instant: one wins, the other is told who was first
+  const base = (await two("GET", "workspace")).body.ver, pubs = await Promise.all([two("PUT", "program", { program: program("Same instant 1"), base }), boss("PUT", "program", { program: program("Same instant 2"), base })]);
+  assert.deepEqual(pubs.map(r => r.status).sort(), [200, 409]);
+  const won = pubs.find(r => r.status === 200), lost = pubs.find(r => r.status === 409); assert.equal(lost.body.ver, won.body.ver); assert.ok(lost.body.by);
+  assert.equal((await guest("GET", "program")).body.program.title, won.body.program.title);
+  assert.equal((await boss("PUT", "program", { program: program("Live two"), base: won.body.ver })).status, 200);   // and the next publish works as always
+  // a stranger guessing from somewhere else cannot lock a colleague out after 8 tries
+  const far = browser(); for (let i = 0; i < 9; i++) await far("POST", "login", { email: "carmen@hq.co", password: "guess" + i }, { ip: "203.0.113.5" });
+  assert.equal((await far("POST", "login", { email: "carmen@hq.co", password: "carmens-password-1" }, { ip: "203.0.113.5" })).status, 429);   // the stranger's place is blocked
+  assert.equal((await browser()("POST", "login", { email: "carmen@hq.co", password: "carmens-password-1" }, { ip: "10.0.0.77" })).status, 200);   // Carmen, from the ship, is not
+});
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);
 });

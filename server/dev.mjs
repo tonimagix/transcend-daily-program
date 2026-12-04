@@ -15,6 +15,9 @@ process.env.TC_SETUP_CODE = process.env.TC_SETUP_CODE || "LOCAL-SETUP";
 const api = (await import("../netlify/functions/api.mjs")).default;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const port = +process.env.PORT || 8765;
+// The same protection headers the live site sends, read from netlify.toml, so the tests run under the same rules.
+const toml = await readFile(path.join(root, "netlify.toml"), "utf8"), SAFE = {};
+for (const m of (toml.split('for = "/*"')[1] || "").matchAll(/^\s*([A-Za-z-]+)\s*=\s*"(.*)"\s*$/gm)) if (m[1] !== "Strict-Transport-Security") SAFE[m[1].toLowerCase()] = m[2];
 
 http.createServer(async (rq, rs) => {
   try {
@@ -30,11 +33,11 @@ http.createServer(async (rq, rs) => {
     const data = await readFile(file), type = TYPES[path.extname(file)] || "application/octet-stream";
     /* Netlify sends text files compressed. The local server does the same, so loading times measured here are honest. */
     const zip = /html|javascript|css|json/.test(type) && /\bgzip\b/.test(rq.headers["accept-encoding"] || "");
-    rs.writeHead(200, { "content-type": type, "cache-control": "no-store", ...(zip ? { "content-encoding": "gzip" } : {}) }); rs.end(zip ? gzipSync(data) : data);
+    rs.writeHead(200, { ...SAFE, "content-type": type, "cache-control": "no-store", ...(zip ? { "content-encoding": "gzip" } : {}) }); rs.end(zip ? gzipSync(data) : data);
   } catch (e) {
     // Like Netlify: an address that does not exist gets site/404.html, which sends the guest to the daily program.
     if (e.code !== "ENOENT" && e.code !== "EISDIR") { rs.writeHead(500); rs.end(); return; }
     const page = await readFile(path.join(root, "site", "404.html")).catch(() => null);
-    rs.writeHead(404, page ? { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } : {}); rs.end(page || undefined);
+    rs.writeHead(404, page ? { ...SAFE, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } : {}); rs.end(page || undefined);
   }
 }).listen(port, () => console.log(`Local app on http://localhost:${port}  (setup code: ${process.env.TC_SETUP_CODE})`));
