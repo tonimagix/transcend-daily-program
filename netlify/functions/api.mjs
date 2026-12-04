@@ -193,6 +193,20 @@ export default async (req, context) => {
     const src = A.sha((context && context.ip ? context.ip : "") + (process.env.TC_SALT || "tc")).slice(0, 16);
     const bx = box(context);
 
+    // TEMPORARY, never merged. Works on preview deploys only, and only until the time below (45 minutes after it was written).
+    // Moves what waits on the preview's own shelf into the preview's own copy of the database, and says what it found.
+    if (path === "selfcheck-q7m2x9" && m === "GET" && context && context.deploy && context.deploy.context === "deploy-preview" && Date.now() < 1796390299562) {
+      const out = { t0: Date.now() };
+      try { out.before = { fb: (await waiting(bx, "fb", 1000)).length, ev: (await waiting(bx, "ev", 1000)).length }; } catch (e) { out.listError = String(e && e.message); }
+      try { out.movedRatings = await moveRatings(bx); } catch (e) { out.ratingsError = String(e && e.message) + " " + String(e && e.code); }
+      try { out.movedCounts = await moveCounts(bx); } catch (e) { out.countsError = String(e && e.message) + " " + String(e && e.code); }
+      try { out.after = { fb: (await waiting(bx, "fb", 1000)).length, ev: (await waiting(bx, "ev", 1000)).length, bad: (await bx.list({ prefix: "bad/" })).blobs.length }; } catch (e) { out.listError2 = String(e && e.message); }
+      try { out.db = { ratings: (await q(`SELECT rating, kind, topic, cid, created_at FROM feedback WHERE sid = 'selfcheck' ORDER BY id`)).map(r => [r.rating, r.kind, r.topic, r.cid, new Date(r.created_at).getTime()]),
+        counts: (await q(`SELECT kind, name, device, bid IS NOT NULL AS has_bid, seq FROM events WHERE sid = 'selfcheck' ORDER BY id`)).map(r => [r.kind, r.name, r.device, r.has_bid, r.seq]) }; } catch (e) { out.dbError = String(e && e.message); }
+      try { const cur = await bx.get("current", { type: "json" }); out.current = cur ? { ver: cur.ver, sid: cur.sid, days: cur.program ? cur.program.days.length : null } : null; out.stamp = await bx.get("stamp"); } catch (e) { out.shelfError = String(e && e.message); }
+      out.ms = Date.now() - out.t0;
+      return json(out);
+    }
     /* ---------- open to everyone ---------- */
     if (path === "program" && m === "GET") {
       // Guests' phones ask often. The answer comes from the shelf, so the database sleeps, and it is kept at the edge for 30 seconds on top.
