@@ -50,6 +50,8 @@ with sync_playwright() as p:
     c.route("**/api/city", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(AI)))
     pg.reload(); pg.wait_for_selector("body.crewmode", timeout=9000); pg.wait_for_timeout(900)
     ok("AI switched on: the button says so", "ask the ai again" in pg.inner_text(".cw-city [data-c=cityai]").lower(), pg.inner_text(".cw-city [data-c=cityai]"))
+    pg.click(".cw-city [data-c=cityai]"); pg.wait_for_timeout(300)
+    ok("a page is already there: the first click only asks, because the AI would replace it", "click again to replace this page" in pg.inner_text(".cw-city [data-c=cityai]").lower() and "Done" not in pg.inner_text("#cwToast"), pg.inner_text(".cw-city [data-c=cityai]"))
     pg.click(".cw-city [data-c=cityai]"); until(pg, "/Done/.test(document.getElementById('cwToast').textContent)"); pg.wait_for_timeout(300)
     srcs = pg.evaluate("[...document.querySelectorAll('.shots .shot.on')].map(b => b.dataset.src.match(/City_(\\d)/)[1]).join()")
     ok("AI: the photos it chose are selected, in its order", srcs == "2,1,7,6", srcs)       # pick [1,0,3,2] of the six that passed (1, 2, 6, 7, 8, 9): 2, 1, 7, 6

@@ -50,12 +50,12 @@ async def main():
         await m.click("#dlg .btn.out"); await m.wait_for_timeout(600)
         # team
         await m.click("[data-c=nav][data-s=team]"); await m.wait_for_timeout(900)
-        await m.fill("#uName","Simona"); await m.fill("#uEmail","simona@transcend.test"); await m.select_option("#uRole","ship"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(1500)
+        await m.fill("#uName","Simona"); await m.fill("#uEmail","simona@transcend.test"); await m.select_option("#uRole","ship"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(250); await m.click("[data-c=uadd]"); await m.wait_for_timeout(1500)
         code_ship = (await m.inner_text(".cw-code")).strip(); ok("team: one-time code for the ship login", re.match(r"^[A-Z2-9]{4}-[A-Z2-9]{4}$", code_ship) is not None, code_ship); await m.screenshot(path=S+"m_code.png")
         await m.click("#dlg [data-act=close] >> nth=0"); await m.wait_for_timeout(600)
-        await m.fill("#uName","Kim"); await m.fill("#uEmail","kim@transcend.test"); await m.select_option("#uRole","executive"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(1500)
+        await m.fill("#uName","Kim"); await m.fill("#uEmail","kim@transcend.test"); await m.select_option("#uRole","executive"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(250); await m.click("[data-c=uadd]"); await m.wait_for_timeout(1500)
         code_exec = (await m.inner_text(".cw-code")).strip(); await m.click("#dlg [data-act=close] >> nth=0"); await m.wait_for_timeout(600)
-        await m.fill("#uName","Dup"); await m.fill("#uEmail","kim@transcend.test"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(900); ok("team: same email twice refused", "already has a login" in await toast(m))
+        await m.fill("#uName","Dup"); await m.fill("#uEmail","kim@transcend.test"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(250); await m.click("[data-c=uadd]"); await m.wait_for_timeout(900); ok("team: same email twice refused", "already has a login" in await toast(m))
         ok("team: three people listed", await m.locator(".people tbody tr").count()==3); await m.screenshot(path=S+"m_team.png", full_page=True)
         # edit, autosave, publish with review
         await m.click("[data-c=nav][data-s=program]"); await m.wait_for_timeout(400)

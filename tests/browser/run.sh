@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/../.." || exit 1
 fail=0
 node tests/browser/offline_helper.test.mjs | tail -1 || fail=1
-for t in flows steady review city quiet legal old_links sizes access; do
+for t in flows steady review city quiet legal twice voyage old_links sizes access; do
   pkill -f "server/dev.mjs" 2>/dev/null; sleep 1
   node server/dev.mjs > /tmp/tc-dev.log 2>&1 &
   sleep 4
