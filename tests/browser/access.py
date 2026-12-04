@@ -48,13 +48,16 @@ with sync_playwright() as p:
     for k, v in sorted(found.items(), key=lambda kv: {"critical": 0, "serious": 1, "moderate": 2, "minor": 3}.get(kv[1]["impact"], 4)):
         print(f"[{v['impact']}] {k}: {v['help']}\n    where: {', '.join(v['where'])}\n    e.g. {v['ex'][0] if v['ex'] else ''}")
     # weight and speed on a slow phone connection (ship Wi-Fi: 1.5 Mbit down, 150 ms)
-    c = br.new_context(viewport={"width": 390, "height": 844}, service_workers="block", has_touch=True, is_mobile=True); pg = c.new_page()
+    c = br.new_context(viewport={"width": 390, "height": 844}, service_workers="block", has_touch=True, is_mobile=True)
+    # the moment the page is shown is written down by the page itself, so the measuring does not depend on how often this script looks
+    c.add_init_script("new MutationObserver(() => { if (!window.__shown && document.body && !document.documentElement.classList.contains('boot')) window.__shown = performance.now(); }).observe(document, {attributes:true, subtree:true, attributeFilter:['class']});")
+    pg = c.new_page()
     cdp = c.new_cdp_session(pg); cdp.send("Network.enable"); cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 150, "downloadThroughput": 1.5 * 1024 * 1024 / 8, "uploadThroughput": 750 * 1024 / 8})
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
     sizes = {}; pg.on("response", lambda r: sizes.__setitem__(r.url.replace(B, ""), 0))
     def fin(ev): sizes[ev.get("requestId")] = ev.get("encodedDataLength", 0)
     cdp.on("Network.loadingFinished", fin)
-    pg.goto(B + "/"); pg.wait_for_function("!document.documentElement.classList.contains('boot')"); shown = pg.evaluate("performance.now()")
+    pg.goto(B + "/"); pg.wait_for_timeout(2500); shown = pg.evaluate("window.__shown || -1")
     paint = pg.evaluate("(performance.getEntriesByType('paint').find(x => x.name === 'first-contentful-paint') || {}).startTime || 0")
     pg.wait_for_timeout(9000)
     res = pg.evaluate("performance.getEntriesByType('resource').map(r => [r.name.replace(location.origin, ''), r.transferSize, Math.round(r.responseEnd)])")

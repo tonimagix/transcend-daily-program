@@ -29,7 +29,7 @@ async def main():
         await g.click("[data-act=reco][data-v='9']"); await g.wait_for_timeout(300); ok("guest: recommend answer noted", "9 out of 10" in await g.inner_text("#reco"))
         await rate(2,"Stateroom and cleanliness","Room was not ready"); ok("guest: recommend asked only once", await g.locator("#reco").count()==0)
         await rate(4,"Entertainment","")
-        await g.click("#tabs [data-t=program]"); await g.wait_for_timeout(300); await g.click("[data-act=open] >> text=Welcome Reception"); await g.wait_for_timeout(600); await g.click("#dlg [data-act=close] >> nth=0"); await g.wait_for_timeout(600); await g.click(".day >> nth=1"); await g.wait_for_timeout(900)
+        await g.click("#tabs [data-t=program]"); await g.wait_for_timeout(300); await g.click("[data-act=open] >> text=Welcome Reception"); await g.wait_for_timeout(600); await g.click("#dlg [data-act=close] >> nth=0"); await g.wait_for_timeout(600); await g.click(".day >> nth=2"); await g.wait_for_timeout(900)
         await g.click("#tabs [data-t=health]"); await g.wait_for_timeout(500); t = await g.inner_text("#p-health")
         ok("health: partner page with the seven day benefit", "Seven days of complimentary access" in t and "does not provide medical diagnoses" in t and await g.locator("#p-health .feat li").count()==8)
         await g.evaluate("flush()"); await g.wait_for_timeout(500)
@@ -65,7 +65,7 @@ async def main():
         await m.click("#cwPublish"); await m.wait_for_timeout(700); t = await m.inner_text("#dlg"); ok("publish: review lists the change", "new title" in t, t[:400]); ok("publish: review lists the checks", "worth a look first" in t.lower()); await m.screenshot(path=S+"m_publish.png")
         ok("publish: nothing is live before the second confirmation", (await g.evaluate("fetch('/api/program').then(r=>r.json())"))["ver"]==0)
         await m.click("[data-c=publishgo]"); await m.wait_for_timeout(1800); ok("publish: confirmation toast", "Published" in await toast(m), await toast(m)); ok("publish: status back to all published", "All published" in await m.inner_text("#cwStatus")); ok("publish: bar names who published", "Antonio published" in await m.inner_text("#cwNote"), await m.inner_text("#cwNote"))
-        await g.click("#tabs [data-t=program]"); await g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await g.wait_for_timeout(1500); await g.click(".day >> nth=0"); await g.wait_for_timeout(800)
+        await g.click("#tabs [data-t=program]"); await g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await g.wait_for_timeout(1500); await g.click(".day >> nth=1"); await g.wait_for_timeout(800)
         ok("guest: phone updates by itself after the publish", "Boarding Begins" in await g.inner_text("#dayBody") and "General Boarding" not in await g.inner_text("#dayBody"))
         # ---------- ship team
         s = await ctx(1440,900); await s.goto(B+"/#crew"); await s.wait_for_timeout(1200); ok("ship: sign in asks for email and password", await s.locator("#liEmail").count()==1); await s.screenshot(path=S+"s_login.png")

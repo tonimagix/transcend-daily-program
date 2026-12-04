@@ -11,7 +11,7 @@ def ok(name, cond, extra=""):
     global ok_all; ok_all = ok_all and bool(cond); print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)[:300]) if (extra != "" and not cond) else ""))
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []
-    def page(w=390, h=844, at=None, init=None, **kw):
+    def page(w=390, h=844, at="2026-12-08T09:05:00Z", init=None, **kw):       # a day in the middle of the sailing, unless a check names another
         c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", **kw)
         if init: c.add_init_script(init)
         pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append("blocked by the page rules: " + m.text[:200]) if ("Content Security Policy" in m.text or "Refused to" in m.text) else None)
@@ -58,12 +58,47 @@ with sync_playwright() as p:
     ok("a new program arriving shows on the page", "Changed by the team" in pg.inner_text("#glance"))
     c.close()
 
-    for label, at, want in (("day before the sailing", "2026-12-04T09:00:00Z", ["Tomorrow Frankfurt"]), ("a week before", "2026-11-28T09:00:00Z", ["Sat Frankfurt"]), ("first day", "2026-12-05T13:00:00Z", ["Today Frankfurt", "Tomorrow Aschaffenburg"]),
-                            ("last day", "2026-12-12T08:00:00Z", ["Yesterday Erlangen", "Today Nürnberg"]), ("after the sailing", "2026-12-20T09:00:00Z", ["Sat Nürnberg"])):
-        c, pg = page(has_touch=True, is_mobile=True, at=at); load(pg); s = pg.evaluate(strip)
-        ok(f"{label}: strip shows {want}", s == want and pg.evaluate("document.querySelector('#track .day[aria-selected=true]') !== null"), s)
-        if label == "day before the sailing": pg.screenshot(path=SH + "day-before.png")
+    # ---------- always three days, also outside the sailing ----------
+    B4, AF = "Before sailing", "After sailing"
+    for label, at, want, head in (("day before the sailing", "2026-12-04T09:00:00Z", [f"Yesterday {B4}", f"Today {B4}", "Tomorrow Frankfurt"], "Your cruise begins tomorrow"),
+                                  ("a week before", "2026-11-28T09:00:00Z", [f"Yesterday {B4}", f"Today {B4}", f"Tomorrow {B4}"], "Your cruise begins in 7 days"),
+                                  ("first day", "2026-12-05T13:00:00Z", [f"Yesterday {B4}", "Today Frankfurt", "Tomorrow Aschaffenburg"], "Today in Frankfurt"),
+                                  ("last day", "2026-12-12T08:00:00Z", ["Yesterday Erlangen", "Today Nürnberg", f"Tomorrow {AF}"], "Today in Nürnberg"),
+                                  ("after the sailing", "2026-12-20T09:00:00Z", [f"Yesterday {AF}", f"Today {AF}", f"Tomorrow {AF}"], "Thank you for sailing with us")):
+        c, pg = page(has_touch=True, is_mobile=True, at=at); load(pg); s = pg.evaluate(strip); h1 = " ".join(pg.inner_text("#dayTitle h1").split())
+        ok(f"{label}: yesterday, today and tomorrow are there, today is open", s == want and h1 == head and pg.evaluate("document.querySelector('#track .day.today').getAttribute('aria-selected')") == "true", [s, h1])
+        if label == "day before the sailing":
+            pg.screenshot(path=SH + "day-before.png")
+            ok("day before: the page says when and where the cruise begins", "Your cruise begins Saturday, December 5 in Frankfurt." in pg.inner_text("#dayBody") and pg.evaluate("document.querySelectorAll('#stack > .brand').length") == 1 and pg.evaluate("document.querySelector('.band').hidden"))
+            pg.tap("#track .day:nth-child(1)"); pg.wait_for_timeout(900); ok("day before: yesterday opens too", " ".join(pg.inner_text("#dayTitle h1").split()) == "Before your cruise")
+            pg.tap("#track .day:nth-child(2)"); pg.wait_for_timeout(900); pg.tap('#dayBody [data-act="day"]'); pg.wait_for_timeout(1100)
+            ok("day before: 'See tomorrow's program' opens the first day", "Tomorrow in Frankfurt" in " ".join(pg.inner_text("#dayTitle h1").split()) and pg.locator("#dayBody .row").count() > 3)
+            pg.tap('#tabs [data-t="feedback"]'); pg.wait_for_timeout(500); pg.tap(".stars button:nth-child(5)"); pg.tap('.opts button >> nth=0'); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(700)
+            ok("day before: a rating can still be sent", pg.locator("#fbState").count() == 1)
+        if label == "last day":
+            pg.tap("#track .day:nth-child(3)"); pg.wait_for_timeout(900); b = pg.inner_text("#dayBody")
+            ok("last day: tomorrow says when the cruise ends and asks for feedback", "Your cruise ends Saturday, December 12 in Nürnberg." in b and "SHARE YOUR FEEDBACK" in b.upper() and "SEE TODAY'S PROGRAM" in b.upper())
+        if label == "after the sailing": ok("after the sailing: no day of the program can be reached", pg.locator("#dayBody .row").count() == 0 and pg.locator('#dayBody [data-act="day"]').count() == 0)
         c.close()
+
+    # ---------- motion: things arrive, then everything stands still and is fully there ----------
+    moving = "document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity && a.playState === 'running').length"
+    faded = "[...document.querySelectorAll('#view section:not([hidden]) *')].filter(e => e.offsetParent && (getComputedStyle(e).opacity !== '1' || !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(e).transform)) && !e.closest('#stack') && !e.matches('.ind, .prog i, .vh, .chev, .btn small, .gone img')).map(e => e.className || e.tagName).slice(0, 4)"
+    c, pg = page(has_touch=True, is_mobile=True); pg.goto(B + "/"); pg.wait_for_function("!document.documentElement.classList.contains('boot')")
+    started = pg.evaluate(moving); pg.wait_for_timeout(1500)
+    ok("launch: the first screen arrives in motion, then stands still, fully there", started > 0 and pg.evaluate(moving) == 0 and not pg.evaluate(faded), [started, pg.evaluate(moving), pg.evaluate(faded)])
+    for tab in ("route", "feedback", "health", "program"):
+        pg.tap(f'#tabs [data-t="{tab}"]'); pg.wait_for_timeout(60); started = pg.evaluate(moving); pg.wait_for_timeout(1300)
+        ok(f"{tab}: the page arrives in motion, then stands still, fully there", started > 0 and pg.evaluate(moving) == 0 and not pg.evaluate(faded), [started, pg.evaluate(moving), pg.evaluate(faded)])
+    pg.tap("#track .day:nth-child(3)"); pg.wait_for_timeout(260); started = pg.evaluate(moving); pg.wait_for_timeout(1300)
+    ok("day change: the new day arrives in motion, then stands still, fully there", started > 0 and pg.evaluate(moving) == 0 and not pg.evaluate(faded), [started, pg.evaluate(moving), pg.evaluate(faded)])
+    pg.tap("#dayBody .row"); pg.wait_for_selector("#dlg[open]"); pg.wait_for_timeout(1200)
+    ok("sheet: open, still and fully there", pg.evaluate("[...document.querySelectorAll('#dlg .sh > *')].every(e => getComputedStyle(e).opacity === '1')") and pg.evaluate("getComputedStyle(document.getElementById('dlg')).transform") in ("none", "matrix(1, 0, 0, 1, 0, 0)"))
+    pg.tap("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(420); ok("sheet: closed within half a second", pg.evaluate("!document.getElementById('dlg').open"))
+    c.close()
+    c, pg = page(has_touch=True, is_mobile=True, reduced_motion="reduce"); load(pg); pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(40)
+    ok("less motion asked for: nothing moves", pg.evaluate("document.getAnimations().length") == 0 and pg.evaluate("!document.getElementById('p-route').hidden"))
+    c.close()
 
     # ---------- ship time, not phone time ----------
     c, pg = page(has_touch=True, is_mobile=True, at="2026-12-07T02:30:00Z", timezone_id="America/New_York"); load(pg)     # New York: Dec 6, 9:30 PM. Ship: Dec 7, 3:30 AM

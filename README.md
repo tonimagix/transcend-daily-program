@@ -42,7 +42,8 @@ The server checks the level on every request. The browser is never trusted.
 
 ## What guests see
 
-- Three days only: yesterday, today and tomorrow. Today is marked and opens first. Before the sailing guests see the first day, after it the last. The workspace always shows every day.
+- Always three days: yesterday, today and tomorrow, by the ship's calendar. Today is marked and opens first. The workspace always shows every day.
+- A day outside the sailing has no program. It says when the cruise begins or ended, with the date and port taken from the program, and offers the way on (`offDay()` in `site/index.html`).
 - The day follows the ship's clock (`TZ` in `site/index.html`, Europe/Berlin), not the phone's. A phone still on home time shows the right day.
 - A new day arrives by itself at midnight ship time. After 20 minutes away the app opens on today again.
 - Itinerary: every port of the sailing. Choosing a port opens its city page from `site/ports.js`. A port without an entry shows its times only.
@@ -98,6 +99,20 @@ Devices where the team has signed in are left out, and so are browsers that ask 
 - Sign in: 8 wrong tries for one email from one place lock that place for 15 minutes. A stranger guessing from elsewhere cannot lock a colleague out that way.
 - Guest comments are plain text everywhere. In the spreadsheet download, a comment that starts like a formula gets a leading apostrophe.
 - A change typed just before the tab is closed is still saved.
+
+## Motion
+
+The app moves the way a good phone app does. All of it is in `site/index.html`.
+
+- Two springs, `--spring` (settles, no overshoot) and `--bounce` (a small bounce), are real spring curves. Older browsers get the nearest plain curve.
+- Coming onto a page: `entrance()`. Each piece rises a little and settles, one after the other (`arrive()`). Only what is on screen moves, at most 12 pieces, done in about half a second.
+- Changing day: the new day arrives from the side it comes from. The photo cross-fades and settles.
+- Sheets rise from the bottom on phones and pop in on laptops. Their content follows.
+- Everything that can be tapped answers the finger: it gets a little smaller and springs back. Stars and choices pop.
+- Nothing is hidden by a style sheet while it waits for its turn, so a piece can never stay invisible.
+- Guests who asked their phone for less motion get none of it.
+
+To add a page, list its pieces in `UNITS`. To change the feel, change the two curves.
 
 ## A steady screen
 

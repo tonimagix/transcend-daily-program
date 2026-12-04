@@ -96,7 +96,7 @@ with sync_playwright() as p:
     c.close()
 
     # ---------- the offline helper ----------
-    c, pg = page(has_touch=True, is_mobile=True, sw="allow"); load(pg)
+    c, pg = page(has_touch=True, is_mobile=True, sw="allow", at="2026-12-08T09:05:00Z"); load(pg)
     pg.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)"); pg.wait_for_timeout(1500); load(pg)
     ok("offline helper: in charge of the page", pg.evaluate("!!navigator.serviceWorker.controller"))
     saved = pg.evaluate("caches.keys().then(async ks => { const c = await caches.open(ks[0]); return [ks.join(), (await c.keys()).length]; })")
