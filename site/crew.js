@@ -480,7 +480,7 @@ async function send(text){
 
 /* ---------- the live site: the server keeps the program, the shared draft, the team and the ratings ---------- */
 const LIVE = () => TC.store.api === true;
-const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false, ai:false, cityBusy:"", cityFound:null, cityRev:0};
+const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false, ai:false, pulse:null, cityBusy:"", cityFound:null, cityRev:0};
 const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
@@ -492,7 +492,7 @@ async function loadWorkspace(first, force){
   const r = await TC.api("GET", "workspace?sid=" + encodeURIComponent(TC.sidOf(TC.program))), prevVer = S.ver, prevOpen = S.open;
   TC.store.user = r.user; TC.role = r.user.role;
   if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
-  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai});
+  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, pulse:typeof r.pulse === "string" ? r.pulse : S.pulse});
   if (r.program && (first || r.ver !== prevVer)) TC.setProgram(r.program, r.ver);
   const sd = r.draft || {}, theirs = sd.draft && Array.isArray(sd.draft.days) && sd.draft.days.length ? sd.draft : null;
   if (first || force || sd.ver > S.draftVer){
@@ -527,11 +527,17 @@ async function loadFeedback(){
   renderHead(); if (section === "feedback") renderMain();
 }
 async function loadUsers(){ try { S.users = (await TC.api("GET", "users")).users; } catch(e){ S.users = []; toast(e.message); } if (section === "team") renderMain(); }
-/* Every 45 seconds the workspace looks for news: a publish by a colleague, a changed draft, a new low rating. */
+/* Every 45 seconds the workspace looks for news: a publish by a colleague, a changed draft, a new low rating.
+   It asks a small question first (the pulse), which costs nothing: has the team changed something, is a rating waiting?
+   Only then it loads the news. The database is paid for by the hour it is awake, and an open workspace that asked it
+   every 45 seconds would keep it awake all day. */
 TC.busy = () => document.body.classList.contains("crewmode") && !!(saving || saveT);
 setInterval(async () => {
   if (!LIVE() || document.hidden || !document.body.classList.contains("crewmode") || saving || saveT) return;
-  try { const before = draft ? canon(draft) : ""; await loadWorkspace(false); renderHead(); if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); }
+  try {
+    const p = await TC.api("GET", "pulse"), mark = String(p.s || ""), same = S.pulse === null || mark === S.pulse; S.pulse = mark;      /* the workspace notes the mark each time it loads */
+    if (!(p.n > 0) && same) return;
+    const before = draft ? canon(draft) : ""; await loadWorkspace(false); renderHead(); if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); }
   catch(e){ if (e.status === 401) signedOut(); }
 }, 45000);
 

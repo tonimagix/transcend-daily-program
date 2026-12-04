@@ -13,6 +13,7 @@ process.env.TC_LOCAL_DB = await db.start();
 await db.applyMigrations(path.join(root, "netlify/database/migrations"));
 process.env.TC_SETUP_CODE = process.env.TC_SETUP_CODE || "LOCAL-SETUP";
 const api = (await import("../netlify/functions/api.mjs")).default;
+const { asked } = await import("./db.mjs");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const port = +process.env.PORT || 8765;
 // The same protection headers the live site sends, read from netlify.toml, so the tests run under the same rules.
@@ -22,6 +23,8 @@ for (const m of (toml.split('for = "/*"')[1] || "").matchAll(/^\s*([A-Za-z-]+)\s
 http.createServer(async (rq, rs) => {
   try {
     const url = new URL(rq.url, `http://localhost:${port}`);
+    // Only on this local server, for the tests: how many questions the database has been asked so far.
+    if (url.pathname === "/__asked") { rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ n: asked.n })); return; }
     if (url.pathname.startsWith("/api/")) {
       const chunks = []; for await (const c of rq) chunks.push(c);
       const res = await api(new Request(url, { method: rq.method, headers: rq.headers, body: ["GET", "HEAD"].includes(rq.method) ? undefined : Buffer.concat(chunks) }), { ip: rq.socket.remoteAddress });

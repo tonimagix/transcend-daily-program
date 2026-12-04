@@ -7,8 +7,12 @@
 // Admin:              everything management can, plus the usage dashboard and the admin level itself.
 //
 // The access level is checked here on every request. The browser is never trusted.
+//
+// The database sleeps unless the team is working (see server/box.mjs). What guests read and send never wakes it:
+// the program comes from the shelf, ratings and usage counts wait on the shelf until the team opens the workspace.
 import { q, one } from "../../server/db.mjs";
 import * as A from "../../server/auth.mjs";
+import { box, newId } from "../../server/box.mjs";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -110,6 +114,71 @@ const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r
 const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role IN ('management', 'admin') AND active`)).n;
 const admins = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND active`)).n;
 
+/* ---------- the shelf beside the database (server/box.mjs) ---------- */
+const pubOf = p => ({ ver: p ? Number(p.ver) : 0, sid: p ? p.sid : "", program: p ? p.program : null });
+// What guests see, without waking the database. The database is asked only when the shelf has no copy yet, or cannot be reached.
+async function current(bx) {
+  let cur = null; try { cur = await bx.get("current", { type: "json" }); } catch (e) { console.error("shelf read", e && e.message); }
+  if (cur && typeof cur.ver === "number") return cur;
+  cur = pubOf(await latest());
+  try { await bx.setJSON("current", cur); } catch (e) { console.error("shelf write", e && e.message); }
+  return cur;
+}
+// After a publish the guests' copy is replaced. Three tries. If the shelf cannot be reached, the copy is removed if possible,
+// so the next phone gets the program from the database instead of an old one. The workspace also repairs it on every load.
+async function keep(bx, cur) {
+  for (let i = 0; i < 3; i++) { try { await bx.setJSON("current", cur); return true; } catch (e) { console.error("shelf write", i, e && e.message); } }
+  try { await bx.delete("current"); } catch (e) { console.error("shelf delete", e && e.message); }
+  return false;
+}
+const bump = bx => bx.set("stamp", newId()).catch(e => console.error("shelf stamp", e && e.message));       // tells open workspaces that something changed
+const waiting = async (bx, kind, max) => (await bx.list({ prefix: "in/" + kind + "/" })).blobs.map(b => b.key).slice(0, max);
+const fetchAll = async (bx, keys) => { const out = []; for (let i = 0; i < keys.length; i += 20) out.push(...await Promise.all(keys.slice(i, i + 20).map(async k => { try { return [k, await bx.get(k, { type: "json" })]; } catch { return [k, undefined]; } }))); return out; };
+const dropAll = async (bx, keys) => { for (let i = 0; i < keys.length; i += 20) await Promise.all(keys.slice(i, i + 20).map(k => bx.delete(k).catch(e => console.error("shelf delete", e && e.message)))); };
+const aside = async (bx, key, item, why) => { console.error("could not be moved into the database", key, why); try { await bx.setJSON("bad/" + key, { item, why: String(why).slice(0, 300), at: Date.now() }); await bx.delete(key); } catch (e) { console.error("shelf", e && e.message); } };
+const badData = e => !!(e && /^(22|23)/.test(String(e.code || "")));        // the row itself is wrong: trying again would fail the same way
+// Ratings guests sent while the database slept are moved in. Each carries its own number, so it is stored once, however often this runs.
+async function moveRatings(bx) {
+  let keys; try { keys = await waiting(bx, "fb", 300); } catch (e) { console.error("shelf list", e && e.message); return 0; }
+  let n = 0;
+  for (const [key, f] of await fetchAll(bx, keys)) {
+    if (f === undefined) continue;                       // could not be read this time: it stays and is tried again
+    if (!f || typeof f !== "object") { await bx.delete(key).catch(() => {}); continue; }
+    try {
+      // A whole ship shares one address, so the limit per address is generous: 300 ratings in the hour before this one.
+      await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src, cid, created_at)
+               SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000)
+               WHERE (SELECT count(*) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour') < 300
+               ON CONFLICT (cid) WHERE cid IS NOT NULL DO NOTHING`,
+        [slug(f.sid), f.kind === "recommend" ? "recommend" : "rating", Math.round(+f.rating), str(f.topic, 60), str(f.text, 2000), Number.isInteger(f.day) ? f.day : null, str(f.port, 60), str(f.src, 16), str(f.cid, 64), Number(f.at) || Date.now()]);
+      await bx.delete(key).catch(e => console.error("shelf delete", e && e.message)); n++;
+    } catch (e) { if (badData(e)) await aside(bx, key, f, e.message); else throw e; }
+  }
+  return n;
+}
+// The same for usage counts. They arrive in batches. Every count carries its batch and its place in it, so none is stored twice.
+async function moveCounts(bx, max = 400) {
+  let keys; try { keys = await waiting(bx, "ev", max); } catch (e) { console.error("shelf list", e && e.message); return 0; }
+  const got = (await fetchAll(bx, keys)).filter(x => x[1] !== undefined), rows = b => (Array.isArray(b.ev) ? b.ev : []).filter(e => e && KINDS.includes(e.k)).slice(0, 50);
+  const store = async list => {
+    const c = { sid: [], at: [], dev: [], form: [], app: [], k: [], n: [], r: [], d: [], h: [], src: [], bid: [], seq: [] };
+    for (const [key, b] of list) rows(b).forEach((e, i) => { c.sid.push(slug(b.sid)); c.at.push(Number(b.at) || Date.now()); c.dev.push(str(b.dev, 64).replace(/[^a-zA-Z0-9-]/g, "") || "anon"); c.form.push(b.form === "laptop" ? "laptop" : "phone"); c.app.push(b.app === true);
+      c.k.push(e.k); c.n.push(str(e.n, 120)); c.r.push(str(e.r, 40)); c.d.push(ISO.test(e.d || "") ? e.d : ""); c.h.push(Number.isInteger(e.h) && e.h >= 0 && e.h < 24 ? e.h : null); c.src.push(str(b.src, 16)); c.bid.push(key.slice(6)); c.seq.push(i); });
+    if (c.k.length) await q(`INSERT INTO events (sid, at, device, form, app, kind, name, ref, local_date, local_hour, src, bid, seq)
+        SELECT sid, to_timestamp(at / 1000), dev, form, app, k, n, r, NULLIF(d, '')::date, h, src, bid, seq
+        FROM unnest($1::text[], $2::float8[], $3::text[], $4::text[], $5::bool[], $6::text[], $7::text[], $8::text[], $9::text[], $10::int[], $11::text[], $12::text[], $13::int[]) AS t(sid, at, dev, form, app, k, n, r, d, h, src, bid, seq)
+        ON CONFLICT (bid, seq) WHERE bid IS NOT NULL DO NOTHING`, [c.sid, c.at, c.dev, c.form, c.app, c.k, c.n, c.r, c.d, c.h, c.src, c.bid, c.seq]);
+  };
+  const good = got.filter(x => x[1] && typeof x[1] === "object" && slug(x[1].sid)), junk = got.filter(x => !good.includes(x)).map(x => x[0]);
+  try { await store(good); await dropAll(bx, good.map(x => x[0])); }
+  catch (e) {                                               // one wrong batch must not hold back the others: they are stored one by one
+    if (!badData(e)) throw e;
+    for (const one1 of good) { try { await store([one1]); await bx.delete(one1[0]).catch(() => {}); } catch (e2) { if (badData(e2)) await aside(bx, one1[0], one1[1], e2.message); else throw e2; } }
+  }
+  await dropAll(bx, junk);
+  return good.length;
+}
+
 export default async (req, context) => {
   const url = new URL(req.url), path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, ""), m = req.method;
   // Which version of the app is live. Open apps compare it with the one they started on and refresh themselves when it changes.
@@ -122,34 +191,36 @@ export default async (req, context) => {
       if ((req.headers.get("x-tc") !== "1" && path !== "track") || (origin && !sameHost(origin, url.host))) return fail(403, "This request did not come from the app.");
     }
     const src = A.sha((context && context.ip ? context.ip : "") + (process.env.TC_SALT || "tc")).slice(0, 16);
+    const bx = box(context);
 
     /* ---------- open to everyone ---------- */
     if (path === "program" && m === "GET") {
-      const p = await latest();
-      // Guests' phones ask often. The answer is kept at the edge for 30 seconds so the database is not woken for every phone.
-      return json({ ver: p ? Number(p.ver) : 0, program: p ? p.program : null, build }, 200,
+      // Guests' phones ask often. The answer comes from the shelf, so the database sleeps, and it is kept at the edge for 30 seconds on top.
+      const cur = await current(bx);
+      return json({ ver: cur.ver, program: cur.program, build }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
+    }
+    // An open workspace asks this every 45 seconds: has the team changed something, is a rating waiting? It never wakes the database.
+    if (path === "pulse" && m === "GET") {
+      const [s, n] = await Promise.all([bx.get("stamp").catch(() => null), waiting(bx, "fb", 1000).then(k => k.length, () => 0)]);
+      return json({ s: s || "", n });
     }
     if (path === "feedback" && m === "POST") {
       const b = await body(req), kind = b.kind === "recommend" ? "recommend" : "rating", rating = Math.round(+b.rating);
       if (!Number.isFinite(rating) || rating < (kind === "rating" ? 1 : 0) || rating > (kind === "rating" ? 5 : 10)) return fail(400, "That rating is not valid.");
-      if ((await one(`SELECT count(*)::int AS n FROM feedback WHERE src = $1 AND created_at > now() - interval '1 hour'`, [src])).n >= 300)   // a whole ship shares one address, so the limit is generous
-        return fail(429, "Thank you. Please try again a little later.");
-      const p = await latest(), day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : null;
-      // A phone on weak Wi-Fi may send the same rating twice. The number it carries makes sure it is stored once.
-      await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src, cid) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (cid) WHERE cid IS NOT NULL DO NOTHING`,
-        [slug(b.sid) || (p ? p.sid : ""), kind, rating, str(b.topic, 60), str(b.text, 2000), Number.isFinite(day) && day > 0 && day < 60 ? day : null, str(b.port, 60), src, cid]);
+      // The rating waits on the shelf and is moved into the database when the team next looks. The database is not woken for it.
+      // A phone on weak Wi-Fi may send the same rating twice. The number it carries makes sure it is kept once.
+      const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
+      await bx.setJSON("in/fb/" + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: Date.now() }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
 
     if (path === "track" && m === "POST") {
       const b = await body(req), ev = (Array.isArray(b.events) ? b.events : []).filter(e => e && KINDS.includes(e.k)).slice(0, 50), sid = slug(b.sid);
       if (!ev.length || !sid) return json({ ok: true });
-      if ((await one(`SELECT count(*)::int AS n FROM events WHERE src = $1 AND at > now() - interval '1 hour'`, [src])).n >= 20000) return fail(429, "Too many.");
-      await q(`INSERT INTO events (sid, device, form, app, kind, name, ref, local_date, local_hour, src)
-               SELECT $1, $2, $3, $4, k, n, r, NULLIF(d, '')::date, h, $10 FROM unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::int[]) AS t(k, n, r, d, h)`,
-        [sid, str(b.dev, 64).replace(/[^a-zA-Z0-9-]/g, "") || "anon", b.form === "laptop" ? "laptop" : "phone", b.app === true,
-         ev.map(e => e.k), ev.map(e => str(e.n, 120)), ev.map(e => str(e.r, 40)), ev.map(e => (ISO.test(e.d || "") ? e.d : "")), ev.map(e => (Number.isInteger(e.h) && e.h >= 0 && e.h < 24 ? e.h : null)), src]);
+      // Usage counts wait on the shelf too. They are moved into the database when the admin opens Insights.
+      await bx.setJSON("in/ev/" + newId(), { sid, dev: str(b.dev, 64).replace(/[^a-zA-Z0-9-]/g, "") || "anon", form: b.form === "laptop" ? "laptop" : "phone", app: b.app === true, src, at: Date.now(),
+        ev: ev.map(e => ({ k: e.k, n: str(e.n, 120), r: str(e.r, 40), d: ISO.test(e.d || "") ? e.d : "", h: Number.isInteger(e.h) && e.h >= 0 && e.h < 24 ? e.h : null })) });
       return json({ ok: true }, 201);
     }
 
@@ -206,12 +277,17 @@ export default async (req, context) => {
     if (me.mustChange) return fail(403, "Choose your own password first.", { mustChange: true });
     const can = (...roles) => roles.includes(me.role), editor = can("ship", "management", "admin"), isAdmin = me.role === "admin";
 
+    // The team is here, so the database is awake anyway: what guests sent in the meantime is moved in first.
+    if (m === "GET" && ["workspace", "feedback", "sailings", "insights"].includes(path)) await moveRatings(bx);
     if (path === "workspace" && m === "GET") {
       const p = await latest(), d = editor ? await one(`SELECT draft, ver, updated_name AS "by", updated_at AS "at" FROM drafts WHERE id = 1`) : null;
+      // The guests' copy on the shelf is checked against the database on every load, and put right if a publish could not reach it.
+      try { const cur = await bx.get("current", { type: "json" }); if (!cur || cur.ver !== (p ? Number(p.ver) : 0)) await keep(bx, pubOf(p)); } catch (e) { console.error("shelf check", e && e.message); }
       const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
       // Before the first publish the app still runs on the sailing file, so the browser says which sailing it shows.
       const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [slug(url.searchParams.get("sid")) || (p ? p.sid : "")]);
-      return json({ user: A.publicUser(me), build, ai: aiOn(), ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
+      const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
+      return json({ user: A.publicUser(me), build, ai: aiOn(), pulse: mark || "", ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
         activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
     }
@@ -234,6 +310,7 @@ export default async (req, context) => {
       // The check and the save are one step in the database, so two saves in the same instant cannot both win.
       const r = Number.isSafeInteger(ver) ? await one(`UPDATE drafts SET draft = $1, ver = ver + 1, updated_name = $2, updated_at = now() WHERE id = 1 AND ver = $3 RETURNING ver`, [draft === null ? null : JSON.stringify(draft), me.name, ver]) : null;
       if (!r) { const cur = await one(`SELECT ver, updated_name AS "by" FROM drafts WHERE id = 1`); return fail(409, `${cur.by || "Someone"} changed the draft a moment ago.`, { ver: Number(cur.ver) }); }
+      await bump(bx);
       return json({ ver: Number(r.ver) });
     }
     if (path === "program" && m === "PUT") {
@@ -247,6 +324,7 @@ export default async (req, context) => {
         [p.sid, JSON.stringify(p), me.id, me.name, str(b.summary, 400), curVer]); } catch (e) { if (e && e.code === "23505") return newer(await latest()); throw e; }
       await q(`UPDATE drafts SET draft = NULL, ver = ver + 1, updated_name = $1, updated_at = now() WHERE id = 1`, [me.name]);
       await log(me.name, "published", str(b.summary, 400) || "Program published");
+      await keep(bx, { ver: Number(row.ver), sid: p.sid, program: p }); await bump(bx);          // guests read the shelf: this is the moment they get the new program
       return json({ ver: Number(row.ver), program: p, publishedBy: me.name, publishedAt: new Date(row.at).getTime() });
     }
     if (path === "feedback" && m === "GET") {
@@ -260,6 +338,7 @@ export default async (req, context) => {
       const b = await body(req), done = b.handled !== false;
       const r = await one(`UPDATE feedback SET handled_at = ${done ? "now()" : "NULL"}, handled_name = $1, handled_note = $2 WHERE id = $3 RETURNING *`, [done ? me.name : "", done ? str(b.note, 400) : "", fbId[1]]);
       if (!r) return fail(404, "That rating no longer exists.");
+      await bump(bx);
       if (done) await log(me.name, "followup", `${r.topic || "Rating"}, ${r.rating} of 5${str(b.note, 200) ? ": " + str(b.note, 200) : ""}`);
       return json({ feedback: fbRow(r) });
     }
@@ -277,6 +356,8 @@ export default async (req, context) => {
     /* ---------- admin only: what guests open and tap ---------- */
     if (path === "insights" && m === "GET") {
       if (!isAdmin) return fail(403, "Only the admin can see this.");
+      // Usage counts that waited on the shelf are moved in now. A very long queue is finished over the next visits, so this page never hangs.
+      for (let i = 0, t0 = Date.now(); i < 6 && Date.now() - t0 < 6000; i++) if ((await moveCounts(bx)) < 400) break;
       const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : ""), w = [sid];
       const [tot, days, tabs, events, viewed, hours, inst, forms, fb, cities] = await Promise.all([
         one(`SELECT count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices, count(DISTINCT device) FILTER (WHERE app)::int AS installed,
