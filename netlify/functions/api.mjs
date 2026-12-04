@@ -32,11 +32,13 @@ const sameHost = (origin, host) => { try { return new URL(origin).host === host;
 // keeps the name of its photographer and its license.
 const WM = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/[^\/?#"'<>\\\s]{1,240}(?:\/\d{2,4}px-[^\/?#"'<>\\\s]{1,260})?$/;
 const WMPAGE = /^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^?#"'<>\\\s]{1,260}$/;
+// Wikimedia hands out its addresses with a tracking tail (?utm_...). It is cut off: the photo is the same without it.
+const bare = v => String(v || "").split(/[?#]/)[0];
 function cleanCity(c) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return null;
   const out = { port: str(c.port, 60), lead: str(c.lead, 300), know: (Array.isArray(c.know) ? c.know : []).map(x => str(x, 320)).filter(Boolean).slice(0, 6),
     see: (Array.isArray(c.see) ? c.see : []).map(x => (Array.isArray(x) ? [str(x[0], 80), str(x[1], 320)] : null)).filter(x => x && x[0]).slice(0, 6),
-    photos: (Array.isArray(c.photos) ? c.photos : []).map(p => (p && WM.test(String(p.src || "")) ? { src: String(p.src), by: str(p.by, 80), lic: str(p.lic, 40), ...(WMPAGE.test(String(p.page || "")) ? { page: String(p.page) } : {}) } : null)).filter(Boolean).slice(0, 6),
+    photos: (Array.isArray(c.photos) ? c.photos : []).map(p => { const src = bare(p && p.src), page = bare(p && p.page); return WM.test(src) ? { src, by: str(p.by, 80), lic: str(p.lic, 40), ...(WMPAGE.test(page) ? { page } : {}) } : null; }).filter(Boolean).slice(0, 6),
     ...(c.ai ? { ai: true } : {}) };
   return out.lead || out.know.length || out.see.length || out.photos.length ? out : null;
 }

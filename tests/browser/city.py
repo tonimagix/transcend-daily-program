@@ -9,8 +9,9 @@ B = "http://localhost:8765"; ok_all = True; EMAIL, PW = "probe@transcendcruises.
 def ok(name, cond, extra=""):
     global ok_all; ok_all = ok_all and bool(cond); print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)[:300]) if (extra != "" and not cond) else ""))
 W = lambda n: f"https://{'thumb' if n % 2 else 'upload'}.wikimedia.org/wikipedia/commons/thumb/a/a{n}/City_{n}.jpg/1280px-City_{n}.jpg"      # Wikimedia serves pictures from two addresses
+TAIL = "?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail"      # what the real service adds to every address it hands out
 def found(n, title, w=5000, h=3300, mime="image/jpeg", lic="CC BY-SA 4.0", by="Jane Doe"):
-    return {"index": n, "title": "File:" + title + ".jpg", "imageinfo": [{"thumburl": W(n), "width": w, "height": h, "mime": mime, "descriptionurl": f"https://commons.wikimedia.org/wiki/File:City_{n}.jpg",
+    return {"index": n, "title": "File:" + title + ".jpg", "imageinfo": [{"thumburl": W(n) + TAIL, "width": w, "height": h, "mime": mime, "descriptionurl": f"https://commons.wikimedia.org/wiki/File:City_{n}.jpg",
             "extmetadata": {"Artist": {"value": f'<a href="//commons.wikimedia.org/wiki/User:X">{by}</a>'}, "LicenseShortName": {"value": lic}, "ImageDescription": {"value": f"<b>{title}</b> seen from the river"}}}]}
 COMMONS = {"query": {"pages": [found(1, "Skyline at dusk"), found(2, "Old town and cathedral"), found(3, "Map of the city"), found(4, "Tall tower", w=3000, h=4500), found(5, "River bank", lic="GFDL"),
                                found(6, "Town hall square", by="Max Mustermann"), found(7, "Bridge over the river", lic="CC0", by=""), found(8, "Market square in winter"), found(9, "Castle on the hill")]}}
@@ -50,6 +51,8 @@ with sync_playwright() as p:
     pg.click(".cw-city [data-c=cityai]"); until(pg, "/Done/.test(document.getElementById('cwToast').textContent)"); pg.wait_for_timeout(300)
     srcs = pg.evaluate("[...document.querySelectorAll('.shots .shot.on')].map(b => b.dataset.src.match(/City_(\\d)/)[1]).join()")
     ok("AI: the photos it chose are selected, in its order", srcs == "2,1,7,6", srcs)       # pick [1,0,3,2] of the six that passed (1, 2, 6, 7, 8, 9): 2, 1, 7, 6
+    tails = pg.evaluate("[...document.querySelectorAll('.shots .shot')].filter(b => /[?#]/.test(b.dataset.src) || /[?#]/.test(b.querySelector('img').getAttribute('src'))).length")
+    ok("the tracking tail Wikimedia adds to photo addresses is cut off (the cause of a live miss: no photo passed the check)", tails == 0, tails)
     ok("AI: the text is in, ready to be read and changed", pg.inner_text(".cw-ed") == "A trading city on the river Main." and pg.input_value(".cw-city textarea >> nth=0").count("\n") == 3 and "Old Bridge: A stone bridge from 1300." in pg.input_value(".cw-city textarea >> nth=1"))
     ok("AI: the page says it was written with AI and must be read", "Written with AI. Read it before you publish." in pg.inner_text(".cw-city"))
     pg.click('.shots .shot.on >> nth=3'); pg.wait_for_timeout(200); pg.click('.shots .shot:not(.on) >> nth=0'); pg.wait_for_timeout(300)
