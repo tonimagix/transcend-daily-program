@@ -25,7 +25,10 @@ const guest = browser(), boss = browser(), ship = browser(), exec = browser(), e
 let shipCode, execCode, shipId;
 
 test("guests can read the program and nothing else", async () => {
-  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, program: null });
+  assert.deepEqual((await guest("GET", "program")).body, { ver: 0, program: null, build: "" });
+  // the live version travels with the program, so open apps can tell when a newer one is out
+  const live = await api(new Request("https://app.test/api/program"), { deploy: { id: "deploy-123" } });
+  assert.equal((await live.json()).build, "deploy-123");
   for (const p of ["me", "workspace", "feedback", "users", "sailings"]) assert.equal((await guest("GET", p)).status, 401, p);
   assert.equal((await guest("PUT", "program", { program: program(), base: 0 })).status, 401);
 });
@@ -139,12 +142,13 @@ test("admin level: only an admin gives it, and one admin always remains", async 
 });
 test("usage counts: sent without a login, read by the admin only", async () => {
   const send = (dev, events, extra = {}) => api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://app.test", "content-type": "text/plain" }, body: JSON.stringify({ sid: "2026-12-05-test", dev, form: "phone", app: false, events, ...extra }) }), { ip: "10.0.0.9" });
-  assert.equal((await send("dev-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "health", d: "2026-12-05", h: 9 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-05", h: 12 }, { k: "yhc", n: "open", d: "2026-12-05", h: 9 }, { k: "hack", n: "x" }])).status, 201);
+  assert.equal((await send("dev-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "health", d: "2026-12-05", h: 9 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-05", h: 12 }, { k: "yhc", n: "open", d: "2026-12-05", h: 9 }, { k: "city", n: "Bamberg", r: "6", d: "2026-12-05", h: 9 }, { k: "hack", n: "x" }])).status, 201);
   assert.equal((await send("dev-b", [{ k: "open", d: "2026-12-06", h: 18 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-06", h: 18 }, { k: "install", n: "shown", d: "2026-12-06", h: 18 }], { app: true, form: "laptop" })).status, 201);
   assert.equal((await api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://evil.example" }, body: "{}" }), {})).status, 403);
   assert.equal((await exec2("GET", "insights")).status, 401);
   const r = (await boss("GET", "insights?sid=2026-12-05-test")).body;
-  assert.equal(r.totals.opens, 2); assert.equal(r.totals.devices, 2); assert.equal(r.totals.installed, 1); assert.equal(r.totals.yhc, 1); assert.equal(r.totals.total, 7);
+  assert.equal(r.totals.opens, 2); assert.equal(r.totals.devices, 2); assert.equal(r.totals.installed, 1); assert.equal(r.totals.yhc, 1); assert.equal(r.totals.total, 8);
+  assert.deepEqual(r.cities, [{ name: "Bamberg", n: 1, devices: 1 }]);
   assert.deepEqual(r.events[0], { name: "Lunch", n: 2, devices: 2 }); assert.equal(r.days.length, 2); assert.equal(r.tabs[0].name, "health"); assert.equal(r.install.shown, 1); assert.equal(r.forms.laptop, 1);
 });
 test("sign out ends the session", async () => {

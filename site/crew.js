@@ -24,7 +24,7 @@ const ROLES = {
   admin:      {label:"Admin",      sections:["program","feedback","insights","settings","team","share"], edit:true}
 };
 const TABS = {program:"Program", feedback:"KPIs", settings:"Sailing", team:"Team", share:"Share", insights:"Insights"};
-const me = () => ROLES[TC.role] || ROLES.ship;
+const me = () => { if (!ROLES[TC.role]){ try { if (!sessionStorage.getItem("tc-role-reload")){ sessionStorage.setItem("tc-role-reload", "1"); location.reload(); } } catch(e){} return ROLES.executive; } return ROLES[TC.role]; };
 
 let draft = null, section = "program", dsel = 0, mounted = false, aiOpen = false;
 let history = [], msgs = [], chat = [], files = [], busy = null, fbDay = "all", saveT = null, toastT = null, waitT = null, before = null;
@@ -429,6 +429,7 @@ const canon = p => JSON.stringify({title:str(p.title,120), start:p.start||null, 
 async function loadWorkspace(first, force){
   const r = await TC.api("GET", "workspace?sid=" + encodeURIComponent(TC.sidOf(TC.program))), prevVer = S.ver, prevOpen = S.open;
   TC.store.user = r.user; TC.role = r.user.role;
+  if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
   Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps});
   if (r.program && (first || r.ver !== prevVer)) TC.setProgram(r.program, r.ver);
   const sd = r.draft || {}, theirs = sd.draft && Array.isArray(sd.draft.days) && sd.draft.days.length ? sd.draft : null;
@@ -454,6 +455,7 @@ async function loadFeedback(){
 }
 async function loadUsers(){ try { S.users = (await TC.api("GET", "users")).users; } catch(e){ S.users = []; toast(e.message); } if (section === "team") renderMain(); }
 /* Every 45 seconds the workspace looks for news: a publish by a colleague, a changed draft, a new low rating. */
+TC.busy = () => document.body.classList.contains("crewmode") && !!(saving || saveT);
 setInterval(async () => {
   if (!LIVE() || document.hidden || !document.body.classList.contains("crewmode") || saving || saveT) return;
   try { const before = draft ? canon(draft) : ""; await loadWorkspace(false); renderHead(); if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); }
@@ -598,6 +600,7 @@ function demoInsights(){
     days:days.slice(0, 3).map((d, i) => ({d:TC.dateFor(TC.program, i).toLocaleDateString("en-CA"), opens:[88, 121, 103][i], devices:[38, 45, 41][i]})),
     tabs:[{name:"route", n:96, devices:39}, {name:"feedback", n:58, devices:27}, {name:"health", n:44, devices:25}, {name:"program", n:71, devices:36}],
     events:ev.map((e, i) => ({name:e.title, n:n[i], devices:Math.round(n[i] * .8)})), viewed:[{ref:"2", n:64}, {ref:"3", n:52}, {ref:"4", n:31}, {ref:"1", n:22}],
+    cities:days.slice(0, 6).map((d, i) => ({name:d.port, n:[48, 39, 35, 27, 19, 12][i], devices:[31, 27, 24, 20, 15, 10][i]})),
     hours:[[7,14],[8,31],[9,22],[10,9],[12,18],[13,12],[16,26],[17,44],[18,52],[19,21],[21,33],[22,17]].map(([h, c]) => ({h, n:c})),
     install:{shown:44, tap:33, accepted:21, later:9}, forms:{phone:43, laptop:4}, feedback:{opened:27, sent:19}};
 }
@@ -622,6 +625,7 @@ function insightsHTML(){
       <div><dt class="caps">Health Companion ${TIP(ITIPS.yhc)}</dt><dd>${t.yhc}<small>${t.yhcDevices} ${t.yhcDevices === 1 ? "device" : "devices"}</small></dd></div></dl>
     <div class="rp-cols">
       <section><h2 class="h2">What guests <em>look at</em></h2>${sec.map(x => BAR(SEC[x.k], x.n, mx(sec.map(y => y.n)), `${x.n}<small>${x.dv} dev.</small>`, `${SEC[x.k]}: opened ${x.n} times on ${x.dv} devices`)).join("")}</section>
+      <section><h2 class="h2">Most opened <em>city pages</em></h2>${(d.cities || []).length ? d.cities.slice(0, 8).map(x => BAR(x.name, x.n, d.cities[0].n, `${x.n}<small>${x.devices} dev.</small>`, `${x.name}: opened ${x.n} times on ${x.devices} devices`)).join("") : `<p class="cw-hint">No city page has been opened yet.</p>`}</section>
       <section><h2 class="h2">Most opened <em>events</em></h2>${d.events.length ? d.events.slice(0, 8).map(x => BAR(x.name, x.n, d.events[0].n, `${x.n}<small>${x.devices} dev.</small>`, `${x.name}: opened ${x.n} times on ${x.devices} devices`)).join("") : `<p class="cw-hint">No event has been opened yet.</p>`}</section>
       <section><h2 class="h2">Day by <em>day</em></h2>${d.days.length ? d.days.map(x => BAR(dl(x.d), x.opens, mx(d.days.map(y => y.opens)), `${x.opens}<small>${x.devices} dev.</small>`, `${dl(x.d)}: ${x.opens} opens on ${x.devices} devices`)).join("") : `<p class="cw-hint">Nothing yet.</p>`}</section>
       <section><h2 class="h2">When they <em>look</em></h2><div class="hrs" role="img" aria-label="Activity by hour of the day. Busiest hour ${hl(peak)}">${hr.map((v, h) => `<i title="${hl(h)}: ${v}" style="height:${(v / mx(hr) * 100).toFixed(1)}%" class="${h === peak && v ? "pk" : ""}"></i>`).join("")}</div><div class="hrs-x"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></section>

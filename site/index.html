@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FAE9AC">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Your daily program on board Transcend Connect.">
@@ -97,14 +97,16 @@ html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-he
 .days{border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .days::-webkit-scrollbar{display:none}
 .track{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:relative;min-width:calc(var(--n)*62px)}
-.day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:13px 0 12px;min-height:72px;color:var(--grey);transition:color .35s var(--soft),background .2s}
+.day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:13px 0 13px;min-height:72px;min-width:0;color:var(--grey);transition:color .35s var(--soft),background .2s}
 .day:active{background:var(--mist)}
 .day .caps{font-size:12px}
 .day .n{font-family:var(--display);font-size:29px;line-height:1.05}
-.day .p{display:none}
 .days.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent)}
 .day[aria-selected="true"]{color:var(--navy)}
-.day.today .caps{color:var(--taupe-ink)}
+.day .n small{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin-right:7px;vertical-align:3px}
+.day .p{display:block;font-size:14px;line-height:1.3;margin-top:1px;max-width:100%;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day.today .caps{background:var(--butter);color:var(--ink);padding:3px 9px 2px;margin-bottom:2px}
+.day.today{color:var(--ink)}
 .ind{position:absolute;bottom:0;left:0;height:3px;width:calc(100%/var(--n));transform:translateX(calc(var(--i)*100%));transition:transform .38s var(--ease);pointer-events:none}
 .ind::after{content:"";position:absolute;inset:0 20%;background:var(--navy)}
 
@@ -213,7 +215,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .crewlink{display:none}
 
 /* Itinerary */
-.stop{display:grid;grid-template-columns:92px 1fr 14px;gap:16px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:16px 10px;border-top:1px solid var(--line);transition:background .25s}
+.stop{display:grid;grid-template-columns:92px minmax(0,1fr) 14px;gap:16px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:16px 10px;border-top:1px solid var(--line);transition:background .25s}
 .stop:active{background:var(--mist);transition-delay:.06s}
 li:last-child>.stop{border-bottom:1px solid var(--line)}
 .stop .pic{display:block;width:92px;aspect-ratio:1;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
@@ -223,6 +225,7 @@ li:last-child>.stop{border-bottom:1px solid var(--line)}
 .stop h3{font-family:var(--display);font-weight:400;font-size:29px;line-height:1.15;margin:3px 0 2px}
 .stop p{font-size:15px;color:var(--grey);font-variant-numeric:tabular-nums;line-height:1.35}
 .stop.gone img{filter:grayscale(1);opacity:.7}
+@media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h3{font-size:25px}}
 .empty{padding:6px 24px 30px}
 .empty p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:24px}
 
@@ -281,6 +284,18 @@ dialog.closing::backdrop{opacity:0}
 .yhc .lead{font-size:19px;line-height:1.5}
 .yhc .h2s{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;margin-top:12px}
 .yhc .h2s em{color:var(--taupe-ink)}
+.aschip{position:fixed;z-index:9;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px 6px;white-space:nowrap;cursor:pointer}
+body.crewmode .aschip{display:none}
+@media (min-width:1000px){.aschip{bottom:18px}}
+.cityimg{margin:-30px -24px 0;aspect-ratio:16/10;overflow:hidden;background:var(--navy) url(img/water.jpg) center/cover}
+.cityimg img{width:100%;height:100%;object-fit:cover;display:block}
+.facts.in{margin:0}
+.h3s{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.15;margin-bottom:14px}
+.h3s em{font-style:italic;color:var(--taupe-ink)}
+.know{border-top:1px solid var(--line)}
+.know li{padding:14px 0 15px 22px;border-bottom:1px solid var(--line);font-size:17px;line-height:1.45;position:relative}
+.know li::before{content:"";position:absolute;left:2px;top:24px;width:7px;height:7px;background:var(--butter);outline:1px solid var(--taupe-ink);outline-offset:-1px;transform:rotate(45deg)}
+.feat.one{margin-top:0}
 .feat{border-top:1px solid var(--line);margin-top:-8px}
 .feat li{padding:16px 0 17px;border-bottom:1px solid var(--line)}
 .feat h3{font-family:var(--display);font-weight:400;font-size:22px;line-height:1.2}
@@ -312,7 +327,7 @@ body.inst #view{padding-bottom:170px}
 .howto li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;align-items:center;gap:6px;padding:16px 0;border-bottom:1px solid var(--line);font-size:18px;line-height:1.35}
 .howto li::before{content:counter(s);font-family:var(--display);font-size:30px;color:var(--taupe-ink)}
 .howto svg{width:22px;height:22px;vertical-align:-4px;margin:0 3px;fill:none;stroke:var(--navy);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-@media (min-width:1000px){.install{display:none}}
+@media (min-width:1000px){.install{display:none}.feat.one{display:block;border-top:1px solid var(--line)}.feat.one li{border-top:0;border-bottom:1px solid var(--line)}}
 .done{text-align:center;padding:70px 24px 60px}
 .done img{height:58px;margin:0 auto 22px;animation:bloom 1s var(--ease)}
 @keyframes bloom{from{opacity:0;transform:scale(.6) rotate(-40deg)}to{opacity:1;transform:none}}
@@ -387,6 +402,7 @@ body.inst #view{padding-bottom:170px}
   .sh-top{cursor:default}
   .sh-top::before{display:none}
   .sh{padding:36px 36px 40px}
+  .cityimg{margin:-36px -36px 0}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -545,7 +561,7 @@ async function api(method, path, data){
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
 let pulled = Promise.resolve();
 async function pull(){
-  try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver;
+  try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; seen(r.build);
     if (r.program && Array.isArray(r.program.days) && r.program.days.length && revOf(r.program) > revOf(program) && !document.body.classList.contains("crewmode")) setProgram(r.program, r.ver);
   } catch(e){ if (store.api === null) store.api = false; }
   notify("sync");
@@ -561,7 +577,7 @@ const deviceId = (() => { try { let d = localStorage.getItem("tc-device"); if (!
 const teamDevice = () => { try { return localStorage.getItem("tc-team") === "1"; } catch(e){ return false; } };
 function track(kind, name, ref){
   if (store.api !== true || teamDevice() || document.body.classList.contains("crewmode") || navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;
-  const n = new Date(); TRK.push({k:kind, n:String(name || ""), r:ref === undefined ? "" : String(ref), d:n.getFullYear() + "-" + String(n.getMonth()+1).padStart(2,"0") + "-" + String(n.getDate()).padStart(2,"0"), h:n.getHours()});
+  const n = ship(); TRK.push({k:kind, n:String(name || ""), r:ref === undefined ? "" : String(ref), d:n.y + "-" + String(n.mo).padStart(2,"0") + "-" + String(n.d).padStart(2,"0"), h:n.h});
   clearTimeout(trkT); if (TRK.length >= 25) flush(); else trkT = setTimeout(flush, 12000);
 }
 function flush(){
@@ -630,20 +646,40 @@ const pic = key => { let p = PICS.get(key); if (!p){ const im = new Image(), loa
 const mins = t => { const [h,m] = String(t).split(":").map(Number); return h*60+(m||0); };
 const fmt = t => { if(!t) return ""; const [h,m] = t.split(":").map(Number); return ((h%12)||12) + ":" + String(m).padStart(2,"0") + (h<12?" AM":" PM"); };
 const dur = m => m >= 60 ? Math.floor(m/60) + (m >= 120 ? " hours" : " hour") + (m%60 ? " " + (m%60) + " min" : "") : m + " min";
-const nowM = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
-const midnight = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+/* All times are ship time. The clock of the ship decides what "today" and "now" are, not the clock of the phone:
+   a guest whose phone still shows the time at home sees the same day and the same "happening now" as everyone on board.
+   Every Transcend itinerary sails in Central European Time. */
+const TZ = "Europe/Berlin";
+/* For presentations: on a device where a team member has signed in, adding ?as=2026-12-07T14:30 to the address shows
+   the app as guests will see it at that moment. Guests cannot use it. */
+const AS = (() => { try { const v = new URLSearchParams(location.search).get("as"), m = v && /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(v);
+  if (!m || localStorage.getItem("tc-team") !== "1") return null; return {y:+m[1], mo:+m[2], d:+m[3], h:m[4] === undefined ? 10 : +m[4], mi:m[5] === undefined ? 0 : +m[5], t0:Date.now()}; } catch(e){ return null; } })();
+let SHIPF = null; try { SHIPF = new Intl.DateTimeFormat("en-US", {timeZone:TZ, year:"numeric", month:"numeric", day:"numeric", hour:"numeric", minute:"numeric", hour12:false}); } catch(e){}
+function ship(){
+  let d = new Date();
+  if (AS) d = new Date(AS.y, AS.mo-1, AS.d, AS.h, AS.mi + Math.floor((Date.now() - AS.t0) / 60000));
+  else if (SHIPF) try { const p = {}; for (const x of SHIPF.formatToParts(d)) p[x.type] = +x.value; if (p.year && p.month && p.day) return {y:p.year, mo:p.month, d:p.day, h:(p.hour || 0) % 24, mi:p.minute || 0}; } catch(e){}
+  return {y:d.getFullYear(), mo:d.getMonth()+1, d:d.getDate(), h:d.getHours(), mi:d.getMinutes()};
+}
+const nowM = () => { const s = ship(); return s.h*60 + s.mi; };
+const midnight = () => { const s = ship(); return new Date(s.y, s.mo-1, s.d); };
 const startOf = p => { if (p.start && /^\d{4}-\d{2}-\d{2}$/.test(p.start)){ const [y,m,d] = p.start.split("-").map(Number); return new Date(y, m-1, d); } const d = midnight(); d.setDate(d.getDate()-2); return d; };
 const dateFor = (p, i) => { const d = startOf(p); d.setDate(d.getDate()+i); return d; };
 const dateOf = i => dateFor(program, i);
 const dstr = (i, o) => dateOf(i).toLocaleDateString("en-US", o);
-const todayIdx = () => { const i = Math.round((midnight() - startOf(program)) / 864e5); return i >= 0 && i < program.days.length ? i : -1; };
+const rawIdx = () => Math.round((midnight() - startOf(program)) / 864e5);     /* day of the sailing, can be before the first or after the last */
+const todayIdx = () => { const i = rawIdx(); return i >= 0 && i < program.days.length ? i : -1; };
+/* Guests see three days: the day before, today and the day after. Before the sailing that is the first day, after it the last.
+   No other day's schedule can be reached by tap, swipe or link. The team workspace always shows every day. */
+const visible = () => { const n = program.days.length, r = rawIdx(); return r < 0 ? [0] : r >= n ? [n - 1] : [r - 1, r, r + 1].filter(i => i >= 0 && i < n); };
+const relDay = i => { const k = i - rawIdx(); return k === 0 ? "Today" : k === -1 ? "Yesterday" : k === 1 ? "Tomorrow" : ""; };
 const endOf = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };  /* an end at or before the start means it runs past midnight */
 const sorted = d => [...d.events].sort((a,b) => mins(a.t) - mins(b.t));
 const find = id => { for (const [i,d] of program.days.entries()) { const e = d.events.find(x => x.id === id); if (e) return [e,i]; } return [null,-1]; };
 const slug = v => String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = slug(d.port); return IMGS.includes(k) ? k : null; };
 
-let T = todayIdx(), sel = T >= 0 ? T : 0, tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
+let T = todayIdx(), R = rawIdx(), sel = T >= 0 ? T : visible()[0], tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
 
 function ticker(d){
   const m = nowM(), next = program.days[sel+1];
@@ -659,8 +695,7 @@ function row(e, cls, extra){
     <span class="what"><h3>${esc(e.title)}</h3>${e.venue ? `<span class="caps">${esc(e.venue)}</span>` : ""}${extra||""}</span>${CHEV}</button></li>`;
 }
 function titleHTML(){
-  const d = program.days[sel], isToday = sel === T;
-  const lead = isToday ? "Today in" : T >= 0 && sel === T+1 ? "Tomorrow in" : T >= 0 && sel === T-1 ? "Yesterday in" : dstr(sel,{weekday:"long"}) + " in";
+  const d = program.days[sel], lead = (relDay(sel) || dstr(sel,{weekday:"long"})) + " in";
   return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${lead} <em>${esc(d.port)}</em></h1></div>`;
 }
 function glanceHTML(){
@@ -708,8 +743,8 @@ function setPhoto(d, animate){
 let dayRun = 0;
 function fillDay(dir){
   const tr = $("#track"), parts = [$("#dayTitle"), $("#glance"), $("#dayBody")], run = ++dayRun;
-  tr.style.setProperty("--i", sel);
-  tr.querySelectorAll(".day").forEach((b,i) => { b.setAttribute("aria-selected", i === sel); if (i === sel){ const nav = $("#days"); if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({left: b.offsetLeft - (nav.clientWidth - b.offsetWidth)/2, behavior: dir === null || still ? "auto" : "smooth"}); } });
+  tr.style.setProperty("--i", Math.max(0, visible().indexOf(sel)));
+  tr.querySelectorAll(".day").forEach(b => { const on = +b.dataset.i === sel; b.setAttribute("aria-selected", on); if (on){ const nav = $("#days"); if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({left: b.offsetLeft - (nav.clientWidth - b.offsetWidth)/2, behavior: dir === null || still ? "auto" : "smooth"}); } });
   const paint = animate => { setPhoto(program.days[sel], animate); morph(parts[0], titleHTML()); morph(parts[1], glanceHTML()); morph(parts[2], bodyHTML()); };
   if (dir === null || still){ for (const p of parts) p.className = ""; paint(false); return; }
   const key = imgOf(program.days[sel]);
@@ -718,7 +753,9 @@ function fillDay(dir){
     paint(true); for (const p of parts){ p.className = ""; void p.offsetWidth; p.className = dir > 0 ? "in-r" : "in-l"; } parts[2].classList.add("grow"); });
 }
 function programShell(){
-  return `<nav class="days" id="days" role="tablist" aria-label="Cruise days"><div class="track" id="track" style="--n:${program.days.length};--i:${sel}">${program.days.map((x,i) => `<button class="day ${i===T?"today":""}" role="tab" data-act="day" data-i="${i}" aria-label="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}, ${esc(x.port)}"><span class="caps">${i===T?"Today":dstr(i,{weekday:"short"})}</span><span class="n">${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`).join("")}<i class="ind"></i></div></nav>
+  const vis = visible();
+  return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = program.days[i], rel = relDay(i);
+      return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" aria-label="${rel ? rel + ", " : ""}${dstr(i,{weekday:"long",month:"long",day:"numeric"})}, ${esc(x.port)}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
     <section class="band"><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="tab" data-t="feedback">Share feedback<small>Rate your experience in a few taps</small></button></section>
@@ -762,8 +799,22 @@ function routeView(){
   const days = program.days;
   return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days.at(-1).port)}</span><h1>Your <em>itinerary</em></h1></div>
     <ol class="stops" style="--cols:${days.length <= 5 ? days.length : days.length <= 8 ? 4 : 5}">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d);
-      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="goto" data-i="${i}"><span class="pic">${k?`<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:1000px) 220px, 92px" alt="" decoding="sync" fetchpriority="low">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h3>${esc(d.port)}</h3><p>${esc(d.country)}${tm?"<br>"+tm:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
-    <div class="foot"><span>Choose a port to see its program.</span></div>`;
+      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="city" data-i="${i}" aria-label="About ${esc(d.port)}"><span class="pic">${k?`<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:1000px) 220px, 92px" alt="" decoding="sync" fetchpriority="low">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h3>${esc(d.port)}</h3><p>${esc(d.country)}${tm?"<br>"+tm:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
+    <div class="foot"><span>Choose a port to read about it.</span></div>`;
+}
+/* The city page of a port: what it is, what is good to know, what is worth seeing. The texts live in ports.js,
+   which is fetched right after the first screen and kept on the phone for bad Wi-Fi. */
+let portsLoad = null;
+const ports = () => portsLoad || (portsLoad = new Promise(ok => { if (window.TC_PORTS) return ok(); const s = document.createElement("script"); s.src = "ports.js"; s.onload = ok; s.onerror = () => { portsLoad = null; ok(); }; document.head.appendChild(s); }));
+function citySheet(i){
+  const d = program.days[i]; if (!d) return;
+  const k = imgOf(d), c = (window.TC_PORTS || {})[slug(d.port)], times = [["Arrive", d.arrive], ["Depart", d.depart]].filter(f => f[1]);
+  open(dstr(i,{weekday:"long",month:"long",day:"numeric"}), `${k ? `<div class="cityimg"><img src="img/${k}.jpg" alt="${esc(d.port)}"></div>` : ""}
+    <div><span class="caps">${esc(d.country)}${relDay(i) ? " &middot; " + relDay(i) : ""}</span><h2 id="dlgTitle">${esc(d.port)}</h2>${c ? `<p class="lede">${esc(c.lead)}</p>` : ""}</div>
+    ${times.length ? `<dl class="facts in">${times.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : ""}
+    ${c && c.know && c.know.length ? `<div><h3 class="h3s">Good to <em>know</em></h3><ul class="know">${c.know.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${c && c.see && c.see.length ? `<div><h3 class="h3s">Worth <em>seeing</em></h3><ul class="feat one">${c.see.map(x => `<li><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p></li>`).join("")}</ul></div>` : ""}
+    <button class="btn out" data-act="close">Close</button>`);
 }
 function chrome(){
   const t = $("#tabs"); t.style.setProperty("--i", TABS.indexOf(tab));
@@ -775,9 +826,9 @@ function chrome(){
 /* Every page is built once and stays in place, so moving between pages is instant.
    Each page remembers how far the guest had scrolled, like the tabs of a phone app. */
 const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8); };
-function buildProgram(){ T = todayIdx(); if (sel >= program.days.length) sel = program.days.length - 1; morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
+function buildProgram(){ const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); const vis = visible(); if (newDay || !vis.includes(sel)){ sel = vis.includes(T) ? T : vis[0]; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
 let built = false, late = false;
-function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); }
+function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); ports(); }
 function buildAll(){ built = true; buildProgram(); P.feedback.innerHTML = feedbackView(); if (late){ morph(P.route, routeView()); P.health.innerHTML = healthView(); } chrome(); }
 function refresh(){ if (!built) return; buildProgram(); if (late) morph(P.route, routeView()); chrome(); }
 const pos = {}; let shown = "program";
@@ -788,7 +839,7 @@ function goTab(t, top){
   pos[shown] = scrollY; if (top) pos[t] = 0; tab = t;
   swap(() => { chrome(); shown = tab; scrollTo(0, pos[tab] || 0); fade(); }, P[t]);
 }
-function goDay(i){ if (i < 0 || i >= program.days.length || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); track("day", "", i + 1); }
+function goDay(i){ if (!visible().includes(i) || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); track("day", "", i + 1); }
 
 /* ---------- Sheets ---------- */
 const dlg = $("#dlg");
@@ -885,7 +936,7 @@ async function pushProgram(){ if (!store.db) return; pending = clone(program); i
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
 window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
-  morph, hard, swap, pic,
+  morph, hard, swap, pic, seen, renew, ship,
   on: f => listeners.push(f),
   /* Back to the guest app. From the "Guest app" button the screen dissolves; after a sign out it changes at once, because the sign in sheet follows. */
   exit(soft){ const go = () => { document.body.classList.remove("crewmode"); unveil(); if (location.hash === "#crew") history.replaceState(null, "", location.pathname + location.search); buildAll(); pos.program = 0; scrollTo(0,0); warm(); }; if (soft) swap(go, app, true); else go(); } };
@@ -896,7 +947,7 @@ document.addEventListener("click", ev => {
   if (a==="day") goDay(+b.dataset.i);
   else if (a==="tab") goTab(b.dataset.t);
   else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); }
-  else if (a==="goto"){ const i = +b.dataset.i, k = imgOf(program.days[i]); Promise.race([k ? pic(k) : 0, wait(500)]).then(() => { sel = i; showEarlier = false; fillDay(null); goTab("program", true); }); }
+  else if (a==="city"){ const i = +b.dataset.i, k = imgOf(program.days[i]); Promise.race([Promise.all([ports(), k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); }
   else if (a==="close") close();
@@ -913,13 +964,14 @@ document.addEventListener("click", ev => {
   else if (a==="reco"){ const di = T >= 0 ? T : sel; sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); $("#reco").innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; }
   else if (a==="install") install();
   else if (a==="later") hideInstall();
+  else if (a==="instdone"){ setInstalled(); track("install", "done"); hideInstall(true); close(); }
   else if (a==="crew") pinSheet();
   else if (a==="signin"){ const role = PINS[$("#pin").value.trim()]; if (role){ close(); enterCrew(role); } else fail("That PIN is not right. Please try again."); }
   else if (a==="login") login();
   else if (a==="setpass") setPassword();
   else if (a==="setup") setup();
-  if (a==="tab") track("tab", b.dataset.t); else if (a==="goto") track("day", "", +b.dataset.i + 1); else if (a==="open"){ const [e] = find(b.dataset.id); if (e) track("event", e.title, e.id); } else if (a==="size") track("text", big ? "larger" : "normal"); else if (a==="yhc") track("yhc", "open");
-  if (a==="tab" || a==="day" || a==="goto" || a==="rate" || a==="pick" || a==="yhc") buzz(8); else if (a==="sendfb" && fbDone) buzz([14,50,22]);
+  if (a==="tab") track("tab", b.dataset.t); else if (a==="city"){ const d = program.days[+b.dataset.i]; if (d) track("city", d.port, +b.dataset.i + 1); } else if (a==="open"){ const [e] = find(b.dataset.id); if (e) track("event", e.title, e.id); } else if (a==="size") track("text", big ? "larger" : "normal"); else if (a==="yhc") track("yhc", "open");
+  if (a==="tab" || a==="day" || a==="city" || a==="rate" || a==="pick" || a==="yhc") buzz(8); else if (a==="sendfb" && fbDone) buzz([14,50,22]);
 });
 dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest(".sh")){ const go = dlg.querySelector(".sh > .btn[data-act]"); if (go){ e.preventDefault(); go.click(); } } });
 
@@ -936,12 +988,22 @@ function sendFeedback(f){
 function formPost(f){
   if (LIVE && f.kind !== "recommend") try { fetch("/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams({"form-name":"feedback", rating:String(f.rating), topic:f.topic, comments:f.text, port:f.port, day:String(f.day)}).toString()}).catch(() => {}); } catch(e){}
 }
-/* ---------- Add to home screen. Shown on every visit until the app is installed. "Not now" hides it until the next visit. ---------- */
-const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+/* ---------- Add to home screen. Shown on every visit until the app is on the phone, and never again after that.
+   "Not now" hides it until the next visit.
+   How the app knows it is installed:
+   1. it runs from the home screen icon (its own window, or the address ends in ?app=1, which only the icon uses)
+   2. the phone reports the install (Android, laptops)
+   3. the guest says so on the step by step sheet (iPhone gives a web page no way to find out)
+   It then remembers this on the phone, so the pop-up stays away in the browser too. ---------- */
+const FROM_ICON = new URLSearchParams(location.search).get("app") === "1";
+const standalone = () => ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some(m => matchMedia("(display-mode: " + m + ")").matches) || navigator.standalone === true || FROM_ICON || document.referrer.startsWith("android-app://");
+const installed = () => { try { return localStorage.getItem("tc-installed") === "1"; } catch(e){ return false; } };
+const setInstalled = () => { try { localStorage.setItem("tc-installed", "1"); } catch(e){} };
+if (standalone()) setInstalled();
 const ANDROID = /android/i.test(navigator.userAgent), DBG = new URLSearchParams(location.search).get("install");
 let installEvt = null;
 function showInstall(){
-  const el = $("#install"); if (!el || standalone() || document.body.classList.contains("crewmode") || innerWidth >= 1000) return;
+  const el = $("#install"); if (!el || standalone() || (installed() && !DBG) || document.body.classList.contains("crewmode") || innerWidth >= 1000) return;
   try { if (sessionStorage.getItem(KEY + "-later")) return; } catch(e){}
   if (!(installEvt || IOS || ANDROID || DBG)) return;
   document.documentElement.style.setProperty("--tabs-h", $("#tabs").offsetHeight + "px"); el.hidden = false;
@@ -951,17 +1013,32 @@ function showInstall(){
 function hideInstall(quiet){ const el = $("#install"); if (!el || el.hidden) return; el.classList.remove("on"); document.body.classList.remove("inst"); setTimeout(() => { el.hidden = true; }, 600); if (!quiet){ track("install", "later"); try { sessionStorage.setItem(KEY + "-later", "1"); } catch(e){} } }
 async function install(){
   buzz(10); track("install", "tap");
-  if (installEvt){ const e = installEvt; installEvt = null; e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === "accepted"){ track("install", "accepted"); hideInstall(true); } } catch(x){} return; }
+  if (installEvt){ const e = installEvt; installEvt = null; e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === "accepted"){ track("install", "accepted"); setInstalled(); hideInstall(true); } } catch(x){} return; }
   const share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
   open("Get the app", (IOS || DBG === "ios")
-    ? `<div><h2 id="dlgTitle">Add Transcend to your <em>iPhone</em></h2><p class="lede">Three taps. No App Store, no password.</p></div><ol class="howto"><li><span>Tap the Share button ${share} at the bottom of the screen.</span></li><li><span>Scroll down and tap <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>. The Transcend icon is now on your phone.</span></li></ol><p class="hint c">If you do not see it, open this page in Safari first.</p><button class="btn out" data-act="close">Got it</button>`
-    : `<div><h2 id="dlgTitle">Add Transcend to your <em>phone</em></h2><p class="lede">Two taps. No store, no password.</p></div><ol class="howto"><li><span>Open your browser menu. It is the three dots at the top or bottom of the screen.</span></li><li><span>Tap <b>Install app</b> or <b>Add to Home screen</b>.</span></li></ol><button class="btn out" data-act="close">Got it</button>`);
+    ? `<div><h2 id="dlgTitle">Add Transcend to your <em>iPhone</em></h2><p class="lede">Three taps. No App Store, no password.</p></div><ol class="howto"><li><span>Tap the Share button ${share} at the bottom of the screen.</span></li><li><span>Scroll down and tap <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>. The Transcend icon is now on your phone.</span></li></ol><p class="hint c">If you do not see it, open this page in Safari first.</p><button class="btn" data-act="instdone">Done, it is on my phone</button><button class="btn out" data-act="close">Not yet</button>`
+    : `<div><h2 id="dlgTitle">Add Transcend to your <em>phone</em></h2><p class="lede">Two taps. No store, no password.</p></div><ol class="howto"><li><span>Open your browser menu. It is the three dots at the top or bottom of the screen.</span></li><li><span>Tap <b>Install app</b> or <b>Add to Home screen</b>.</span></li></ol><button class="btn" data-act="instdone">Done, it is on my phone</button><button class="btn out" data-act="close">Not yet</button>`);
 }
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
-addEventListener("appinstalled", () => { track("install", "installed"); hideInstall(true); });
+addEventListener("appinstalled", () => { track("install", "installed"); setInstalled(); hideInstall(true); });
 if (LIVE || DBG || location.hostname === "localhost") setTimeout(showInstall, 1600);
 if (CAN_API){ setInterval(() => { if (!document.hidden && store.api) pull(); }, 90000); document.addEventListener("visibilitychange", () => { if (!document.hidden && store.api) pull(); }); addEventListener("online", () => { if (store.api) pull(); }); }
 
+/* A newer version of the app. A phone keeps an open app in memory for days, and a laptop keeps a tab open, so they
+   would go on running the old version. The server says which version is live. When that changes, the app reloads
+   itself at a quiet moment: nothing is open, nobody is typing, no rating is half written. Once per version. */
+let BUILD = null, stale = false;
+function seen(b){ if (!b || typeof b !== "string") return; if (BUILD === null){ BUILD = b; return; } if (b !== BUILD) stale = b; renew(); }
+function renew(){
+  if (!stale) return;
+  const el = document.activeElement, typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const rating = tab === "feedback" && !fbDone && !document.body.classList.contains("crewmode") && ((pick && pick.rating) || ($("#fbText") && $("#fbText").value.trim()));
+  const busy = window.TC && window.TC.busy && window.TC.busy();
+  if (dlg.open || typing || rating || busy) return;
+  try { if (sessionStorage.getItem("tc-renewed") === stale) return; sessionStorage.setItem("tc-renewed", stale); } catch(e){ return; }
+  location.reload();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) renew(); });
 /* Shared store: the crew publishes on a laptop, every open phone updates by itself. */
 (async () => { try {
   if (!window.claude || !claude.use) return; const db = await claude.use("db"); if (!db) return; store.db = db; notify("sync");
@@ -984,6 +1061,7 @@ addEventListener("scroll", () => { if (tick) return; tick = true; requestAnimati
 addEventListener("hashchange", () => { if ((location.hash === "#crew" || location.hash === "#setup") && !document.body.classList.contains("crewmode")) pinSheet(); });
 
 try { history.scrollRestoration = "manual"; } catch(e){}
+if (AS){ const c = document.createElement("div"); c.className = "aschip"; c.textContent = "Preview: " + new Date(AS.y, AS.mo-1, AS.d).toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"}) + ", " + fmt(String(AS.h).padStart(2,"0") + ":" + String(AS.mi).padStart(2,"0")); c.title = "Tap to hide"; c.addEventListener("click", () => c.remove()); document.body.appendChild(c); }
 const teamBoot = document.documentElement.classList.contains("boot-team");   /* the team link: the guest app is not built or loaded until it is needed */
 if (!teamBoot) buildAll();
 if (CAN_API){ store.api = null; pulled = pull(); pulled.then(() => track("open")); }
@@ -996,7 +1074,13 @@ const warm = () => { if (!built || document.body.classList.contains("crewmode"))
   Promise.race([k0 ? pic(k0) : 0, wait(2500)]).then(() => (window.requestIdleCallback || setTimeout)(() => { if (document.body.classList.contains("crewmode")) return; buildLate(); for (const d of program.days){ const k = imgOf(d); if (k) pic(k); } })); };
 Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => { document.documentElement.classList.remove("boot"); fontsOf(LATER); warm(); });
 /* The clock moves on: countdowns and "happening now" are brought up to date. Only the lines that changed are touched. */
-setInterval(() => { if (built && !drag && !document.body.classList.contains("crewmode")){ if (todayIdx() !== T) refresh(); else if (sel === T) fillDay(null); } }, 30000);
+const clockMoved = () => { if (built && !drag && !document.body.classList.contains("crewmode")){ if (rawIdx() !== R) refresh(); else if (sel === T) fillDay(null); } };
+setInterval(clockMoved, 30000);
+/* Back at the front: "now" is brought up to date at once. After more than 20 minutes away the app opens on today again. */
+let awayAt = 0;
+document.addEventListener("visibilitychange", () => { if (document.hidden){ awayAt = Date.now(); return; }
+  if (built && awayAt && Date.now() - awayAt > 20 * 60000 && T >= 0 && sel !== T && !dlg.open && !document.body.classList.contains("crewmode")){ sel = T; showEarlier = false; fillDay(null); }
+  clockMoved(); });
 </script>
 </body>
 </html>

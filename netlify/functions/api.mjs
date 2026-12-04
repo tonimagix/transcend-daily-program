@@ -16,7 +16,7 @@ const fail = (status, error, extra = {}) => json({ error, ...extra }, status);
 const str = (v, max = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ISO = /^\d{4}-\d{2}-\d{2}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const time = v => (TIME.test(String(v ?? "")) ? String(v) : "");
-const ROLES = ["ship", "management", "executive", "admin"], KINDS = ["open", "tab", "day", "event", "install", "yhc", "feedback", "text"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
+const ROLES = ["ship", "management", "executive", "admin"], KINDS = ["open", "tab", "day", "event", "city", "install", "yhc", "feedback", "text"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
 const slug = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 async function body(req) {
@@ -49,6 +49,8 @@ const admins = async () => (await one(`SELECT count(*)::int AS n FROM users WHER
 
 export default async (req, context) => {
   const url = new URL(req.url), path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, ""), m = req.method;
+  // Which version of the app is live. Open apps compare it with the one they started on and refresh themselves when it changes.
+  const build = String((context && context.deploy && context.deploy.id) || process.env.TC_BUILD || "");
   try {
     // Changes are accepted only from our own pages.
     if (m !== "GET" && m !== "HEAD") {
@@ -62,7 +64,7 @@ export default async (req, context) => {
     if (path === "program" && m === "GET") {
       const p = await latest();
       // Guests' phones ask often. The answer is kept at the edge for 30 seconds so the database is not woken for every phone.
-      return json({ ver: p ? Number(p.ver) : 0, program: p ? p.program : null }, 200,
+      return json({ ver: p ? Number(p.ver) : 0, program: p ? p.program : null, build }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
     }
     if (path === "feedback" && m === "POST") {
@@ -143,7 +145,7 @@ export default async (req, context) => {
       const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
       // Before the first publish the app still runs on the sailing file, so the browser says which sailing it shows.
       const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [slug(url.searchParams.get("sid")) || (p ? p.sid : "")]);
-      return json({ user: A.publicUser(me), ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
+      return json({ user: A.publicUser(me), build, ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
         activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
     }
@@ -195,7 +197,7 @@ export default async (req, context) => {
     if (path === "insights" && m === "GET") {
       if (!isAdmin) return fail(403, "Only the admin can see this.");
       const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : ""), w = [sid];
-      const [tot, days, tabs, events, viewed, hours, inst, forms, fb] = await Promise.all([
+      const [tot, days, tabs, events, viewed, hours, inst, forms, fb, cities] = await Promise.all([
         one(`SELECT count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices, count(DISTINCT device) FILTER (WHERE app)::int AS installed,
                     count(*) FILTER (WHERE kind = 'yhc')::int AS yhc, count(DISTINCT device) FILTER (WHERE kind = 'yhc')::int AS "yhcDevices",
                     count(DISTINCT device) FILTER (WHERE kind = 'text' AND name = 'larger')::int AS larger, count(*)::int AS total FROM events WHERE sid = $1`, w),
@@ -206,8 +208,9 @@ export default async (req, context) => {
         q(`SELECT local_hour AS h, count(*)::int AS n FROM events WHERE sid = $1 AND local_hour IS NOT NULL GROUP BY local_hour ORDER BY local_hour`, w),
         q(`SELECT name, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'install' GROUP BY name`, w),
         q(`SELECT form, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 GROUP BY form`, w),
-        one(`SELECT count(DISTINCT device) FILTER (WHERE kind = 'tab' AND name = 'feedback')::int AS opened, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS sent FROM events WHERE sid = $1`, w)]);
-      return json({ sid, totals: tot, days, tabs, events, viewed, hours, install: Object.fromEntries(inst.map(x => [x.name, x.devices])), forms: Object.fromEntries(forms.map(x => [x.form, x.devices])), feedback: fb });
+        one(`SELECT count(DISTINCT device) FILTER (WHERE kind = 'tab' AND name = 'feedback')::int AS opened, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS sent FROM events WHERE sid = $1`, w),
+        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'city' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 12`, w)]);
+      return json({ sid, totals: tot, days, tabs, events, cities, viewed, hours, install: Object.fromEntries(inst.map(x => [x.name, x.devices])), forms: Object.fromEntries(forms.map(x => [x.form, x.devices])), feedback: fb });
     }
 
     /* ---------- management and admin: the team ---------- */

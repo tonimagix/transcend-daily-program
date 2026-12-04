@@ -11,6 +11,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `site/index.html` | Guest app: program, itinerary, feedback, add to home screen. Phone first, with its own laptop layout. |
 | `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPIs, team, share. Loaded only after sign in. |
 | `site/program.js` | The sailing that ships with the app. Guests see it until the team publishes from the workspace. |
+| `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
 | `sailings/` | Every sailing file kept by date. Not published. |
 | `netlify/functions/api.mjs` | The server. Everything under `/api/`. |
 | `server/` | Sign in and database helpers, the local test server, and the server tests. |
@@ -38,9 +39,33 @@ The server checks the level on every request. The browser is never trusted.
 - Eight wrong tries lock that email for 15 minutes.
 - First login, which becomes the admin: open `/#setup` and enter the setup code stored in Netlify as `TC_SETUP_CODE`. It works once.
 
+## What guests see
+
+- Three days only: yesterday, today and tomorrow. Today is marked and opens first. Before the sailing guests see the first day, after it the last. The workspace always shows every day.
+- The day follows the ship's clock (`TZ` in `site/index.html`, Europe/Berlin), not the phone's. A phone still on home time shows the right day.
+- A new day arrives by itself at midnight ship time. After 20 minutes away the app opens on today again.
+- Itinerary: every port of the sailing. Choosing a port opens its city page from `site/ports.js`. A port without an entry shows its times only.
+- This is a rule of the screens. The whole sailing is still inside `site/program.js` and `/api/program`.
+
+To add a port: one entry in `site/ports.js` under the same key the photos use (`wurzburg` for Würzburg).
+Facts only, checked against a source. No opening hours, no prices, no businesses.
+
+### Show a moment of the sailing
+
+`/?as=2026-12-07T14:30` shows the guest app as it will look at that ship time. It works only on a device where a team member has signed in.
+A small "Preview" label says so, tap it to hide it. Nothing is counted in Insights while it is on.
+
+### Add to home screen
+
+The pop-up never shows inside the installed app. It also stays away once the phone reports the install, once the app has been opened from its icon (`?app=1`), or once the guest answers "Done, it is on my phone".
+
+### A new version
+
+The server sends the deploy id with the program. An open app that sees a new id reloads itself once, at a quiet moment: no sheet open, nobody typing, no rating half written, nothing unsaved in the workspace.
+
 ## Insights
 
-The guest app counts what is opened and tapped: sections, days, events, the install pop-up, the Health button, ratings sent.
+The guest app counts what is opened and tapped: sections, days, events, city pages, the install pop-up, the Health button, ratings sent.
 No name, no stateroom, no location. Each phone makes up a random number once, so it is counted once.
 Devices where the team has signed in are left out, and so are browsers that ask not to be tracked.
 
