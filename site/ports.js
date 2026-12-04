@@ -3,7 +3,10 @@
 
    lead   one or two sentences
    know   short facts
-   see    places, each with one line
+   see    places, each with one line, and the number Google Maps knows the place by (its place ID).
+          The guest app turns it into an "Open in Google Maps" button with walking directions.
+          Each number was looked up in Google Maps in December 2026 and checked against the town in its address.
+          A place without a number still gets its button: Google then looks for the name, the port and the country.
 
    Every fact here was checked in December 2026 against the city's own tourist office, the palace administration,
    UNESCO or an encyclopedia. No opening hours, prices or walking times: those change, and the daily program is
@@ -19,11 +22,11 @@ window.TC_PORTS = {
       "The locals call their skyline Mainhattan, after the river Main."
     ],
     see: [
-      ["Römerberg", "The old town square. The Römer with its three stepped gables has been the city hall since the 15th century."],
-      ["Frankfurt Cathedral", "The church of the imperial coronations, a short walk from the square."],
-      ["St. Paul's Church", "The round hall where German democracy began."],
-      ["Iron Footbridge", "The Eiserner Steg crosses the Main on foot. The view of the skyline from here is the classic one."],
-      ["Goethe House", "The family home of the writer, rebuilt after the war."]
+      ["Römerberg", "The old town square. The Römer with its three stepped gables has been the city hall since the 15th century.", "ChIJ-yusOKYOvUcRfKs5-7xhIME"],
+      ["Frankfurt Cathedral", "The church of the imperial coronations, a short walk from the square.", "ChIJcVvHnKYOvUcRMTFiTc-qNI8"],
+      ["St. Paul's Church", "The round hall where German democracy began.", "ChIJuYpTG6YOvUcR1NRE7AjKDqg"],
+      ["Iron Footbridge", "The Eiserner Steg crosses the Main on foot. The view of the skyline from here is the classic one.", "ChIJox1qlqcOvUcRp60YI90hyz8"],
+      ["Goethe House", "The family home of the writer, rebuilt after the war.", "ChIJhZzm1agOvUcR7Y5yl_dViYc"]
     ]
   },
   "aschaffenburg": {
@@ -35,10 +38,10 @@ window.TC_PORTS = {
       "Schönbusch Park was laid out in the English landscape style in the late 1700s."
     ],
     see: [
-      ["Johannisburg Palace", "Four wings of red sandstone with a tower at each corner, right on the river bank."],
-      ["Palace Garden", "A short walk along the high bank of the Main, from the palace to the Pompejanum."],
-      ["Pompejanum", "The king's Roman villa, with painted rooms and mosaic floors copied from ancient models."],
-      ["Schönbusch Park", "Lakes, old trees and small garden buildings, outside the center."]
+      ["Johannisburg Palace", "Four wings of red sandstone with a tower at each corner, right on the river bank.", "ChIJnYImie9HvUcRdYgo6Eat9_s"],
+      ["Palace Garden", "A short walk along the high bank of the Main, from the palace to the Pompejanum.", "ChIJlx_g2zxHvUcRCrnY46kpSog"],
+      ["Pompejanum", "The king's Roman villa, with painted rooms and mosaic floors copied from ancient models.", "ChIJ-8efGe5HvUcRlkF61z3ilDw"],
+      ["Schönbusch Park", "Lakes, old trees and small garden buildings, outside the center.", "ChIJZbFfMqRHvUcR5erhM_ynq6k"]
     ]
   },
   "wertheim": {
@@ -50,11 +53,11 @@ window.TC_PORTS = {
       "Glassmaking is a local tradition, and the town has its own Glass Museum."
     ],
     see: [
-      ["Wertheim Castle", "The ruin above the roofs, with a wide view over both rivers."],
-      ["Market Square", "Framed by half-timbered houses, among them one of the narrowest in Franconia."],
-      ["Pointed Tower", "The Spitzer Turm, the leaning watchtower near the mouth of the Tauber."],
-      ["Angel's Fountain", "A sandstone well from 1574 with two angels on top."],
-      ["Glass Museum", "The story of the town's glassmakers."]
+      ["Wertheim Castle", "The ruin above the roofs, with a wide view over both rivers.", "ChIJt0nVfZOlokcRwAEfea39hk0"],
+      ["Market Square", "Framed by half-timbered houses, among them one of the narrowest in Franconia.", "ChIJIV7gHrylokcRT6Ffkw8huPI"],
+      ["Pointed Tower", "The Spitzer Turm, the leaning watchtower near the mouth of the Tauber.", "ChIJMwmHyXylokcRfqyBogUS_Ho"],
+      ["Angel's Fountain", "A sandstone well from 1574 with two angels on top.", "ChIJ9_0fcnulokcRWgJayCmbfxY"],
+      ["Glass Museum", "The story of the town's glassmakers.", "ChIJ7czOo3ulokcRWze4_G0gspU"]
     ]
   },
   "wurzburg": {
@@ -66,10 +69,10 @@ window.TC_PORTS = {
       "Franconian wine comes in a flat, round bottle called the Bocksbeutel. Silvaner is the local grape."
     ],
     see: [
-      ["The Residence", "The palace Balthasar Neumann built for the prince-bishops between 1720 and 1744, with its court garden."],
-      ["Old Main Bridge", "The stone bridge to the old town, lined with statues of saints."],
-      ["Marienberg Fortress", "The fortress on the hill across the river."],
-      ["Cathedral of St. Kilian", "The main church, in the heart of the old town."]
+      ["The Residence", "The palace Balthasar Neumann built for the prince-bishops between 1720 and 1744, with its court garden.", "ChIJIXAT0C2QokcRP7mt9f4E7NA"],
+      ["Old Main Bridge", "The stone bridge to the old town, lined with statues of saints.", "ChIJm8AYjzaQokcRtSwOtsofR5w"],
+      ["Marienberg Fortress", "The fortress on the hill across the river.", "ChIJrwaZ10mQokcRWAc6PjcV8co"],
+      ["Cathedral of St. Kilian", "The main church, in the heart of the old town.", "ChIJs12zIdSPokcRJ4YwI8k4eMM"]
     ]
   },
   "kitzingen": {
@@ -81,10 +84,10 @@ window.TC_PORTS = {
       "The Chapel of the Holy Cross is by Balthasar Neumann, the architect of the Würzburg Residence. Its floor plan was printed on the old 50 mark banknote."
     ],
     see: [
-      ["Falterturm", "The crooked tower, once a watchtower of the town wall."],
-      ["Old Main Bridge", "The best place for a view of the old town."],
-      ["Chapel of the Holy Cross", "Baroque, built from 1741 to 1745, on the far side of the bridge."],
-      ["Old Synagogue", "Burned in November 1938 and rebuilt in the early 1990s. Today a house of culture."]
+      ["Falterturm", "The crooked tower, once a watchtower of the town wall.", "ChIJiZuePk19okcRfYzdoI-zyfY"],
+      ["Old Main Bridge", "The best place for a view of the old town.", "ChIJZ1krn7NiokcR4JZsE0Ac-tE"],
+      ["Chapel of the Holy Cross", "Baroque, built from 1741 to 1745, on the far side of the bridge.", "ChIJqUHsG7RiokcRQ6BOfosAe9w"],
+      ["Old Synagogue", "Burned in November 1938 and rebuilt in the early 1990s. Today a house of culture.", "ChIJG2gSU0t9okcR53ovY4b8bA8"]
     ]
   },
   "bamberg": {
@@ -96,10 +99,10 @@ window.TC_PORTS = {
       "The local specialty is smoked beer."
     ],
     see: [
-      ["Old Town Hall", "Painted walls, a bridge on each side, and the river flowing past underneath."],
-      ["Bamberg Cathedral", "Four towers, the tomb of Emperor Heinrich II and Empress Kunigunde, and the stone Bamberg Horseman."],
-      ["Little Venice", "The row of old fishermen's houses along the river."],
-      ["Rose Garden", "Behind the New Residence, with a view over the roofs of the old town."]
+      ["Old Town Hall", "Painted walls, a bridge on each side, and the river flowing past underneath.", "ChIJSR4exxYjokcR8Hgp7XBufDo"],
+      ["Bamberg Cathedral", "Four towers, the tomb of Emperor Heinrich II and Empress Kunigunde, and the stone Bamberg Horseman.", "ChIJvTmYNBYjokcRwWcNRzrydwg"],
+      ["Little Venice", "The row of old fishermen's houses along the river.", "ChIJZakEgmwjokcRUKa4YghKQ4I"],
+      ["Rose Garden", "Behind the New Residence, with a view over the roofs of the old town.", "ChIJI61APOIjokcRK98hIil6KJ0"]
     ]
   },
   "erlangen": {
@@ -111,11 +114,11 @@ window.TC_PORTS = {
       "Around Pentecost the town holds the Bergkirchweih, a beer festival that goes back to 1755."
     ],
     see: [
-      ["Market and Palace Square", "The heart of the planned town, in front of the Margrave's Palace."],
-      ["Palace Garden", "With the Orangery and the Huguenot Fountain of 1706."],
-      ["Huguenot Church", "Built for the refugees between 1686 and 1693."],
-      ["Margrave Theatre", "Considered the oldest baroque theatre in southern Germany."],
-      ["Botanical Garden", "The university's garden, next to the Palace Garden."]
+      ["Market and Palace Square", "The heart of the planned town, in front of the Margrave's Palace.", "ChIJ4fciQ-f4oUcR-qODE9-ENwc"],
+      ["Palace Garden", "With the Orangery and the Huguenot Fountain of 1706.", "ChIJu-hys-D4oUcRo5EnPkCx2ZY"],
+      ["Huguenot Church", "Built for the refugees between 1686 and 1693.", "ChIJ9Uy6wN34oUcRLMlP6q7ko54"],
+      ["Margrave Theatre", "Considered the oldest baroque theatre in southern Germany.", "ChIJDVds1eD4oUcR7RB06n21qhI"],
+      ["Botanical Garden", "The university's garden, next to the Palace Garden.", "ChIJId5U6-D4oUcR7uhFkqt9TaU"]
     ]
   },
   "nurnberg": {
@@ -127,11 +130,11 @@ window.TC_PORTS = {
       "Two local treats: Elisen gingerbread, and three small grilled sausages in a bun, called Drei im Weggla."
     ],
     see: [
-      ["Imperial Castle", "The Kaiserburg, high above the old town."],
-      ["Main Market Square", "Home of the Christmas market and of the Beautiful Fountain. Turn its ring and make a wish."],
-      ["Church of Our Lady", "On the market square. At noon the figures of its clock come out and parade."],
-      ["Albrecht Dürer's House", "The half-timbered home and workshop of the painter."],
-      ["St. Lorenz Church", "The great Gothic church in the south of the old town."]
+      ["Imperial Castle", "The Kaiserburg, high above the old town.", "ChIJB5JKSLBXn0cRm5zy7D3jUgo"],
+      ["Main Market Square", "Home of the Christmas market and of the Beautiful Fountain. Turn its ring and make a wish.", "ChIJP4s-nb1Xn0cR_vKOjctIxWA"],
+      ["Church of Our Lady", "On the market square. At noon the figures of its clock come out and parade.", "ChIJM8b6eKVXn0cRatouKhxsL8w"],
+      ["Albrecht Dürer's House", "The half-timbered home and workshop of the painter.", "ChIJhSIs3LFXn0cR55XgdYda0BI"],
+      ["St. Lorenz Church", "The great Gothic church in the south of the old town.", "ChIJ8-gPtmlXn0cRjIg0DQNmyd4"]
     ]
   }
 };

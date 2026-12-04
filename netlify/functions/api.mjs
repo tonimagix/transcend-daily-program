@@ -20,7 +20,7 @@ const fail = (status, error, extra = {}) => json({ error, ...extra }, status);
 const str = (v, max = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ISO = /^\d{4}-\d{2}-\d{2}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const time = v => (TIME.test(String(v ?? "")) ? String(v) : "");
-const ROLES = ["ship", "management", "executive", "admin"], KINDS = ["open", "tab", "day", "event", "city", "install", "yhc", "feedback", "text"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
+const ROLES = ["ship", "management", "executive", "admin"], KINDS = ["open", "tab", "day", "event", "city", "map", "install", "yhc", "feedback", "text"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
 const slug = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 async function body(req) {
@@ -82,7 +82,7 @@ Rules:
 Return only a JSON object, nothing before or after it:
 {"lead": "one sentence, at most 150 characters, saying what this place is",
  "know": ["4 facts, one sentence each, with a year or a number where it helps"],
- "see": [["name of a place worth seeing", "one sentence about it"], "4 or 5 of these"],
+ "see": [["name of a place worth seeing, as a guest would find it on a map", "one sentence about it"], "4 or 5 of these"],
  "photos": [numbers of the 5 photos from the list that best show the place itself: skyline, old town, landmarks, river. Never maps, portraits, objects, plants, animals or museum interiors. Use [] if there is no list.]}`;
 async function writeCity(port, country, titles) {
   if (!aiOn()) return { off: true };
@@ -367,7 +367,7 @@ export default async (req, context) => {
       // Usage counts that waited on the shelf are moved in now. A very long queue is finished over the next visits, so this page never hangs.
       for (let i = 0, t0 = Date.now(); i < 6 && Date.now() - t0 < 6000; i++) if ((await moveCounts(bx)) < 400) break;
       const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : ""), w = [sid];
-      const [tot, days, tabs, events, viewed, hours, inst, forms, fb, cities] = await Promise.all([
+      const [tot, days, tabs, events, viewed, hours, inst, forms, fb, cities, maps] = await Promise.all([
         one(`SELECT count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices, count(DISTINCT device) FILTER (WHERE app)::int AS installed,
                     count(*) FILTER (WHERE kind = 'yhc')::int AS yhc, count(DISTINCT device) FILTER (WHERE kind = 'yhc')::int AS "yhcDevices",
                     count(DISTINCT device) FILTER (WHERE kind = 'text' AND name = 'larger')::int AS larger, count(*)::int AS total FROM events WHERE sid = $1`, w),
@@ -379,8 +379,10 @@ export default async (req, context) => {
         q(`SELECT name, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'install' GROUP BY name`, w),
         q(`SELECT form, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 GROUP BY form`, w),
         one(`SELECT count(DISTINCT device) FILTER (WHERE kind = 'tab' AND name = 'feedback')::int AS opened, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS sent FROM events WHERE sid = $1`, w),
-        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'city' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 12`, w)]);
-      return json({ sid, totals: tot, days, tabs, events, cities, viewed, hours, install: Object.fromEntries(inst.map(x => [x.name, x.devices])), forms: Object.fromEntries(forms.map(x => [x.form, x.devices])), feedback: fb });
+        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'city' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 12`, w),
+        // which places guests opened in Google Maps: the place, and the port it belongs to
+        q(`SELECT name, ref AS port, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'map' AND name <> '' GROUP BY name, ref ORDER BY n DESC, name LIMIT 12`, w)]);
+      return json({ sid, totals: tot, days, tabs, events, cities, maps, viewed, hours, install: Object.fromEntries(inst.map(x => [x.name, x.devices])), forms: Object.fromEntries(forms.map(x => [x.form, x.devices])), feedback: fb });
     }
 
     /* ---------- management and admin: the team ---------- */
