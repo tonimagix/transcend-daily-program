@@ -15,7 +15,8 @@ def found(n, title, w=5000, h=3300, mime="image/jpeg", lic="CC BY-SA 4.0", by="J
             "extmetadata": {"Artist": {"value": f'<a href="//commons.wikimedia.org/wiki/User:X">{by}</a>'}, "LicenseShortName": {"value": lic}, "ImageDescription": {"value": f"<b>{title}</b> seen from the river"}}}]}
 COMMONS = {"query": {"pages": [found(1, "Skyline at dusk"), found(2, "Old town and cathedral"), found(3, "Map of the city"), found(4, "Tall tower", w=3000, h=4500), found(5, "River bank", lic="GFDL"),
                                found(6, "Town hall square", by="Max Mustermann"), found(7, "Bridge over the river", lic="CC0", by=""), found(8, "Market square in winter"), found(9, "Castle on the hill")]}}
-AI = {"city": {"lead": "A trading city on the river Main.", "know": ["Fact one, from 1240.", "Fact two.", "Fact three.", "Fact four."], "see": [["Old Bridge", "A stone bridge from 1300."], ["Cathedral", "Emperors were crowned here."]], "photos": [], "ai": True}, "pick": [1, 0, 3, 2]}
+# Shaped like the live answer was when the miss was found: the port came back empty, and the page lost the port it was written for.
+AI = {"city": {"port": "", "lead": "A trading city on the river Main.", "know": ["Fact one, from 1240.", "Fact two.", "Fact three.", "Fact four."], "see": [["Old Bridge", "A stone bridge from 1300."], ["Cathedral", "Emperors were crowned here."]], "photos": [], "ai": True}, "pick": [1, 0, 3, 2]}
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []; photo = open(os.path.join(ROOT, "site", "img", "frankfurt.jpg"), "rb").read()
     def until(pg, expr, ms=7000):
@@ -90,6 +91,30 @@ with sync_playwright() as p:
     for _ in range(4): pg.tap("#dlg .gal-b.next"); pg.wait_for_timeout(500)
     pg.wait_for_timeout(900)
     ok("guest: a photo that does not arrive is taken out", pg.locator("#dlg .gal figure").count() == 4 and pg.inner_text("#galN").endswith("/ 4"), [pg.locator("#dlg .gal figure").count(), pg.inner_text("#galN")])
+    c.close()
+    # weak Wi-Fi: a photographer is named only once the photo is on screen, and the ship's own photo of the port lies underneath
+    c, pg = page(390, 844, at="2026-12-05T13:00:00Z", has_touch=True, is_mobile=True); held = []
+    c.route(__import__("re").compile(r"^https://(upload|thumb)\.wikimedia\.org/"), lambda r: held.append(r))      # the photos are on their way and do not arrive yet
+    pg.goto(B + "/"); until(pg, "!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(600)
+    pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(600); pg.tap("#p-route .stop >> nth=0"); pg.wait_for_selector("#dlg[open] h2", timeout=6000); pg.wait_for_timeout(500)
+    wait = pg.evaluate("(() => { const b = document.querySelector('#dlg .cityimg'), f = b.querySelector('figure'); return [getComputedStyle(b).backgroundImage.includes('img/frankfurt.jpg'), getComputedStyle(f.querySelector('figcaption')).opacity, f.classList.contains('in')]; })()")
+    ok("weak Wi-Fi: while the photos are on their way, the ship's own photo of the port shows and no photographer is named yet", wait == [True, "0", False], wait); pg.screenshot(path=SHOTS + "city-guest-waiting.png")
+    for r in held[:1]: r.fulfill(status=200, content_type="image/jpeg", body=photo)
+    pg.wait_for_timeout(500)
+    ok("weak Wi-Fi: when a photo arrives, its photographer is named", pg.evaluate("getComputedStyle(document.querySelector('#dlg .cityimg figure figcaption')).opacity") == "1")
+    for r in held[1:]:
+        try: r.abort()
+        except Exception: pass
+    pg.wait_for_timeout(200); c.close()
+    # no photo arrives at all: the page keeps the ship's own photo of the port, without arrows or counter
+    c, pg = page(390, 844, at="2026-12-05T13:00:00Z", has_touch=True, is_mobile=True)
+    c.route(__import__("re").compile(r"^https://(upload|thumb)\.wikimedia\.org/"), lambda r: r.abort())
+    pg.goto(B + "/"); until(pg, "!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(600)
+    pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(600); pg.tap("#p-route .stop >> nth=0"); pg.wait_for_selector("#dlg[open] h2", timeout=6000)
+    until(pg, "!document.querySelector('#dlg .cityimg figure')", 9000)
+    none = pg.evaluate("(() => { const b = document.querySelector('#dlg .cityimg'); return b ? [getComputedStyle(b).backgroundImage.includes('img/frankfurt.jpg'), b.querySelectorAll('figure, .gal-b, .gal-n').length, b.getAttribute('role'), b.getAttribute('aria-label'), Math.round(b.getBoundingClientRect().height) > 150] : null; })()")
+    ok("no photo arrives: the ship's own photo of the port stays, without arrows or counter", none == [True, 0, "img", "Frankfurt", True], none)
+    ok("no photo arrives: the text is all there", pg.inner_text("#dlg .lede") == "A trading city on the river Main." and pg.locator("#dlg .feat li").count() == 2); pg.screenshot(path=SHOTS + "city-guest-none.png")
     c.close()
     print("page errors:", errs); ok("no script errors, nothing blocked by the page rules", not errs, errs[:3])
     br.close()
