@@ -66,7 +66,7 @@ A city page made here comes before the built-in one in `site/ports.js`.
 - The AI runs through Netlify's AI Gateway. Netlify gives the function its access by itself: no account, no key. Each page costs a small fraction of one Netlify credit.
 - At most 40 AI city pages in 24 hours (`AI_DAY`).
 - If the AI is not switched on for the site, the button still finds photos and says so.
-- Only photo addresses on `upload.wikimedia.org` can be stored. The site rules in `netlify.toml` allow that one outside address for pictures, and `commons.wikimedia.org` for the search.
+- Only photo addresses on `upload.wikimedia.org` and `thumb.wikimedia.org` can be stored. The site rules in `netlify.toml` allow those two outside addresses for pictures, and `commons.wikimedia.org` for the search.
 - The AI can be wrong. Nothing it writes reaches guests until a person on the team has published it.
 
 ### Show a moment of the sailing

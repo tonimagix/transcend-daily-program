@@ -180,7 +180,7 @@ async function findPhotos(port, country){
     const lic = plain((m.LicenseShortName || {}).value), ratio = ii.width / Math.max(1, ii.height), name = plain(p.title.replace(/^File:/, "").replace(/\.[a-z]{3,4}$/i, "").replace(/_/g, " "));
     if (ii.mime !== "image/jpeg" || ii.width < 1400 || ratio < 1.25 || ratio > 2.1 || !/^(CC BY(-SA)? \d|CC0|Public domain)/i.test(lic)) continue;
     if (/\b(map|karte|plan|wappen|coat of arms|flag|flagge|logo|diagram|locator|stamp|poster|document|portrait)\b/i.test(name)) continue;
-    if (!/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[^\/?#"'<>\\\s]{1,240}\/\d{2,4}px-[^\/?#"'<>\\\s]{1,260}$/.test(ii.thumburl || "")) continue;
+    if (!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[^\/?#"'<>\\\s]{1,240}\/\d{2,4}px-[^\/?#"'<>\\\s]{1,260}$/.test(ii.thumburl || "")) continue;
     out.push({src:ii.thumburl, by:str(plain((m.Artist || {}).value), 60), lic:str(lic, 40), page:/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^?#"'<>\\\s]{1,260}$/.test(ii.descriptionurl || "") ? ii.descriptionurl : "", title:str(name + ". " + plain((m.ImageDescription || {}).value), 150)});
     if (out.length >= 14) break; }
   return out;

@@ -193,14 +193,14 @@ test("city pages: what may be stored, and the AI button", async () => {
   // only photos from Wikimedia Commons are kept, with photographer and license. Everything else is dropped.
   const ws = (await two("GET", "workspace")).body, p = program("City test");
   p.days[0].city = { port: "Amsterdam", lead: "A city of canals. <script>alert(1)</script>", know: ["Fact one.", "", "Fact two."], see: [["Rijksmuseum", "The national museum."], "not a pair", ["", "no name"]], ai: true, extra: "dropped",
-    photos: [{ src: W, by: "Jane Doe", lic: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Amsterdam_Canals.jpg" }, { src: "https://evil.test/x.jpg" }, { src: "javascript:alert(1)" }, { src: W + '"onerror="x' }, { src: W, page: "https://evil.test/" }] };
+    photos: [{ src: W, by: "Jane Doe", lic: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Amsterdam_Canals.jpg" }, { src: "https://evil.test/x.jpg" }, { src: "javascript:alert(1)" }, { src: W + '"onerror="x' }, { src: W, page: "https://evil.test/" }, { src: W.replace("upload.", "thumb."), lic: "CC0" }, { src: W.replace("upload.wikimedia.org", "upload.wikimedia.org.evil.test") }] };
   assert.equal((await two("PUT", "draft", { draft: p, ver: ws.draft.ver })).status, 200);
   const c = (await two("GET", "workspace")).body.draft.draft.days[0].city;
-  assert.deepEqual(c.photos, [{ src: W, by: "Jane Doe", lic: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Amsterdam_Canals.jpg" }, { src: W, by: "", lic: "" }]);
+  assert.deepEqual(c.photos, [{ src: W, by: "Jane Doe", lic: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Amsterdam_Canals.jpg" }, { src: W, by: "", lic: "" }, { src: W.replace("upload.", "thumb."), by: "", lic: "CC0" }]);
   assert.deepEqual([c.port, c.know, c.see, c.ai, c.extra], ["Amsterdam", ["Fact one.", "Fact two."], [["Rijksmuseum", "The national museum."]], true, undefined]);
   assert.equal(c.lead, "A city of canals. <script>alert(1)</script>");       // kept as plain text. The app never treats it as code.
   const pub = await two("PUT", "program", { program: p, base: ws.ver }); assert.equal(pub.status, 200);
-  assert.equal((await guest("GET", "program")).body.program.days[0].city.photos.length, 2);       // guests get the city page with the program
+  assert.equal((await guest("GET", "program")).body.program.days[0].city.photos.length, 3);       // guests get the city page with the program
   assert.equal((await two("GET", "workspace")).body.ai, false);
   // the AI button: who may press it, and what happens when the AI is not switched on
   assert.equal((await guest("POST", "city", { port: "Amsterdam" })).status, 401);

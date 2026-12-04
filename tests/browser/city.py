@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 B = "http://localhost:8765"; ok_all = True; EMAIL, PW = "probe@transcendcruises.com", "probe-pass-2026"; H = {"x-tc": "1", "origin": B, "content-type": "application/json"}
 def ok(name, cond, extra=""):
     global ok_all; ok_all = ok_all and bool(cond); print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)[:300]) if (extra != "" and not cond) else ""))
-W = lambda n: f"https://upload.wikimedia.org/wikipedia/commons/thumb/a/a{n}/City_{n}.jpg/1280px-City_{n}.jpg"
+W = lambda n: f"https://{'thumb' if n % 2 else 'upload'}.wikimedia.org/wikipedia/commons/thumb/a/a{n}/City_{n}.jpg/1280px-City_{n}.jpg"      # Wikimedia serves pictures from two addresses
 def found(n, title, w=5000, h=3300, mime="image/jpeg", lic="CC BY-SA 4.0", by="Jane Doe"):
     return {"index": n, "title": "File:" + title + ".jpg", "imageinfo": [{"thumburl": W(n), "width": w, "height": h, "mime": mime, "descriptionurl": f"https://commons.wikimedia.org/wiki/File:City_{n}.jpg",
             "extmetadata": {"Artist": {"value": f'<a href="//commons.wikimedia.org/wiki/User:X">{by}</a>'}, "LicenseShortName": {"value": lic}, "ImageDescription": {"value": f"<b>{title}</b> seen from the river"}}}]}
@@ -29,7 +29,7 @@ with sync_playwright() as p:
         c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", **kw); pg = c.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append("blocked by the page rules: " + m.text[:200]) if ("Content Security Policy" in m.text or "Refused to" in m.text) else None)
         c.route("https://commons.wikimedia.org/w/api.php**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(COMMONS)))
-        c.route("https://upload.wikimedia.org/**", lambda r: r.abort() if "City_9" in r.request.url else r.fulfill(status=200, content_type="image/jpeg", body=photo))
+        c.route(__import__("re").compile(r"^https://(upload|thumb)\.wikimedia\.org/"), lambda r: r.abort() if "City_9" in r.request.url else r.fulfill(status=200, content_type="image/jpeg", body=photo))
         if at: pg.clock.install(time=at)
         return c, pg
     # ---------- the workspace: one button ----------

@@ -28,8 +28,9 @@ async function body(req) {
 const imgKey = v => String(v ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
 const sameHost = (origin, host) => { try { return new URL(origin).host === host; } catch { return false; } };
 // The city page of a port: a short text and up to six photos. The photos may only come from Wikimedia Commons,
-// the free picture library behind Wikipedia, and each keeps the name of its photographer and its license.
-const WM = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/[^\/?#"'<>\\\s]{1,240}(?:\/\d{2,4}px-[^\/?#"'<>\\\s]{1,260})?$/;
+// the free picture library behind Wikipedia (its two picture addresses, upload. and thumb.wikimedia.org), and each
+// keeps the name of its photographer and its license.
+const WM = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/[^\/?#"'<>\\\s]{1,240}(?:\/\d{2,4}px-[^\/?#"'<>\\\s]{1,260})?$/;
 const WMPAGE = /^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^?#"'<>\\\s]{1,260}$/;
 function cleanCity(c) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return null;
