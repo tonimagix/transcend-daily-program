@@ -64,8 +64,9 @@ function cleanProgram(p) {
   const title = str(p.title, 120), start = ISO.test(p.start || "") ? p.start : null, g = Math.round(+p.guests);
   // name: what the team calls this cruise among themselves, never shown to guests. from and until: the time it starts on
   // its first day and the time it ends on its last day (ship time). Empty means the whole first and the whole last day.
+  // early: guests may see this cruise before it starts, while no other cruise is running (server/cruises.mjs).
   return { sid: slug(p.sid) || slug((start || "sailing") + "-" + title) || "sailing", title, ...(str(p.name, 80) ? { name: str(p.name, 80) } : {}), start,
-    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}),
+    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), rev: Date.now(), days };
 }
 /* ---------- The AI that writes a city page. It runs through Netlify's AI Gateway, which gives this function its access by itself:
@@ -400,7 +401,7 @@ export default async (req, context) => {
     const cruises = async () => {
       const rows = await published(), b = builtin(), bsid = builtinSid(), now = shipNow();
       const drafts = editor ? await q(`SELECT sid, draft, ver, updated_name AS "by", updated_at AS "at" FROM cruise_drafts WHERE sid NOT IN (SELECT sid FROM cruises_removed)`) : [];
-      const card = (sid, p, ver, kind) => { const w = windowOf(p); return { sid, name: str(p.name, 80), title: str(p.title, 120), start: p.start || null, from: time(p.from), until: time(p.until), guests: p.guests ?? null,
+      const card = (sid, p, ver, kind) => { const w = windowOf(p); return { sid, name: str(p.name, 80), title: str(p.title, 120), start: p.start || null, from: time(p.from), until: time(p.until), early: w.early === true, guests: p.guests ?? null,
         ports: (Array.isArray(p.days) ? p.days : []).map(d => str(d && d.port, 60)), ver: Number(ver) || 0, kind, a: w.a, b: w.b, state: stateOf(w, now), since: sinceOf(p), draft: drafts.some(d => d.sid === sid && d.draft) }; };
       const list = rows.map(r => card(r.sid, r.program, r.ver, "published"));
       if (bsid && !list.some(c => c.sid === bsid) && !(await one(`SELECT 1 AS x FROM cruises_removed WHERE sid = $1`, [bsid]))) list.push(card(bsid, b, 0, "builtin"));
@@ -408,7 +409,7 @@ export default async (req, context) => {
       // In the order they sail. A new cruise that has no date yet stands at the end.
       const key = c => c.a || (c.kind === "draft" ? "~" : "0");
       list.sort((x, y) => key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : x.sid < y.sid ? -1 : 1);
-      // live: the cruise guests see right now, if one is running. near: the cruise the team most likely means when none is named.
+      // live: the cruise guests see right now: the one that is running, or the next one if it is open before its start. near: the cruise the team most likely means when none is named.
       const pub = list.filter(c => c.kind !== "draft"), live = choose(pub, now), near = nearest(pub, now);
       return { rows, drafts, list, live: live ? live.sid : "", near: near ? near.sid : "", opens: live ? "" : opensNext(pub, now) };
     };
@@ -517,20 +518,21 @@ export default async (req, context) => {
       const sid = tm[1], b = await body(req), ok = v => v === "" || v === null || v === undefined || !!time(v);
       if (!ok(b.from) || !ok(b.until)) return fail(400, "A time looks like 1:00 PM. Leave it empty for the whole day.");
       if (await one(`SELECT 1 AS x FROM cruises_removed WHERE sid = $1`, [sid])) return fail(410, "This cruise was taken off the list.");
-      const from = time(b.from) || "", until = time(b.until) || "", ampm = hm => { const [h, mi] = hm.split(":").map(Number); return ((h % 12) || 12) + ":" + String(mi).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+      const from = time(b.from) || "", until = time(b.until) || "", early = typeof b.early === "boolean" ? b.early : null, ampm = hm => { const [h, mi] = hm.split(":").map(Number); return ((h % 12) || 12) + ":" + String(mi).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
       for (let i = 0; i < 2; i++) {                             // a colleague published in the same instant: once more, on top of their version
         const cur = await latestOf(sid), src = cur ? cur.program : sid === builtinSid() ? builtin() : null;
         if (!src) return fail(404, "That cruise is not on the list, or it has not been published yet.");
         const whole = cleanProgram(src); if (!whole) return fail(400, "The published program of this cruise is not complete. Publish it from the Program page first.");
-        const { from: _f, until: _u, ...rest } = whole, p = { ...rest, ...(from ? { from } : {}), ...(until ? { until } : {}) }, w = windowOf(p);
+        // early: open for guests before the start. A request that does not mention it leaves it as it is.
+        const { from: _f, until: _u, early: was, ...rest } = whole, open = early === null ? was === true : early, p = { ...rest, ...(from ? { from } : {}), ...(until ? { until } : {}), ...(open ? { early: true } : {}) }, w = windowOf(p);
         if (!w.a) return fail(400, "This cruise has no first day yet. Set the first day, then the times.");
         if (w.b <= w.a) return fail(400, "This cruise would end before it starts. Check the two times.");
         let row; try { row = await one(`INSERT INTO programs (sid, program, published_by, published_name, summary, base) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ver, published_at AS "at"`,
           [sid, JSON.stringify(p), me.id, me.name, "Cruise times changed", cur ? Number(cur.ver) : 0]); } catch (e) { if (e && e.code === "23505" && i === 0) continue; throw e; }
-        await q(`UPDATE cruise_drafts SET draft = (draft - 'from' - 'until') || $2::jsonb, ver = ver + 1 WHERE sid = $1 AND draft IS NOT NULL`, [sid, JSON.stringify({ ...(from ? { from } : {}), ...(until ? { until } : {}) })]);
-        await log(me.name, "times", str(`${p.name || p.title || sid}: starts ${from ? ampm(from) : "with its first day"}, ends ${until ? ampm(until) : "with its last day"}`, 400));
+        await q(`UPDATE cruise_drafts SET draft = (draft - 'from' - 'until' - 'early') || $2::jsonb, ver = ver + 1 WHERE sid = $1 AND draft IS NOT NULL`, [sid, JSON.stringify({ ...(from ? { from } : {}), ...(until ? { until } : {}), ...(open ? { early: true } : {}) })]);
+        await log(me.name, "times", str(`${p.name || p.title || sid}: starts ${from ? ampm(from) : "with its first day"}, ends ${until ? ampm(until) : "with its last day"}${open ? ", open for guests before it starts" : was === true ? ", no longer open before it starts" : ""}`, 400));
         await keep(bx, { ver: Number(row.ver), sid, program: p }); await bump(bx);
-        return json({ ok: true, ver: Number(row.ver), a: w.a, b: w.b });
+        return json({ ok: true, ver: Number(row.ver), a: w.a, b: w.b, early: open });
       }
     }
     // A cruise is taken off the list. Guests never see it again. Its ratings and counts stay in the database.
@@ -727,7 +729,7 @@ function cleanDraft(p) {
   if (!p || !Array.isArray(p.days)) return null;
   const g = Math.round(+p.guests);
   return { sid: slug(p.sid), title: str(p.title, 120), ...(str(p.name, 80) ? { name: str(p.name, 80) } : {}), start: ISO.test(p.start || "") ? p.start : null,
-    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}),
+    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), ...(Number.isFinite(+p.rev) ? { rev: +p.rev } : {}),
     days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
       note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}), ...cityOf(d),

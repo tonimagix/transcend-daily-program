@@ -5,6 +5,7 @@ window.TC_PROGRAM = {
  "start": "2026-12-05",
  "from": "12:00",
  "until": "12:00",
+ "early": true,
  "guests": 53,
  "demo": ["2026-12-07T14:30"],
  "rev": 1796318016256,

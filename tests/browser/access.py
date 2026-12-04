@@ -35,9 +35,9 @@ with sync_playwright() as p:
             print("keyboard: focus inside sheet", inside, "| after Escape focus is on:", back)
             pg.keyboard.press("Tab"); ring = pg.evaluate("(() => { const e = document.activeElement, s = getComputedStyle(e); return [e.tagName, s.outlineStyle, s.outlineWidth]; })()"); print("keyboard: focus ring", ring)
         c.close()
-    # the welcome page: what a guest sees when no cruise is running (the server and the phone both stand on the day before the cruise)
+    # the welcome page: what a guest sees when no cruise is running (the server and the phone both stand on the day after the cruise)
     for w, h, name in ((390, 844, "phone"), (1366, 768, "laptop")):
-        c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", has_touch=w < 700, is_mobile=w < 700); pg = c.new_page(); pg.request.get(B + "/__clock?at=2026-12-04T09:00:00Z"); pg.clock.install(time="2026-12-04T09:00:00Z")
+        c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", has_touch=w < 700, is_mobile=w < 700); pg = c.new_page(); pg.request.get(B + "/__clock?at=2026-12-13T09:00:00Z"); pg.clock.install(time="2026-12-13T09:00:00Z")
         pg.goto(B + "/"); pg.wait_for_function("!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(800)
         print("welcome page on the", name + ":", pg.locator(".closedpg").count() == 1); axe(pg, name + ":welcome"); pg.request.get(B + "/__clock?at=2026-12-08T09:00:00%2B01:00"); c.close()
     # workspace

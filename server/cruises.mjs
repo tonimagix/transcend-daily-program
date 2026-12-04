@@ -6,8 +6,13 @@
 // sees the program of a cruise that is over, or of one that has not begun. A program without a first day is a
 // demonstration: it is always "running", behind every cruise that has dates.
 //
-// The same rule is written once more in site/index.html (function running), for phones that have no connection.
-// server/test/api.test.mjs keeps the two in step.
+// One exception, set by the team per cruise (early): a cruise that is open for guests before it starts. While no cruise
+// is running, guests then already see the next cruise, if it is that one. A running cruise always comes first, so
+// opening a cruise early never takes the program away from the guests who are on board. Its numbers still count from its start.
+//
+// The same rule is written once more in site/index.html (function running), for phones that have no connection, and in
+// site/crew.js (pick), for what the publish sheet says. server/test/api.test.mjs checks this copy, tests/browser/swap.py
+// checks that a phone decides the same with and without the server.
 import "./window-on.mjs";
 import "../site/program.js";
 import { FILE } from "./window-off.mjs";
@@ -36,12 +41,16 @@ export const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number
 export function windowOf(p) {
   if (!p || !ISO.test(p.start || "")) return { a: "", b: "9999" };
   const n = Math.max(1, Array.isArray(p.days) ? p.days.length : 1);
-  return { a: p.start + "T" + (HM.test(p.from || "") ? p.from : "00:00"), b: addDays(p.start, n - 1) + "T" + (HM.test(p.until || "") ? p.until : "23:59") };
+  return { a: p.start + "T" + (HM.test(p.from || "") ? p.from : "00:00"), b: addDays(p.start, n - 1) + "T" + (HM.test(p.until || "") ? p.until : "23:59"), ...(p.early === true ? { early: true } : {}) };
 }
-// Which of these cruises guests see at this moment: the one that is running. Nothing is running: none. Each entry carries sid, a and b.
+// Which of these cruises guests see at this moment: the one that is running. Nothing is running: the next one, if the team
+// has opened it for guests before its start, and otherwise none. Each entry carries sid, a and b, and early if it is set.
 const by = (f, dir) => (x, y) => (f(x) === f(y) ? (x.sid < y.sid ? -1 : 1) : (f(x) < f(y) ? -dir : dir));
 export function choose(list, now = shipNow()) {
-  return list.filter(x => x.a <= now && now <= x.b).sort(by(x => x.a, -1))[0] || null;        // of two that run at once: the one that started last
+  const on = list.filter(x => x.a <= now && now <= x.b).sort(by(x => x.a, -1))[0];              // of two that run at once: the one that started last
+  if (on) return on;
+  const next = list.filter(x => x.a > now).sort(by(x => x.a, 1))[0];                            // only the very next cruise can be open early, never one behind it
+  return next && next.early === true ? next : null;
 }
 // The cruise the team most likely means when none is named: the running one, else the next one, else the one that ended last.
 export function nearest(list, now = shipNow()) {

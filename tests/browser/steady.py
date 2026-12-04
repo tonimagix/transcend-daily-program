@@ -61,9 +61,10 @@ with sync_playwright() as p:
     # ---------- a cruise shows only between its start and its end. Outside of that: the welcome page, nothing of the cruise ----------
     B4, AF = "Before sailing", "After sailing"; rq = p.request.new_context()
     server_at = lambda at: rq.get(B + "/__clock?at=" + at)          # the server and the phone stand at the same moment, as they do on board
-    for label, at, want, head in (("day before the cruise", "2026-12-04T09:00:00Z", None, "Your daily program opens Saturday, December 5 at 12:00 PM."),
-                                  ("a week before", "2026-11-28T09:00:00Z", None, "Your daily program opens Saturday, December 5 at 12:00 PM."),
-                                  ("first day, half an hour before the cruise starts", "2026-12-05T10:30:00Z", None, "Your daily program opens today at 12:00 PM."),
+    # This cruise is open for guests before its start (early in its file): before its first day the page says when it begins.
+    for label, at, want, head in (("day before the cruise", "2026-12-04T09:00:00Z", [f"Yesterday {B4}", f"Today {B4}", "Tomorrow Frankfurt"], "Your cruise begins tomorrow"),
+                                  ("a week before", "2026-11-28T09:00:00Z", [f"Yesterday {B4}", f"Today {B4}", f"Tomorrow {B4}"], "Your cruise begins in 7 days"),
+                                  ("first day, half an hour before the cruise starts", "2026-12-05T10:30:00Z", [f"Yesterday {B4}", "Today Frankfurt", "Tomorrow Aschaffenburg"], "Today in Frankfurt"),
                                   ("first day", "2026-12-05T13:00:00Z", [f"Yesterday {B4}", "Today Frankfurt", "Tomorrow Aschaffenburg"], "Today in Frankfurt"),
                                   ("last day", "2026-12-12T08:00:00Z", ["Yesterday Erlangen", "Today Nürnberg", f"Tomorrow {AF}"], "Today in Nürnberg"),
                                   ("last day, half an hour after the cruise has ended", "2026-12-12T11:30:00Z", None, "Your daily program opens when your cruise begins."),
