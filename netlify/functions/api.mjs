@@ -69,7 +69,15 @@ function cleanProgram(p) {
 // Three ways of asking, in order. The newest small model answers in about two seconds when it is told not to think aloud first.
 // Left to think, it can spend its whole allowance thinking and cut its own answer short, so that way gets more room.
 const AI_TRIES = [["claude-haiku-5-5", 2000, { thinking: { type: "disabled" } }], ["claude-haiku-5-5", 4000, {}], ["claude-haiku-4-5", 2000, {}]], AI_DAY = 40;
-const aiOn = () => !!(process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_API_KEY);
+// Two doors to the AI.
+//   own      the team's own Claude API key, kept in the Netlify settings as TC_CLAUDE_KEY. Asked first, billed to that Claude account.
+//   netlify  Netlify's AI gateway, which needs no key and is billed in Netlify credits.
+// If the own key is refused, out of credit, too busy or unreachable, the other door is tried, so the button keeps working.
+// The key is never written into this code, never sent to a browser and never shown in an answer.
+const doors = () => [
+  ...(String(process.env.TC_CLAUDE_KEY || "").trim() ? [{ name: "own", url: "https://api.anthropic.com", key: String(process.env.TC_CLAUDE_KEY).trim() }] : []),
+  ...(process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_API_KEY ? [{ name: "netlify", url: process.env.ANTHROPIC_BASE_URL.replace(/\/+$/, ""), key: process.env.ANTHROPIC_API_KEY }] : [])];
+const aiOn = () => doors().length > 0;
 const AI_RULES = `You write the city page for guests of a luxury river cruise ship. They read it on their phone before going ashore.
 Plain, warm, factual English. American spelling. Short sentences.
 Rules:
@@ -85,25 +93,33 @@ Return only a JSON object, nothing before or after it:
  "see": [["name of a place worth seeing, as a guest would find it on a map", "one sentence about it"], "4 or 5 of these"],
  "photos": [numbers of the 5 photos from the list that best show the place itself: skyline, old town, landmarks, river. Never maps, portraits, objects, plants, animals or museum interiors. Use [] if there is no list.]}`;
 async function writeCity(port, country, titles) {
-  if (!aiOn()) return { off: true };
+  const ways = doors(); if (!ways.length) return { off: true };
   const ask = `Place: ${port}${country ? ", " + country : ""}.\n` + (titles.length ? "Photos:\n" + titles.map((x, i) => `${i + 1}. ${x}`).join("\n") : "Photos: none.");
   const until = Date.now() + 24000;   // one press never waits longer than this
-  for (const [model, max_tokens, extra] of AI_TRIES) {
-    const left = until - Date.now(); if (left < 3000) break;
-    let r; try {
-      r = await fetch(process.env.ANTHROPIC_BASE_URL.replace(/\/+$/, "") + "/v1/messages", { method: "POST", signal: AbortSignal.timeout(left),
-        headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model, max_tokens, ...extra, system: AI_RULES, messages: [{ role: "user", content: ask }] }) });
-    } catch (e) { console.error("ai no answer", model, String(e && e.message).slice(0, 120)); break; }
-    if (r.status === 404 || r.status === 400) { console.error("ai refused", model, r.status, (await r.text()).slice(0, 200)); continue; }   // this way of asking is not accepted: try the next
-    if (!r.ok) { console.error("ai", r.status, (await r.text()).slice(0, 300)); return {}; }
-    const j = await r.json(), text = (Array.isArray(j.content) ? j.content : []).map(x => (x && x.type === "text" ? x.text : "")).join("");
-    let o = null; try { o = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { o = null; }
-    const city = cleanCity(o && { port, lead: o.lead, know: o.know, see: o.see, ai: true });
-    // An answer that was cut short or cannot be read is not shown: the next way of asking gets its turn.
-    if (!city || !city.lead) { console.error("ai answer not usable", model, j.stop_reason, text.length); continue; }
-    const pick = [...new Set((Array.isArray(o.photos) ? o.photos : []).map(n => Math.round(+n) - 1).filter(n => n >= 0 && n < titles.length))].slice(0, 6);
-    return { city, pick };
+  for (const [n, door] of ways.entries()) {
+    const last = n === ways.length - 1;
+    tries: for (const [model, max_tokens, extra] of AI_TRIES) {
+      const left = until - Date.now(); if (left < 3000) return {};
+      let r; try {
+        r = await fetch(door.url + "/v1/messages", { method: "POST", signal: AbortSignal.timeout(left),
+          headers: { "content-type": "application/json", "x-api-key": door.key, "anthropic-version": "2023-06-01" },
+          body: JSON.stringify({ model, max_tokens, ...extra, system: AI_RULES, messages: [{ role: "user", content: ask }] }) });
+      } catch (e) { console.error("ai no answer", door.name, model, String(e && e.message).slice(0, 120)); break tries; }       // this door does not answer: the next one, if there is one
+      if (!r.ok) {
+        const why = (await r.text()).slice(0, 300); console.error("ai refused", door.name, model, r.status, why);
+        // The key is wrong, the account is out of credit, or the service is busy: this door is closed for now.
+        if (r.status === 401 || r.status === 403 || r.status === 429 || r.status >= 500 || /credit balance|billing/i.test(why)) { if (last) return {}; break tries; }
+        if (r.status === 404 || r.status === 400) continue;                 // this way of asking is not accepted: try the next
+        return {};
+      }
+      const j = await r.json(), text = (Array.isArray(j.content) ? j.content : []).map(x => (x && x.type === "text" ? x.text : "")).join("");
+      let o = null; try { o = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { o = null; }
+      const city = cleanCity(o && { port, lead: o.lead, know: o.know, see: o.see, ai: true });
+      // An answer that was cut short or cannot be read is not shown: the next way of asking gets its turn.
+      if (!city || !city.lead) { console.error("ai answer not usable", door.name, model, j.stop_reason, text.length); continue; }
+      const pick = [...new Set((Array.isArray(o.photos) ? o.photos : []).map(n2 => Math.round(+n2) - 1).filter(n2 => n2 >= 0 && n2 < titles.length))].slice(0, 6);
+      return { city, pick, via: door.name };
+    }
   }
   return {};
 }
@@ -295,7 +311,7 @@ export default async (req, context) => {
       // Before the first publish the app still runs on the sailing file, so the browser says which sailing it shows.
       const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [slug(url.searchParams.get("sid")) || (p ? p.sid : "")]);
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
-      return json({ user: A.publicUser(me), build, ai: aiOn(), pulse: mark || "", ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
+      return json({ user: A.publicUser(me), build, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
         activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
     }
@@ -310,7 +326,7 @@ export default async (req, context) => {
       await log(me.name, "ai_city", port);     // counted before the call, so a call that hangs still counts
       let r = {}; try { r = await writeCity(port, country, (Array.isArray(b.titles) ? b.titles : []).slice(0, 24).map(x => str(x, 160))); } catch (e) { console.error("ai", e && e.message); }
       if (!r.city) return fail(502, "The AI did not answer this time. Please try again.");
-      return json({ city: r.city, pick: r.pick });
+      return json({ city: r.city, pick: r.pick, via: r.via });        // which door answered: "own" (the team's Claude key) or "netlify"
     }
     if (path === "draft" && m === "PUT") {
       if (!editor) return fail(403, "Your access level cannot change the program.");

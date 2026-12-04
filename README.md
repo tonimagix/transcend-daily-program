@@ -66,7 +66,10 @@ A city page made here comes before the built-in one in `site/ports.js`.
 
 - The built-in places in `site/ports.js` carry the number Google Maps knows them by (its place ID), so the pin is exact. Places the team or the AI wrote are looked up by name, port and country, so the name should be the one found on a map (`mapLink()` in `site/index.html`).
 - Insights counts which places guests opened in Google Maps.
-- The AI runs through Netlify's AI Gateway. Netlify gives the function its access by itself: no account, no key. Each page costs a small fraction of one Netlify credit.
+- The AI has two doors (`doors()` in `netlify/functions/api.mjs`).
+  - **Your own Claude API key.** Set it in Netlify under Project configuration, Environment variables, with the name `TC_CLAUDE_KEY`, marked as a secret. The app asks Claude directly and the cost goes to that Claude account. A new deploy is needed after the variable is added or changed.
+  - **Netlify's AI Gateway.** Needs no account and no key. Each page costs a small fraction of one Netlify credit.
+  - The own key is asked first. If it is wrong, out of credit, busy or unreachable, Netlify's door answers, so the button keeps working. The key is never in the code, never sent to a browser and never part of an answer.
 - At most 40 AI city pages in 24 hours (`AI_DAY`).
 - If the AI is not switched on for the site, the button still finds photos and says so.
 - The model is told to answer directly, which takes about two seconds. If that way of asking is refused or the answer is cut short, it is asked again with more room, then an older model is tried (`AI_TRIES`). One press never waits longer than 24 seconds.
