@@ -51,6 +51,11 @@ with sync_playwright() as p:
     ok("and one click after that still removes nothing", evs() == e1 and "click again" in txt(".er >> nth=0 >> [data-c=delev]"), [e1, evs()])
     pg.wait_for_timeout(5300)
     d0 = days()
+    pg.click("[data-c=addday]"); pg.wait_for_timeout(300)
+    ok("add a day: the first click only asks (the button sits right beside the days, easy to hit by accident)", days() == d0 and "click again" in txt("[data-c=addday]"), [days(), txt("[data-c=addday]")])
+    pg.click("[data-c=addday]"); pg.wait_for_timeout(600); ok("add a day: the second click adds it", days() == d0 + 1, days())
+    pg.click("[data-c=rmday]"); pg.wait_for_timeout(250); pg.click("[data-c=rmday]"); pg.wait_for_timeout(600); ok("and the empty day is removed again with two clicks", days() == d0, days())
+    pg.click(".cw-days [data-c=dsel] >> nth=0"); pg.wait_for_timeout(400)
     asks("remove a day", "[data-c=rmday]", "click again to remove this day", days, lambda b: days() == b - 1)
     # the city page: write one by hand through the photo button, then replace and remove it
     c.route("**/api/workspace**", lambda r: (lambda resp: r.fulfill(status=resp.status, content_type="application/json", body=json.dumps({**resp.json(), "ai": True})))(r.fetch()))
@@ -74,7 +79,7 @@ with sync_playwright() as p:
     pg.click(".cw-city [data-c=cityrm]"); pg.wait_for_timeout(600); ok("remove a city page: the second click does it", has() == 0)
     # discard
     pg.wait_for_timeout(1800); note = lambda: txt("#cwStatus")
-    pg.click("#cwDiscard"); pg.wait_for_timeout(300); ok("discard: the first click only asks", "click again to discard" in txt("#cwDiscard") and "not published" in note(), [txt("#cwDiscard"), note()])
+    pg.click("#cwDiscard"); pg.wait_for_timeout(300); ok("discard: the first click only asks", "click again" in txt("#cwDiscard") and "not published" in note(), [txt("#cwDiscard"), note()])
     pg.click("#cwDiscard"); pg.wait_for_timeout(900); ok("discard: the second click brings back what guests see", "all published" in note() and days() == d0 and evs() == n0, [note(), days(), evs()])
     pg.screenshot(path=SHOTS + "twice_program.png")
 

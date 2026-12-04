@@ -30,12 +30,16 @@ with sync_playwright() as p:
         const r = e.getBoundingClientRect(); if (r.width && (r.right > innerWidth + 1 || r.left < -1)) out.push((e.id ? '#' + e.id : e.tagName + '.' + String(e.className || '').slice(0, 24)) + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
       const head = ['#cwBell', '#cwAcct', '[data-c=exit]'].map(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return r.width > 20 && r.left >= 0 && r.right <= innerWidth && (innerWidth >= 700 || r.height >= 40); });
       const logo = document.querySelector('.cw-bar img').getBoundingClientRect();
+      const tabs = [...document.querySelectorAll('#cwNav button')], fit = tabs.every(b => b.scrollWidth <= b.clientWidth + 1), apart = tabs.every((b, i) => { if (!i) return true; const r = document.createRange(); r.selectNodeContents(tabs[i - 1]); const a = r.getBoundingClientRect(); r.selectNodeContents(b); return r.getBoundingClientRect().left - a.right >= 6; });
+      const note = document.getElementById('cwNote'), whole = !note.offsetParent || note.scrollWidth <= note.clientWidth + 1;
+      if (!fit || !apart) out.push('tabs too close'); if (!whole) out.push('strip line cut: ' + note.textContent);
       return [de.scrollWidth - de.clientWidth, out.slice(0, 4), head.every(Boolean), logo.width / logo.height > 3.2]; })()"""
-    for w, h in ((320, 568), (360, 740), (390, 844), (430, 932), (768, 1024), (1024, 768), (1366, 768)):
+    for w, h in ((320, 568), (360, 740), (390, 844), (430, 932), (768, 1024), (1024, 768), (1152, 720), (1280, 720), (1366, 768), (1536, 730), (1920, 1080)):
         c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", has_touch=w < 1100, is_mobile=w < 700); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
-        if pg.request.get(B + "/api/setup").json().get("needed"): pg.request.post(B + "/api/setup", headers=H, data=json.dumps({"name": "Probe Admin With A Long Name", "email": EMAIL, "password": PW, "code": "LOCAL-SETUP"}))
+        if pg.request.get(B + "/api/setup").json().get("needed"): pg.request.post(B + "/api/setup", headers=H, data=json.dumps({"name": "Maximiliane Stoyanova-Mladenovic", "email": EMAIL, "password": PW, "code": "LOCAL-SETUP"}))
         else: pg.request.post(B + "/api/login", headers=H, data=json.dumps({"email": EMAIL, "password": PW}))
         pg.goto(B + "/#crew"); pg.wait_for_selector("body.crewmode", timeout=9000); pg.wait_for_timeout(700)
+        pg.evaluate("(() => { const el = document.querySelector('.er [data-f=title]'); el.textContent = 'Sizes Check Draft'; el.dispatchEvent(new Event('input',{bubbles:true})); })()"); pg.wait_for_timeout(1900)
         for s in ("program", "feedback", "insights", "settings", "team", "share"):
             pg.click(f'#cwNav [data-s="{s}"]'); pg.wait_for_timeout(600)
             if s == "feedback" and pg.locator("[data-c=fbexample]").count(): pg.click("[data-c=fbexample]"); pg.wait_for_timeout(500)       # the whole report, with example numbers
@@ -54,6 +58,8 @@ with sync_playwright() as p:
                 pub = pg.evaluate("(() => { const r = document.getElementById('cwPublish').getBoundingClientRect(), d = document.getElementById('cwDiscard').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.left >= 0 && d.right <= r.left && r.bottom <= innerHeight + 1; })()")
                 if o[0] > 0 or o[1] or not pub: bad.append((w, "workspace", "program, discard waiting", o, pub))
                 pg.click("#cwDiscard"); pg.wait_for_timeout(700)
+                pg.evaluate("(() => { const el = document.querySelector('.er [data-f=title]'); el.textContent = 'Sizes Check Draft'; el.dispatchEvent(new Event('input',{bubbles:true})); })()"); pg.wait_for_timeout(1900)
+        pg.click('#cwNav [data-s="program"]'); pg.wait_for_timeout(400); pg.click("#cwDiscard"); pg.wait_for_timeout(250); pg.click("#cwDiscard"); pg.wait_for_timeout(900)
         c.close()
     br.close()
 print("overflow problems:", len(bad)); [print(b) for b in bad[:25]]; print("page errors:", errs[:3])
