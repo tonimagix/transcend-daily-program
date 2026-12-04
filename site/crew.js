@@ -57,6 +57,7 @@ function mount(){
   root.addEventListener("input", onInput);
   root.addEventListener("error", e => { const s = e.target && e.target.closest && e.target.closest(".shot"); if (s) s.hidden = true; }, true);     /* a photo that does not load is not offered */
   root.addEventListener("change", onChange);
+  let rz = null; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (draft && document.body.classList.contains("crewmode")) renderHead(); }, 150); });      /* the line in the strip is chosen to fit the width */
   root.addEventListener("focusin", e => { const el = e.target; if (el.isContentEditable) before = el.textContent; if (el.id === "aiText" && !aiOpen){ aiOpen = true; renderLog(); } });
   root.addEventListener("focusout", onFocusOut);
   root.addEventListener("keydown", e => {
@@ -81,11 +82,14 @@ function renderHead(){
   const r = me(), ed = r.edit, d = ed && dirty();
   if (!r.sections.includes(section)) section = r.sections[0];
   TC.morph($("#cwRole"), esc(r.label) + "<i> access</i>");
-  $("#cwNote").textContent = !ed ? "View only." : LIVE() ? (d ? `Draft${S.draftBy ? ", last change by " + S.draftBy.split(" ")[0] + " " + dayClock(S.draftAt) : ""}. Guests do not see it yet.` : S.at ? `Guests see the version ${S.by ? S.by + " published " : "published "}${dayClock(S.at)}.` : "Guests see the built-in program. Nothing published from here yet.")
-    : "You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only.");
-  $("#cwNote").title = $("#cwNote").textContent;
+  const one = v => String(v || "").trim().split(/\s+/)[0], dby = one(S.draftBy), pby = one(S.by);
+  const lines = !ed ? ["View only."] : !LIVE() ? ["You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only."), "Draft. Guests see nothing until you publish."]
+    : d ? [`Draft${dby ? ", last change by " + dby + " " + dayClock(S.draftAt) : ""}. Guests do not see it yet.`, `Draft${dby ? " by " + dby : ""}. Guests do not see it yet.`, "Draft. Guests do not see it yet."]
+    : S.at ? [`Guests see the version ${pby ? pby + " published " : "published "}${dayClock(S.at)}.`, `${pby ? pby + " published " : "Published "}${dayClock(S.at)}.`, "Published."]
+    : ["Guests see the built-in program. Nothing published from here yet.", "Nothing published from here yet."];
+  const note = $("#cwNote"); note.title = lines[0]; for (const l of lines){ note.textContent = l; if (note.scrollWidth <= note.clientWidth + 1) break; }
   const al = alerts().length; TC.morph($("#cwBell"), `Alerts${al ? `<b>${al}</b>` : ""}`); $("#cwBell").classList.toggle("on", al > 0);
-  const nm = who().trim().split(/\s+/); TC.morph($("#cwAcct"), nm[0] ? esc(nm[0]) + (nm.length > 1 ? "<i> " + esc(nm.slice(1).join(" ")) + "</i>" : "") : "Account"); root.classList.toggle("live", LIVE()); root.classList.toggle("view", !ed);
+  const nm = who().trim().split(/\s+/); TC.morph($("#cwAcct"), nm[0] ? esc(nm[0]) + (nm.length > 1 ? "<i> " + esc(nm.slice(1).join(" ")) + "</i>" : "") : "Account"); root.classList.toggle("live", LIVE()); root.classList.toggle("view", !ed); root.classList.toggle("many", r.sections.length > 5);
   const st = $("#cwStatus"); st.className = "st" + (d ? " dirty" : "");
   TC.morph(st, ed ? `<i></i><span>${d ? "Changes not published" : "All published"}</span>` : "");
   $("#cwDiscard").hidden = $("#cwPublish").hidden = $("#aiAttach").hidden = !ed;
@@ -500,7 +504,7 @@ async function loadWorkspace(first, force){
   const r = await TC.api("GET", "workspace?sid=" + encodeURIComponent(TC.sidOf(TC.program))), prevVer = S.ver, prevOpen = S.open;
   TC.store.user = r.user; TC.role = r.user.role;
   if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
-  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, loadedAt:Date.now()});
+  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, loadedAt:Date.now()});
   if (r.program && (first || r.ver !== prevVer)) TC.setProgram(r.program, r.ver);
   const sd = r.draft || {}, theirs = sd.draft && Array.isArray(sd.draft.days) && sd.draft.days.length ? sd.draft : null;
   if (first || force || sd.ver > S.draftVer){
@@ -637,10 +641,10 @@ function acctSheet(){
 
 /* ---------- the team: who can sign in, and at which level ---------- */
 function codeSheet(name, email, code, fresh){
-  const text = `Transcend Connect team sign in\nPage: ${location.origin}/#crew\nEmail: ${email}\nCode: ${code}\nThe code works once. You then choose your own password.`;
+  const text = `Transcend Connect team sign in\nPage: ${appUrl()}#crew\nEmail: ${email}\nCode: ${code}\nThe code works once. You then choose your own password.`;
   TC.sheet("Team", `<div><h2 id="dlgTitle">Code for <em>${esc(name)}</em></h2><p class="lede">${fresh ? "The login is ready." : "The old password no longer works."} Give ${esc(name)} this code. It works for one sign in, then ${esc(name)} chooses a password.</p></div>
     <p class="cw-code" aria-label="Sign in code">${esc(code)}</p>
-    <dl class="kv"><div><dt class="caps">Email</dt><dd>${esc(email)}</dd></div><div><dt class="caps">Sign in page</dt><dd>${esc(location.origin.replace(/^https?:\/\//, ""))}/#crew</dd></div></dl>
+    <dl class="kv"><div><dt class="caps">Email</dt><dd>${esc(email)}</dd></div><div><dt class="caps">Sign in page</dt><dd>${esc(appUrl().replace(/^https?:\/\//, ""))}#crew</dd></div></dl>
     <button class="btn" data-c="copy" data-v="${esc(text)}" data-ok="Copied. Paste it into a message.">Copy the sign in details</button><p class="hint c">This code is shown only now. If it gets lost, make a new one with New code.</p>`);
 }
 function peopleHTML(){
@@ -668,11 +672,12 @@ async function userAction(b, c){
 /* Nothing is removed or changed by one click. The first click turns the button into a question, the second click within
    five seconds does it. The count starts over if the button shows its usual words again or another button was asked. */
 let armed = null;
-function disarm(){ if (!armed) return; clearTimeout(armed.t); const a = armed; armed = null; if (a.b.isConnected && a.b.textContent === a.label){ a.b.textContent = a.was; a.b.classList.remove("sure"); } }
-function sure(b, label){
-  if (armed && armed.b === b && b.textContent === label){ disarm(); return true; }
-  disarm(); const was = b.textContent; b.textContent = label; b.classList.add("sure");
-  armed = {b, label, was, t:setTimeout(disarm, 5000)};
+function disarm(){ if (!armed) return; clearTimeout(armed.t); const a = armed; armed = null; if (a.el.isConnected && a.el.textContent === a.label){ a.el.textContent = a.was; a.b.classList.remove("sure"); } }
+function sure(b, label, el){
+  el = el || b;                                   /* the part of the button that carries its words */
+  if (armed && armed.b === b && el.textContent === label){ disarm(); return true; }
+  disarm(); const was = el.textContent; el.textContent = label; b.classList.add("sure");
+  armed = {b, el, label, was, t:setTimeout(disarm, 5000)};
   return false;
 }
 /* An access level changes what a person can see, so the list asks first and only then changes. */
@@ -747,7 +752,8 @@ function insightsHTML(){
       <section><h2 class="h2">Phones and <em>laptops</em></h2>${BAR("Phone", d.forms.phone || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.phone || 0}`, "")}${BAR("Laptop", d.forms.laptop || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.laptop || 0}`, "")}${BAR("Switched to larger text", t.larger || 0, Math.max(1, t.devices), `${t.larger || 0}`, "Devices where the guest chose larger text")}</section></div></div>`;
 }
 /* ---------- share: the code and the link guests use to open the app ---------- */
-const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, "");
+/* The address guests are given: the main address of the live site, also when the team works on another address of it. */
+const appUrl = () => S.home || location.origin + location.pathname.replace(/index\.html$/, "");
 function shareHTML(){
   const url = appUrl(), team = url + "#crew";
   return `<div class="pg"><span class="caps">For guests</span><h1>Share the <em>app</em></h1><p class="rp-lede">Guests scan the code or open the link. No store, no password. The app then offers to add itself to their home screen.</p>
@@ -773,7 +779,7 @@ function onClick(ev){
   if (c === "nav"){ if (section === b.dataset.s) return; section = b.dataset.s; renderHead(); renderMain(null, true); }
   else if (c === "exit") TC.exit(true);
   else if (c === "dsel"){ dsel = +b.dataset.i; renderMain(); }
-  else if (c === "addday"){ draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
+  else if (c === "addday"){ if (!sure(b, "Click again", b.querySelector("span"))) return; draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
   else if (c === "rmday"){ if (!sure(b, "Click again to remove this day")) return; draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); }
   else if (c === "cityai"){ if (ownCity(draft.days[dsel]) && !S.cityBusy && !sure(b, LIVE() && S.ai ? "Click again to replace this page" : "Click again to replace the photos")) return; cityAI(); }
   else if (c === "cityrm"){ if (!sure(b, "Click again to remove")) return; delete draft.days[dsel].city; S.cityRev++; changed(true); }
@@ -803,7 +809,7 @@ function onClick(ev){
   else if (c === "fbdone"){ const id = b.closest(".q").dataset.id; TC.sheet("Follow up", `<div><h2 id="dlgTitle">Mark as <em>handled</em></h2><p class="lede">Your name and the time are saved with it.</p></div><div class="field"><label class="caps" for="fuNote">What was done, in a few words</label><textarea id="fuNote" placeholder="For example: spoke with the guest, room serviced again"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn" data-c="fbsave" data-id="${esc(id)}">Save</button>`); }
   else if (c === "fbsave" || c === "fbreopen"){ if (c === "fbreopen" && !sure(b, "Click again to reopen")) return; const id = c === "fbsave" ? b.dataset.id : b.closest(".q").dataset.id, note = c === "fbsave" ? document.getElementById("fuNote").value : "";
     TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { const k = S.fb.findIndex(f => f.id === id); if (k >= 0) S.fb[k] = r.feedback; S.open = S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).length; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
-  else if (c === "discard"){ if (sure(b, "Click again to discard")){ draft = clone(TC.program); history = []; try { localStorage.removeItem(DKEY); } catch(e){} if (LIVE()) pushDraft(); renderAll(); toast("Back to what guests see."); } }
+  else if (c === "discard"){ if (sure(b, "Click again")){ draft = clone(TC.program); history = []; try { localStorage.removeItem(DKEY); } catch(e){} if (LIVE()) pushDraft(); renderAll(); toast("Back to what guests see."); } }
   else if (c === "blank"){ if (!sure(b, "Click again to empty your draft")) return; history.push(JSON.stringify(draft)); delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true, null, true); toast(LIVE() ? "Empty draft ready. Add the days and events of the new sailing." : "Empty draft ready. Add days, or drop your program on the page."); }
   else if (c === "loadsample"){ if (!sure(b, "Click again to replace your draft")) return; history.push(JSON.stringify(draft)); draft = TC.sample(); dsel = 0; section = "program"; changed(true, null, true); toast("Sample program loaded into your draft."); }
   else if (c === "export"){ tidy(); const bad = validate(); if (bad){ toast(bad + " Fix it, then save the file."); return; } const out = clone(draft); out.rev = Date.now();

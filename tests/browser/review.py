@@ -59,7 +59,7 @@ with sync_playwright() as p:
     ok("no connection: the guest is told the truth", pg.inner_text("#fbState") == HELD, pg.inner_text("#fbState"))
     ok("no connection: the rating is kept on the phone", outbox(pg) == 1 and "Sent from a tunnel" not in texts())
     # the app is closed and opened again, the server still cannot be reached for ratings
-    c.set_offline(False); c.route("**/api/feedback", lambda r: r.abort()); load(pg); pg.wait_for_timeout(600)
+    c.route("**/api/feedback", lambda r: r.abort()); c.set_offline(False); load(pg); pg.wait_for_timeout(600)      # the block is in place before the phone is back, so the rating cannot slip out in between
     ok("app closed and opened again: the rating is still waiting", outbox(pg) == 1)
     c.unroute("**/api/feedback"); pg.evaluate("window.dispatchEvent(new Event('online'))")
     sent = until(pg, f"(JSON.parse(localStorage.getItem('{OUTKEY}') || '[]')).length === 0")

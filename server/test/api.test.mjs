@@ -16,7 +16,7 @@ test.after(async () => { const { q } = await import("../db.mjs"); await db.stop(
 // A tiny browser: remembers its cookie, sends the header the app sends.
 const browser = () => { let cookie = ""; return async (method, p, data, opt = {}) => {
   const headers = { "content-type": "application/json", ...(opt.noHeader ? {} : { "x-tc": "1" }), ...(cookie ? { cookie } : {}), ...(opt.origin ? { origin: opt.origin } : {}) };
-  const res = await api(new Request("https://app.test/api/" + p, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) }), { ip: opt.ip || "10.0.0.1" });
+  const res = await api(new Request("https://app.test/api/" + p, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) }), { ip: opt.ip || "10.0.0.1", ...(opt.ctx || {}) });
   const sc = res.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0].endsWith("=") ? "" : sc.split(";")[0];
   return { status: res.status, body: await res.json(), headers: res.headers };
 }; };
@@ -314,6 +314,17 @@ test("the database sleeps while only guests are busy", async () => {
   assert.equal((await boss("PUT", "draft", { draft: program("Quiet three"), ver: w.draft.ver })).status, 200); const s1 = (await guest("GET", "pulse")).body.s; assert.notEqual(s1, s0);
   assert.equal((await pub("Quiet three")).status, 200); assert.notEqual((await guest("GET", "pulse")).body.s, s1);
 });
+test("the share page gives guests the main address of the live site", async () => {
+  const live = { deploy: { context: "production", id: "d1" }, site: { url: "https://www.example-ship.com" } };
+  assert.equal((await boss("GET", "workspace", undefined, { ctx: live })).body.home, "https://www.example-ship.com/");
+  // a preview or a local copy keeps its own address, so nobody prints a card that leads somewhere else by surprise
+  assert.equal((await boss("GET", "workspace", undefined, { ctx: { deploy: { context: "deploy-preview", id: "d2" }, site: { url: "https://www.example-ship.com" } } })).body.home, "");
+  assert.equal((await boss("GET", "workspace")).body.home, "");
+  // only a plain https address is ever passed on
+  for (const url of ["http://www.example-ship.com", "https://www.example-ship.com/path?x=1", "javascript:alert(1)", ""])
+    assert.equal((await boss("GET", "workspace", undefined, { ctx: { ...live, site: { url } } })).body.home, "", url);
+});
+
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);
 });

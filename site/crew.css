@@ -36,6 +36,7 @@
 /* a button that waits for its second click says so and looks it */
 .cw-link.sure{color:#8C2417;text-decoration-thickness:2px}
 .cw-btn.sure,.cw-btn.out.sure{background:#8C2417;color:#fff;box-shadow:none}
+.cw-addday.sure,.cw-addday.sure:hover{color:#8C2417}
 .cw-main{max-width:1200px;margin:0 auto;padding:0 40px}
 
 /* Text you can edit looks like text. A hairline appears on hover, butter when you are in it. */
@@ -294,6 +295,20 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .hrs-x{display:flex;justify-content:space-between;font-size:12.5px;color:var(--grey);margin-top:8px}
 .rp-top>.caps+.caps{color:var(--grey)}
 
+/* six tabs (the admin): the words are set a little closer, the button says Publish, and on a small laptop the tabs get their own row sooner */
+@media (min-width:701px){#crew.many .cw-tabs button{font-size:12px;letter-spacing:.1em}#crew.many #cwPublish i{display:none}}
+@media (min-width:1101px) and (max-width:1180px){
+  .cw-bar{grid-template-columns:auto 1fr;height:auto;padding-top:12px;padding-bottom:0;row-gap:0}
+  .cw-pub{grid-column:2;grid-row:1}
+  .cw-tabs{grid-column:1/-1;grid-row:2;margin-left:0;height:54px}
+  .cw-tabs .ind{bottom:6px}
+}
+@media (min-width:1101px) and (max-width:1280px){
+  #crew.many .cw-bar{grid-template-columns:auto 1fr;height:auto;padding-top:12px;padding-bottom:0;row-gap:0}
+  #crew.many .cw-pub{grid-column:2;grid-row:1}
+  #crew.many .cw-tabs{grid-column:1/-1;grid-row:2;margin-left:0;height:54px}
+  #crew.many .cw-tabs .ind{bottom:6px}
+}
 /* a printed report says what it is and when it was made */
 .rp-asof{display:none}
 @media print{.rp-top>.rp-asof{display:block;flex-basis:100%;color:var(--grey)}}
@@ -322,7 +337,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
   #crew.view .cw-pub{display:none}
   .cw-pub{position:fixed;left:0;right:0;bottom:0;z-index:12;grid-column:auto;grid-row:auto;justify-self:auto;justify-content:space-between;gap:14px;background:var(--butter);padding:9px 16px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 rgba(0,23,61,.14)}
   .cw-pub .st{flex:none}
-  .cw-pub .cw-link{flex:1 1 auto;min-width:0;min-height:44px;text-align:left;font-size:11px;letter-spacing:.08em;line-height:1.3;white-space:normal}
+  .cw-pub .cw-link{flex:1 1 auto;min-width:0;min-height:44px;text-align:left;white-space:nowrap}
   .cw-pub .cw-btn{flex:none;min-height:44px;padding:0 18px}
   .cw-toast{top:auto;bottom:84px;font-size:14.5px;padding:12px 18px;width:max-content}
   .cw-main{padding:0 16px}

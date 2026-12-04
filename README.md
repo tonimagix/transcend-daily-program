@@ -138,7 +138,7 @@ Nothing in the workspace is removed or changed by a single click.
 - Publish opens the review first. Only "Yes, publish now" on that sheet makes it live.
 - Every button that removes or replaces something asks first: the first click turns the button into a question in red,
   the second click within five seconds does it. Left alone, the button goes back and nothing happened. This covers:
-  remove an event, remove a day, remove a city page, ask the AI again (it would replace the text), discard the draft,
+  add a day (its button sits right beside the days), remove an event, remove a day, remove a city page, ask the AI again (it would replace the text), discard the draft,
   empty program, sample program, open a sailing file, add a person, new code, remove access, give access back, reopen a follow up.
 - A new access level asks on its own sheet, and says what the person will see with it. The list changes only after Yes.
 - Mark as handled opens a note first and saves with Save.
@@ -156,6 +156,9 @@ After sign in the screen says "Opening the team workspace" until the workspace i
 the database, which can take a second or two, and nobody should look at the guest app and wonder.
 
 A printed report (Print on the KPIs page) carries the line "Guest feedback report" with the date and time.
+
+The Share page always gives guests the main address of the live site (the one set as primary in Netlify), also when the
+team works on another address of the same site. A preview or a local copy shows its own address.
 
 ## The database sleeps
 

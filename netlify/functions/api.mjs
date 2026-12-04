@@ -311,7 +311,11 @@ export default async (req, context) => {
       // Before the first publish the app still runs on the sailing file, so the browser says which sailing it shows.
       const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [slug(url.searchParams.get("sid")) || (p ? p.sid : "")]);
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
-      return json({ user: A.publicUser(me), build, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
+      // The address guests are given on the Share page. On the live site it is the main address of the site,
+      // whichever address the team happens to be working on. A preview or a local copy keeps its own address.
+      const main = String((context && context.site && context.site.url) || "").replace(/\/+$/, "");
+      const home = context && context.deploy && context.deploy.context === "production" && /^https:\/\/[a-z0-9.-]+$/i.test(main) ? main + "/" : "";
+      return json({ user: A.publicUser(me), build, home, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
         activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
     }
