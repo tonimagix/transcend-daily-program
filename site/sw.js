@@ -1,7 +1,7 @@
 // Transcend Connect Daily Program: keeps the app opening on weak ship Wi-Fi.
-const CACHE = "tc-daily-v7";
+const CACHE = "tc-daily-v8";
 // What the first screen needs. These are saved together when the app is first opened. They are small, so this works on weak Wi-Fi too.
-const CORE = ["./", "index.html", "program.js", "ports.js", "manifest.json", "img/logo.png", "img/mark.png", "img/water.jpg", "img/icon-180.png", "img/icon-192.png",
+const CORE = ["./", "index.html", "program.js", "ports.js", "legal.js", "manifest.json", "img/logo.png", "img/mark.png", "img/water.jpg", "img/icon-180.png", "img/icon-192.png",
   "fonts/montserrat-latin-400-normal.woff2", "fonts/montserrat-latin-500-normal.woff2", "fonts/montserrat-latin-600-normal.woff2",
   "fonts/playfair-display-latin-400-italic.woff2", "fonts/playfair-display-latin-400-normal.woff2", "fonts/playfair-display-latin-500-normal.woff2"];
 // The city photos are saved one by one as the app shows them. A photo that fails on weak Wi-Fi does not stop the rest from being saved.

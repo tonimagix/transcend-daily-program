@@ -235,6 +235,17 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .foot{padding:30px 24px 34px;text-align:center;color:var(--grey);font-size:14px}
 .foot .caps{display:block;margin-bottom:6px}
 .crewlink{display:none}
+/* Privacy and terms: a quiet line at the bottom of every page, and two plain pages behind it. */
+.legal{display:flex;justify-content:center;gap:10px;padding:2px 24px 26px}
+.legal button{min-height:44px;padding:0 12px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.legaldoc h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.2;margin-bottom:8px}
+.legaldoc p,.legaldoc li{font-size:16.5px;line-height:1.5;color:var(--grey)}
+.legaldoc p+p,.legaldoc ul+p{margin-top:10px}
+.legaldoc ul{list-style:none}
+.legaldoc li{padding:9px 0 9px 20px;position:relative}
+.legaldoc li::before{content:"";position:absolute;left:2px;top:19px;width:6px;height:6px;background:var(--butter);outline:1px solid var(--taupe-ink);outline-offset:-1px;transform:rotate(45deg)}
+.legaldoc .when{font-size:14px}
+.legaldoc mark{background:#FFE08A;color:var(--navy);padding:1px 5px;font-weight:600}
 
 /* Itinerary */
 .stop{display:grid;grid-template-columns:92px minmax(0,1fr) 14px;gap:16px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:16px 10px;border-top:1px solid var(--line);transition:background .25s,transform .5s var(--bounce)}
@@ -460,7 +471,8 @@ body.inst #view{padding-bottom:170px}
 <body>
 <div class="app" id="app">
   <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button></header>
-  <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section></main>
+  <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
+    <footer class="legal" aria-label="Privacy and terms"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button></footer></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:4;--i:0">
     <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="feedback">Feedback</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
   </nav>
@@ -916,6 +928,20 @@ const ports = () => portsLoad || (portsLoad = new Promise(ok => { if (window.TC_
 /* A city page the team made for this port (with the AI button) comes first, with its own photos. Otherwise the built-in page is used. */
 const cityOf = d => d && d.city && portKey(d.city.port || d.port) === portKey(d.port) ? d.city : null;
 const shotsOf = d => { const own = cityOf(d), k = imgOf(d); return own && own.photos && own.photos.length ? own.photos : k ? [{src:"img/" + k + ".jpg"}] : []; };
+/* Privacy and terms. The texts live in legal.js and are fetched when a guest first asks for them (the offline helper keeps a copy).
+   A fact the company has not given yet shows as a marked gap, never as an invented value. */
+let legalLoad = null;
+const legal = () => legalLoad || (legalLoad = new Promise(ok => { if (window.TC_LEGAL) return ok(); const s = document.createElement("script"); s.src = "legal.js"; s.onload = ok; s.onerror = () => { legalLoad = null; ok(); }; document.head.appendChild(s); }));
+const GAPS = {company:"the legal name of the company", address:"its postal address", email:"an email address for privacy questions", keep:"how long ratings and usage counts are kept"};
+function legalSheet(k){
+  const L = window.TC_LEGAL, d = L && L[k];
+  if (!d) return open(k === "terms" ? "Terms of use" : "Privacy", `<div><h2 id="dlgTitle">One <em>moment</em></h2><p class="lede">This page needs a connection the first time it is opened. Please try again in a moment.</p></div><button class="btn out" data-act="close">Close</button>`);
+  const val = {...L.who, keep:L.keep}, fill = s => esc(s).replace(/\{(\w+)\}/g, (m, key) => (key in GAPS ? (String(val[key] || "").trim() ? esc(val[key]) : `<mark>To be added: ${GAPS[key]}</mark>`) : m));
+  open(d.label, `<div><h2 id="dlgTitle">${esc(d.title[0])} <em>${esc(d.title[1])}</em></h2><p class="lede">${fill(d.lead)}</p></div>
+    ${d.parts.map(s => `<div class="legaldoc"><h3>${esc(s.h)}</h3>${s.l ? `<ul>${s.l.map(x => `<li>${fill(x)}</li>`).join("")}</ul>` : ""}${(s.p || []).map(x => `<p>${fill(x)}</p>`).join("")}</div>`).join("")}
+    <div class="legaldoc"><p class="when">Last updated: ${esc(L.updated)}</p></div>
+    <button class="btn out" data-act="close">Close</button>`);
+}
 /* One tap from a place worth seeing to Google Maps, with walking directions from where the guest stands.
    On a phone the link opens the Google Maps app if it is there, otherwise Google Maps in the browser.
    Built-in places carry the number Google knows them by, so the pin is exact (site/ports.js).
@@ -1077,6 +1103,7 @@ document.addEventListener("click", ev => {
   const a = b.dataset.act;
   if (a==="day") goDay(+b.dataset.i);
   else if (a==="tab") goTab(b.dataset.t);
+  else if (a==="legal"){ const k = b.dataset.k === "terms" ? "terms" : "privacy"; legal().then(() => legalSheet(k)); }
   else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(); }
   else if (a==="city"){ const i = +b.dataset.i, d = program.days[i], k = imgOf(d), first = shotsOf(d)[0]; Promise.race([Promise.all([ports(), first && /^https:/.test(first.src) ? loadImg(first.src) : k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }

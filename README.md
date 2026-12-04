@@ -105,6 +105,14 @@ Works on iPhones with iOS 15.4 or newer and on any Android phone with a current 
 
 The server sends the deploy id with the program. An open app that sees a new id reloads itself once, at a quiet moment: no sheet open, nobody typing, no rating half written, nothing unsaved in the workspace.
 
+## Privacy and terms
+
+At the bottom of every guest page stand two quiet links: **Privacy** and **Terms of use**. The texts are in `site/legal.js`, in plain words, and describe what the app really does. If the app changes what it collects, change that file with it.
+
+- `who` (company name, address, email) and `keep` (how long ratings and counts are kept) are facts only the company can give. While one is empty, the page shows a marked gap and `tests/browser/legal.py` fails, so a gap never reaches guests by accident. `TC_ALLOW_GAPS=1` lets the check pass to look at a draft.
+- The texts name no tool the app is built with. They do name what a guest's phone talks to: Google Maps, the public media library the photos come from, and the health partner.
+- The texts are a draft until the company's legal counsel has read them.
+
 ## Insights
 
 The guest app counts what is opened and tapped: sections, days, events, city pages, the install pop-up, the Health button, ratings sent.
