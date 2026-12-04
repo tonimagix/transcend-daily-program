@@ -276,6 +276,8 @@ function settingsHTML(){
       <div class="field"><label class="caps" for="sfGuests">Guests on board</label><input id="sfGuests" type="number" min="0" max="400" data-sf="guests" value="${esc(draft.guests ?? "")}"></div>
       <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. Guests see this cruise from this moment, and its numbers count from here. The standard is 12:00 PM.</small></div>
       <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div></div>
+    ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
+    <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
     <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change the draft of this cruise. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn out" data-c="blank">Start with an empty program</button><button class="cw-btn out" data-c="loadsample">Load the sample program</button></div>
     <h2 class="h2">Cruise <em>file</em></h2><p class="body">One file holds a whole cruise: ports, times, every event. Save it to keep this cruise, or open a saved one to bring it into the draft of this cruise.</p>
@@ -655,6 +657,102 @@ async function openCruise(sid, where){
   if (!me().sections.includes(section)) section = me().sections[0];
   renderHead(); renderMain(null, true);
 }
+/* ---------- The Event Order. The team chooses the Excel file of a cruise. It is opened here in the browser (site/eo.js):
+   only the Itinerary and the Day tabs, never a tab with guests on it. Dates, ports, times, venues and titles are copied
+   exactly as they stand in the file. The AI only says, row by row, whether guests should see it and what kind of thing
+   it is. The result is the draft of the open cruise. What was left out and what should be looked at is listed, so
+   nothing disappears and nothing is corrected without the team seeing it. ---------- */
+let eo = null, eoLast = null;      /* eo: the file that was chosen and read, waiting for "Build the program". eoLast: what the last import said */
+const EO_ERR = {"old-browser":"This browser cannot open Excel files. Use a current Chrome, Edge, Safari or Firefox.", "old-format":"This is an old Excel file (.xls). Open it in Excel, save it as .xlsx and choose that file.", "not-xlsx":"This file could not be opened. Choose the Event Order as an Excel file (.xlsx)."};
+const plainName = v => String(v || "").toLowerCase().replace(/\([^)]*\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, "");
+const shipVenue = v => VENUES.find(x => plainName(x) === plainName(v)) || "";
+/* Without the AI every row is taken over. Its kind is read from plain words in the title, so the day is still sorted on the page. */
+const guessCat = t => { const x = String(t).toLowerCase();
+  return /breakfast|lunch|dinner|brunch|buffet|cocktail|\bbar\b|coffee|\btea\b|snack|restaurant/.test(x) ? "dining" : /show|music|movie|concert|karaoke|magic|entertainment|pianist|\bdj\b|dance/.test(x) ? "show"
+    : /yoga|stretch|wellness|massage|fitness|\bspa\b|meditation/.test(x) ? "wellness" : /ashore|excursion|\btour\b|market|\bwalk|shuttle|museum/.test(x) ? "ashore" : /\btalk\b|lecture|session|presentation/.test(x) ? "meet" : /class|workshop|tasting|lesson|\bgame|quiz|trivia/.test(x) ? "act" : "ship"; };
+async function eoRead(file){
+  try { await lib("eo.js"); } catch(e){ toast("The reader for Excel files could not be loaded. Check the connection and choose the file again."); return; }
+  try {
+    const wb = await TCEO.open(file), it = wb.tabs.find(t => t.kind === "itinerary"), num = t => +(/\d+/.exec(t.name) || [0])[0], dayTabs = wb.tabs.filter(t => t.kind === "day").sort((a, b) => num(a) - num(b));
+    if (!dayTabs.length){ toast("No Day tabs in this file. An Event Order has one tab for each day, named Day 1, Day 2 and so on."); return; }
+    const calls = it ? TCEO.itinerary(await wb.rows(it)) : null, days = [];
+    for (const t of dayTabs){ const d = TCEO.day(await wb.rows(t)); days.push({tab:t.name, facts:d.facts || {}, items:d.items}); }
+    eo = {sid:S.cur, name:file.name || "Event Order", calls, days, read:[...(it && calls ? [it.name] : []), ...dayTabs.map(t => t.name)], not:wb.tabs.filter(t => !t.kind).map(t => t.name)};
+    eoSheet();
+  } catch(e){ toast(EO_ERR[e && e.message] || EO_ERR["not-xlsx"]); }
+}
+/* The question before anything changes: what was found in the file, what is read and what is never opened. */
+function eoSheet(){
+  const n = eo.days.length, rows = eo.days.reduce((k, d) => k + (d.items ? d.items.length : 0), 0), dates = eo.calls ? [...new Set(eo.calls.map(c => c.date))].sort() : [];
+  const replaces = draft.days.some(d => d.events.length || d.port);
+  TC.sheet("Event Order", `<div><span class="caps">${esc(eo.name)}</span><h2 id="dlgTitle">Build the program <em>from this file?</em></h2>
+    <p class="lede">${n} ${n === 1 ? "day" : "days"} and ${rows} ${rows === 1 ? "row" : "rows"}${dates.length ? `, ${esc(dayText(dates[0]))} to ${esc(dayText(dates.at(-1)))}` : ""}. ${replaces ? "It replaces the days in the draft of this cruise. City pages, photos and day notes stay with their ports." : "It fills the draft of this cruise."} Nothing reaches guests until you publish.</p></div>
+    <div><span class="caps">Read from the file</span><ul class="cw-list"><li>${eo.read.map(esc).join(", ")}</li></ul></div>
+    ${eo.not.length ? `<div><span class="caps">Never opened</span><ul class="cw-list"><li>${eo.not.map(esc).join(", ")}</li></ul></div>` : ""}
+    <p class="cw-hint">${S.ai ? "The file stays on your computer. The rows of the Day tabs go to the AI, which marks what is for guests and what is only for the team. Dates, times, venues and titles are copied from the file as they are." : "The AI is not switched on for this site, so every row is taken over and nothing is left out. Read each day before you publish."}</p>
+    <button class="btn" data-c="eogo">Build the program</button><button class="btn out" data-act="close">Cancel</button>`);
+}
+async function eoGo(b){
+  if (!eo || b.disabled) return; const job = eo; eo = null; b.disabled = true;
+  if (job.sid !== S.cur){ TC.closeSheet(); toast("Another cruise is open now. Choose the file again."); return; }
+  const n = job.days.length, say = t => { if (b.isConnected) b.textContent = t; }, left = [], look = [], notes = [], days = new Array(n);
+  const dates = job.calls ? [...new Set(job.calls.map(c => c.date))].sort() : [], start = dates[0] || "", known = {}; let off = !S.ai, asked = false, failed = 0, done = 0;
+  for (const d of [...draft.days, ...((S.base || {}).days || [])]) if (d.port && d.country && !known[plainName(d.port)]) known[plainName(d.port)] = d.country;
+  if (!job.calls) look.push("No Itinerary tab with dates and ports was found. Ports and times come from the Day tabs. Set the first day of the cruise by hand.");
+  else if (dates.length !== n) look.push(`The Itinerary tab has ${dates.length} ${dates.length === 1 ? "date" : "dates"}, the file has ${n} Day ${n === 1 ? "tab" : "tabs"}. Check that every day has the right port.`);
+  if (off) look.push("The AI is not switched on for this site. Every row was taken over and nothing was left out. Read each day before you publish.");
+  /* What the team already made for a port stays with that port: its city page and its chosen photo. The note of a day stays when the day keeps its port. */
+  const old = draft.days.map(x => clone(x)), keepWork = (day, i) => { const same = old.find(x => x.port && plainName(x.port) === plainName(day.port)), here = old[i] && plainName(old[i].port) === plainName(day.port) ? old[i] : null;
+    if (same){ if (same.city) day.city = same.city; if (same.img) day.img = same.img; if (!day.country && same.country) day.country = same.country; }
+    if (here){ if (here.note) day.note = here.note; if (here.by) day.by = here.by; }
+    return day; };
+  const one = async i => {
+    const d = job.days[i], f = d.facts, L = `Day ${i + 1}`, date = start ? isoOf(TC.dateFor({start}, i)) : "", calls = (job.calls || []).filter(c => c.date === date), call = calls[0] || null, tabT = k => TCEO.timeOf(f[k]);
+    const port = call ? call.port : String(f.port || "").trim(), agree = !call || !f.port || plainName(call.port) === plainName(f.port);
+    const pickT = k => call ? (call[k] || (agree ? tabT(k) : "")) : tabT(k), arrive = pickT("arrive"), depart = pickT("depart");
+    if (calls.length > 1) look.push(`${L}: the Itinerary tab lists ${calls.map(c => c.port).join(" and ")} for ${dayText(date)}. The program shows ${call.port}.`);
+    if (!agree) look.push(`${L}: the Itinerary tab says ${call.port}, the ${d.tab} tab says ${f.port}. The program follows the Itinerary tab.`);
+    else if (call) for (const [k, word] of [["arrive", "Arrival"], ["depart", "Departure"]]) if (call[k] && tabT(k) && call[k] !== tabT(k)) look.push(`${L}: ${word} is ${fmt(call[k])} in the Itinerary tab and ${fmt(tabT(k))} in the ${d.tab} tab. The program follows the Itinerary tab.`);
+    if (!port) look.push(`${L}: no port was found for this day.`);
+    if (!d.items){ look.push(`${L}: the agenda was not found on the ${d.tab} tab. It needs a line with START, END, VENUE and EVENT/ITEM. Add the events of this day by hand.`); days[i] = keepWork(mkDay({port, country:known[plainName(port)] || "", arrive, aboard:tabT("aboard"), depart, events:[]}, []), i); return; }
+    const timed = d.items.filter(x => x.t), untimed = d.items.filter(x => !x.t);
+    if (untimed.length) look.push(`${L}: no start time, so not taken over: ${untimed.slice(0, 6).map(x => x.title + (x.tRaw ? ` (written as "${x.tRaw}")` : "")).join(", ")}${untimed.length > 6 ? ` and ${untimed.length - 6} more` : ""}.`);
+    for (const x of timed){ if (x.eRaw && !x.e) look.push(`${L}, ${x.title}: the end time is written as "${x.eRaw}" and could not be read. It was left empty.`);
+      else if (x.e && mins(x.e) < mins(x.t) && mins(x.e) > 360) look.push(`${L}, ${x.title}: it ends at ${fmt(x.e)}, before it starts at ${fmt(x.t)}. It was copied as it stands in the file.`); }
+    let ans = null;
+    if (!off && timed.length) for (let k = 0; k < 2 && !ans && !off; k++){
+      try { const first = !asked; asked = true; ans = await TC.api("POST", "eo", {first, file:job.name, port, venues:VENUES, rows:timed.map(x => [x.t, x.e, x.venue, x.title, x.notes])}); }
+      catch(e){ if (e.status === 401) throw e; if (e.status === 503 || e.status === 429){ off = true; look.push(e.status === 429 ? e.message + " The rows after that were taken over as they are." : "The AI is not switched on for this site. Every row was taken over and nothing was left out. Read each day before you publish."); } } }
+    if (!ans && !off && timed.length){ failed++; look.push(`${L}: the AI did not answer for this day. Every row was taken over and nothing was left out. Read it before you publish.`); }
+    const v = ans && Array.isArray(ans.rows) ? ans.rows : [], events = [];
+    timed.forEach((x, k) => { const a = v[k] || {keep:true, cat:guessCat(x.title), venue:"", note:""};
+      if (!a.keep){ left.push(`${L}, ${fmt(x.t)}: ${x.title}`); return; }
+      events.push({t:x.t, e:x.e, title:x.title, venue:(VENUES.includes(a.venue) ? a.venue : "") || shipVenue(x.venue) || x.venue, cat:CATS[a.cat] ? a.cat : guessCat(x.title), note:a.note || ""});
+      if (a.note) notes.push(`${L}, ${x.title}: ${a.note}`); });
+    for (const c of (ans && Array.isArray(ans.check) ? ans.check : [])) look.push(`${L}: ${c}`);
+    days[i] = keepWork(mkDay({port, country:(ans && ans.country) || known[plainName(port)] || "", arrive, aboard:tabT("aboard"), depart, events}, []), i);
+    say(`Reading the file, day ${++done} of ${n}`);
+  };
+  try {
+    say(`Reading the file, day 1 of ${n}`); await one(0);                                 /* the first day alone, so the import is counted once */
+    for (let i = 1; i < n; i += 2) await Promise.all([one(i), i + 1 < n ? one(i + 1) : null]);
+  } catch(e){ TC.closeSheet(); if (e && e.status === 401) return signedOut(); toast("The file could not be read to the end. Nothing was changed."); return; }
+  const dayNo = t => { const m = /^Day (\d+)/.exec(t); return m ? +m[1] : 0; }; for (const list of [look, left, notes]) list.sort((x, y) => dayNo(x) - dayNo(y));      /* in the order of the days, whichever day was answered first */
+  const before = JSON.stringify(draft), ev = days.reduce((k, d) => k + d.events.length, 0);
+  history.push(before); draft.days = days; if (LIVE()) draft.sid = S.cur; dsel = 0;
+  if (start && start !== draft.start){ if (draft.start) look.unshift(`The first day of this cruise was ${dayText(draft.start)}. It is now ${dayText(start)}, as the Itinerary tab says.`); draft.start = start; }
+  eoLast = {sid:S.cur, name:job.name, n, ev, left, look, notes};
+  section = "program"; changed(true, null, true); eoResult();
+}
+function eoResult(){
+  const r = eoLast; if (!r) return;
+  TC.sheet("Event Order", `<div><span class="caps">${esc(r.name)}</span><h2 id="dlgTitle">The program is in <em>your draft</em></h2>
+    <p class="lede">${r.n} ${r.n === 1 ? "day" : "days"} and ${r.ev} ${r.ev === 1 ? "event" : "events"}.${r.left.length ? ` ${r.left.length} ${r.left.length === 1 ? "row was" : "rows were"} left out as not for guests.` : ""} Read it on the Program page, then publish. Guests see nothing until then.</p></div>
+    ${r.look.length ? `<div><span class="caps">Look at these (${r.look.length})</span><ul class="cw-list">${lis(r.look, 40)}</ul></div>` : ""}
+    ${r.left.length ? `<div><span class="caps">Left out, not for guests (${r.left.length})</span><ul class="cw-list">${lis(r.left, 60)}</ul></div>` : ""}
+    ${r.notes.length ? `<div><span class="caps">Notes guests will read (${r.notes.length})</span><ul class="cw-list">${lis(r.notes, 30)}</ul></div>` : ""}
+    <button class="btn" data-act="close">Open the program</button>`);
+}
 /* When guests see a cruise, changed on its own: no draft, no review of the whole program. The sheet is the question,
    Save is the answer. The server publishes the newest program of that cruise again with the new times. */
 function timesSheet(sid){
@@ -805,7 +903,7 @@ function alerts(){
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open KPIs"});
   return out;
 }
-const ACT = {cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -989,6 +1087,9 @@ function onClick(ev){
   else if (c === "repcheck") $("#repFile").click();
   else if (c === "repget"){ repFile(b.dataset.id, b.dataset.name, b.dataset.kind).catch(e => toast(e.message)); }
   else if (c === "golive") openCruise(S.live || S.near, b.dataset.s || "feedback");
+  else if (c === "eopick") $("#eoFile").click();
+  else if (c === "eogo") eoGo(b);
+  else if (c === "eolast") eoResult();
   else if (c === "times") timesSheet(b.dataset.sid);
   else if (c === "timesgo") timesGo(b);
   else if (c === "addcruise"){ if (!sure(b, "Click again to add a cruise")) return; if (saveT){ clearTimeout(saveT); saveT = null; pushDraft().then(newCruise); } else newCruise(); }
@@ -1062,6 +1163,7 @@ function onChange(ev){
   if (el.dataset.u === "role"){ roleSheet(el); return; }
   if (el.id === "sfFile"){ if (el.files[0]) openSailing(el.files[0]); el.value = ""; return; }
   if (el.id === "repFile"){ if (el.files[0]) repCheck(el.files[0]); el.value = ""; return; }
+  if (el.id === "eoFile"){ if (el.files[0]) eoRead(el.files[0]); el.value = ""; return; }
   if (el.dataset.c2 === "cruise"){ openCruise(el.value); return; }
   if (el.dataset.c2 === "fbday"){ fbDay = el.value; renderMain(); }
   else if (el.dataset.df === "img" || el.dataset.f === "t") renderMain(sel(document.activeElement) || sel(el));

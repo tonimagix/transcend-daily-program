@@ -14,6 +14,7 @@ The server tests are in `server/test/` and run with `npm test`.
 | `twice.py` | Nothing is removed or changed by one click: every such button asks first, publishing and access levels ask on their own sheet. |
 | `cruises.py` | More than one cruise: adding one, its own times and numbers, the comparison, taking one off the list. Official reports: made, downloaded, checked as genuine, and refused with one byte changed. |
 | `swap.py` | A cruise shows only between its start and its end: the welcome page before, after and between two cruises, the swap at noon by itself with and without a connection, and the quick change of the two times. |
+| `eo.py` | The Event Order: an Excel file is read in the browser, only the Itinerary and Day tabs, times copied exactly. A stand-in AI marks what is for guests. Flags for everything that should be looked at. Works without the AI. |
 | `voyage.py` | The whole sailing hour by hour on a guest phone: Happening now, countdowns, three days at the top, American times, city pages, photos. |
 | `old_links.py` | Old links and printed QR codes open the daily program. |
 | `sizes.py` | Eight screen sizes, normal and larger text: nothing runs off the screen. The team workspace too, every tab from the smallest phone to a laptop. |
@@ -23,7 +24,7 @@ The server tests are in `server/test/` and run with `npm test`.
 ## Run them
 
 ```
-pip install playwright pillow
+pip install playwright pillow openpyxl
 playwright install chromium
 npm install --no-save axe-core
 sh tests/browser/run.sh

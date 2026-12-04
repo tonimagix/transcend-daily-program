@@ -10,6 +10,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `site/` | The app guests and the team open. Plain files, no build step. |
 | `site/index.html` | Guest app: program, itinerary, feedback, add to home screen. Phone first, with its own laptop layout. |
 | `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPIs, team, share. Loaded only after sign in. |
+| `site/eo.js` | Reads an Event Order (Excel) in the browser: the Itinerary tab and the Day tabs. Loaded only when the team chooses a file. |
 | `site/program.js` | The cruise that ships with the app. Guests see it until the team publishes from the workspace. |
 | `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
 | `sailings/` | Every sailing file kept by date. Not published. |
@@ -156,6 +157,19 @@ If it starts at 1:00 PM, guests see the welcome page between 12:00 PM and 1:00 P
 - Taking a cruise off the list (management and admin, two clicks) hides it from guests and from the lists. Its data stays. The cruise guests see right now cannot be taken off.
 - **Cruise by cruise** on the KPIs page puts every cruise on one line: ratings, average, satisfied, recommend score, low ratings, and for executives and the admin devices and opens. Up and down compare each cruise with the one before it.
 - A link with a shown moment (`?as=`, see "Show a moment of the sailing") follows its own clock, so it opens the cruise on any day.
+
+## The Event Order
+
+The team keeps every cruise in an Event Order, an Excel file with an Itinerary tab and one tab per day. On the **Cruises** tab,
+"Choose the Event Order" builds the program of the open cruise from that file, as a draft.
+
+- **The file is read in the browser** (`site/eo.js`) and never uploaded. Only the Itinerary tab and the Day tabs are opened. A tab with people on it (Manifest, Rooming List, Profiles), any other tab and any hidden tab is never opened.
+- **What is in the file is copied, not interpreted.** Dates, ports, arrival and departure come from the Itinerary tab. Start, end, venue and title of every event come from the agenda of each Day tab (the line with START, END, VENUE, EVENT/ITEM, NOTES). A time is read as a time cell, or typed as `0800`, `8:00`, `8:00 AM`. Anything else is not a time and is not turned into one.
+- **The AI only sorts.** For each day the rows go to `/api/eo`. The AI answers, row by row: for guests or only for the team, what kind of thing it is, the ship's own name for the venue, and now and then a note a guest needs, taken from the file's notes. It cannot add a row, and it cannot change a time or a title: those never come back from it. A team meeting, a sound check or a delivery is left out.
+- **Nothing disappears and nothing is corrected unseen.** After the import a list says what to look at: every row that was left out, every row without a start time, a time that could not be read, an end before its start (copied as it stands), a port or a time that differs between the Itinerary tab and a Day tab (the Itinerary tab is followed), a date with two ports, and every note guests will read.
+- **It works without the AI.** If the AI is not switched on, is at its daily limit or does not answer, every row with a start time is taken over, nothing is left out, and the list says so.
+- The result is the draft of that cruise. Guests see nothing until the team publishes. The first day of the cruise is taken from the Itinerary tab. The start and end time of the cruise stay as they are.
+- The AI is the same one that writes city pages (see "City pages with the AI button"), with its own limit of 40 Event Orders a day.
 
 ## Official reports
 
