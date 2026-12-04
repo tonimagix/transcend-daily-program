@@ -91,9 +91,11 @@ async def main():
         # ---------- executive
         e = await ctx(1440,900); await e.goto(B+"/#crew"); await e.wait_for_timeout(1200); await e.fill("#liEmail","kim@transcend.test"); await e.fill("#liPass",code_exec); await e.click("[data-act=login]"); await e.wait_for_timeout(1000)
         await e.fill("#pwNew","Exec-test-pass-1"); await e.fill("#pwNew2","Exec-test-pass-1"); await e.click("[data-act=setpass]"); await e.wait_for_timeout(2200)
-        nav = await e.inner_text("#cwNav"); ok("executive: KPIs only", nav.strip().startswith("KPIS") and "PROGRAM" not in nav, nav); ok("executive: no publish button", not await e.locator("#cwPublish").is_visible())
+        nav = await e.inner_text("#cwNav"); ok("executive: KPIs and Insights, nothing to edit", nav.strip().startswith("KPIS") and "INSIGHTS" in nav and "PROGRAM" not in nav and "TEAM" not in nav, nav); ok("executive: no publish button", not await e.locator("#cwPublish").is_visible())
         t = await e.inner_text("#cwMain"); ok("executive: sees handled follow up, cannot change it", "Handled by Simona" in t and await e.locator("[data-c=fbreopen]").count()==0 and await e.locator("[data-c=fbdone]").count()==0)
         ok("executive: server refuses a publish", (await e.evaluate("fetch('/api/program',{method:'PUT',headers:{'x-tc':'1','content-type':'application/json'},body:JSON.stringify({program:{days:[]},base:3})}).then(r=>r.status)"))==403)
+        await e.click("[data-c=nav][data-s=insights]"); await e.wait_for_timeout(1500); t = await e.inner_text("#cwMain"); ok("executive: Insights opens with the guest activity", "Guests opened the app" in t and "Welcome Reception" in t, t[:300]); await e.screenshot(path=S+"e_insights.png", full_page=True)
+        await e.click("[data-c=nav][data-s=feedback]"); await e.wait_for_timeout(900)
         await e.hover(".tip >> nth=2"); await e.wait_for_timeout(400); await e.screenshot(path=S+"e_kpi.png", full_page=True)
         async with e.expect_download() as dl: await e.click("[data-c=fbcsv]")
         f = await dl.value; await f.save_as(SHOTS + "fb.csv"); csv = open(SHOTS + "fb.csv",encoding="utf-8-sig").read(); ok("executive: spreadsheet download", csv.count("\n")==4 and "Recommend 0 to 10" in csv, csv[:200])

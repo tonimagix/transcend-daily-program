@@ -20,7 +20,7 @@ const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M
 const ROLES = {
   ship:       {label:"Ship team",  sections:["program","feedback","share"],                   edit:true},
   management: {label:"Management", sections:["program","feedback","settings","team","share"], edit:true},
-  executive:  {label:"Executive",  sections:["feedback"],                             edit:false},
+  executive:  {label:"Executive",  sections:["feedback","insights"],                  edit:false},
   admin:      {label:"Admin",      sections:["program","feedback","insights","settings","team","share"], edit:true}
 };
 const TABS = {program:"Program", feedback:"KPIs", settings:"Sailing", team:"Team", share:"Share", insights:"Insights"};
@@ -246,7 +246,7 @@ function teamHTML(){
       <tr><th>Share the app with guests: code and link</th>${y}${y}${n}${y}</tr>
       <tr><th>Cruise settings</th>${n}${y}${n}${y}</tr>
       <tr><th>Add people and set their level</th>${n}${y}${n}${y}</tr>
-      <tr><th>Insights: what guests open and tap</th>${n}${n}${n}${y}</tr>
+      <tr><th>Insights: what guests open and tap</th>${n}${n}${v}${y}</tr>
       <tr><th>Give or remove admin access</th>${n}${n}${n}${y}</tr></tbody></table>
     ${LIVE() ? `<h2 class="h2">The <em>team</em></h2>${peopleHTML()}`
       : `<h2 class="h2">How people <em>sign in</em></h2><p class="body"><b>In this preview</b> a demo PIN decides the level.</p><p class="body"><b>On the live site</b> every person signs in with their own email and password. Management adds people on this page and chooses their level. Each person gets a one-time code and then chooses a password.</p>`}
@@ -696,7 +696,7 @@ async function roleGo(b){
 }
 
 
-/* ---------- insights: what guests open and tap. Admin only. ---------- */
+/* ---------- insights: what guests open and tap. For executives and the admin. ---------- */
 const BAR = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip || "")}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
 const ITIPS = {
   dev:"How many different phones and laptops opened the app on this sailing. Each one is counted once, however often it is used. Devices where a team member has signed in are left out.",
@@ -721,10 +721,10 @@ function demoInsights(){
     install:{shown:44, tap:33, accepted:21, later:9}, forms:{phone:43, laptop:4}, feedback:{opened:27, sent:19}};
 }
 function insightsHTML(){
-  if (!LIVE()) return `<div class="rp"><span class="caps">Admin</span><h1>Guest <em>insights</em></h1><p class="rp-lede">On the live site this page shows what guests open and tap. The preview has no guests, so there is nothing to count here.</p></div>`;
+  if (!LIVE()) return `<div class="rp"><span class="caps">Insights</span><h1>Guest <em>insights</em></h1><p class="rp-lede">On the live site this page shows what guests open and tap. The preview has no guests, so there is nothing to count here.</p></div>`;
   if (!S.ins){ loadInsights(); return `<div class="rp"><p class="cw-hint">Loading guest activity</p></div>`; }
   const isDemo = !S.ins.totals.total && S.insExample, d = isDemo ? demoInsights() : S.ins, t = d.totals, g = TC.program.guests, days = TC.program.days;
-  const top = `<div class="rp-top"><span class="caps">Admin. ${esc(TC.program.title || "This sailing")}</span><span class="caps">No names, no staterooms, no location</span></div>`;
+  const top = `<div class="rp-top"><span class="caps">${esc(TC.program.title || "This sailing")}</span><span class="caps">No names, no staterooms, no location</span></div>`;
   if (!t.total) return `<div class="rp">${top}<h1>No guest activity <em>yet</em></h1><p class="rp-lede">Counting starts with the first guest who opens the app. Devices where the team has signed in are not counted.</p><div class="acts"><button class="cw-btn out" data-c="insexample">See this page with example numbers</button></div></div>`;
   const SEC = {program:"Program", route:"Itinerary", feedback:"Feedback", health:"Health"}, tabs = Object.fromEntries(d.tabs.map(x => [x.name, x])), sec = Object.keys(SEC).map(k => ({k, n:(tabs[k] ? tabs[k].n : 0) + (k === "program" ? t.opens : 0), dv:tabs[k] ? tabs[k].devices : k === "program" ? t.devices : 0})).sort((a, b) => b.n - a.n);
   const mx = a => Math.max(1, ...a), hr = Array.from({length:24}, (_, h) => (d.hours.find(x => x.h === h) || {n:0}).n), peak = hr.indexOf(Math.max(...hr)), hl = h => ((h % 12) || 12) + (h < 12 ? " AM" : " PM");

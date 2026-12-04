@@ -237,8 +237,8 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .foot .caps{display:block;margin-bottom:6px}
 .crewlink{display:none}
 /* Privacy and terms: a quiet line at the bottom of every page, and two plain pages behind it. */
-.legal{display:flex;justify-content:center;gap:10px;padding:2px 24px 26px}
-.legal button{min-height:44px;padding:0 12px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:2px 12px 26px}
+.legal button{min-height:44px;padding:0 9px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
 .legaldoc h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.2;margin-bottom:8px}
 .legaldoc p,.legaldoc li{font-size:16.5px;line-height:1.5;color:var(--grey)}
 .legaldoc p+p,.legaldoc ul+p{margin-top:10px}
@@ -473,7 +473,7 @@ body.inst #view{padding-bottom:170px}
 <div class="app" id="app">
   <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
-    <footer class="legal" aria-label="Privacy and terms"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button></footer></main>
+    <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:4;--i:0">
     <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="feedback">Feedback</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
   </nav>
@@ -936,7 +936,7 @@ const legal = () => legalLoad || (legalLoad = new Promise(ok => { if (window.TC_
 const GAPS = {company:"the legal name of the company", address:"its postal address", email:"an email address for privacy questions", keep:"how long ratings and usage counts are kept"};
 function legalSheet(k){
   const L = window.TC_LEGAL, d = L && L[k];
-  if (!d) return open(k === "terms" ? "Terms of use" : "Privacy", `<div><h2 id="dlgTitle">One <em>moment</em></h2><p class="lede">This page needs a connection the first time it is opened. Please try again in a moment.</p></div><button class="btn out" data-act="close">Close</button>`);
+  if (!d) return open(k === "terms" ? "Terms of use" : k === "disclaimer" ? "Disclaimer" : "Privacy", `<div><h2 id="dlgTitle">One <em>moment</em></h2><p class="lede">This page needs a connection the first time it is opened. Please try again in a moment.</p></div><button class="btn out" data-act="close">Close</button>`);
   const val = {...L.who, keep:L.keep}, fill = s => esc(s).replace(/\{(\w+)\}/g, (m, key) => (key in GAPS ? (String(val[key] || "").trim() ? esc(val[key]) : `<mark>To be added: ${GAPS[key]}</mark>`) : m));
   open(d.label, `<div><h2 id="dlgTitle">${esc(d.title[0])} <em>${esc(d.title[1])}</em></h2><p class="lede">${fill(d.lead)}</p></div>
     ${d.parts.map(s => `<div class="legaldoc"><h3>${esc(s.h)}</h3>${s.l ? `<ul>${s.l.map(x => `<li>${fill(x)}</li>`).join("")}</ul>` : ""}${(s.p || []).map(x => `<p>${fill(x)}</p>`).join("")}</div>`).join("")}
@@ -1106,7 +1106,7 @@ document.addEventListener("click", ev => {
   const a = b.dataset.act;
   if (a==="day") goDay(+b.dataset.i);
   else if (a==="tab") goTab(b.dataset.t);
-  else if (a==="legal"){ const k = b.dataset.k === "terms" ? "terms" : "privacy"; legal().then(() => legalSheet(k)); }
+  else if (a==="legal"){ const k = ["terms", "disclaimer"].includes(b.dataset.k) ? b.dataset.k : "privacy"; legal().then(() => legalSheet(k)); }
   else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(); }
   else if (a==="city"){ const i = +b.dataset.i, d = program.days[i], k = imgOf(d), first = shotsOf(d)[0]; Promise.race([Promise.all([ports(), first && /^https:/.test(first.src) ? loadImg(first.src) : k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }

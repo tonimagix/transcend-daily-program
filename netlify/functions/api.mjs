@@ -3,7 +3,7 @@
 // Open to everyone:   read the published program, send a rating, send anonymous usage counts.
 // Ship team:          edit the shared draft, publish, handle follow ups, read feedback.
 // Management:         everything the ship team can, plus add people and set their access level.
-// Executive:          read feedback and KPIs. Cannot change anything.
+// Executive:          read feedback, KPIs and the usage dashboard (Insights). Cannot change anything.
 // Admin:              everything management can, plus the usage dashboard and the admin level itself.
 //
 // The access level is checked here on every request. The browser is never trusted.
@@ -383,7 +383,7 @@ export default async (req, context) => {
 
     /* ---------- admin only: what guests open and tap ---------- */
     if (path === "insights" && m === "GET") {
-      if (!isAdmin) return fail(403, "Only the admin can see this.");
+      if (!can("executive", "admin")) return fail(403, "Only executives and the admin can see this.");
       // Usage counts that waited on the shelf are moved in now. A very long queue is finished over the next visits, so this page never hangs.
       for (let i = 0, t0 = Date.now(); i < 6 && Date.now() - t0 < 6000; i++) if ((await moveCounts(bx)) < 400) break;
       const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : ""), w = [sid];

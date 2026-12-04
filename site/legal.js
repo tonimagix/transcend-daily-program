@@ -1,4 +1,4 @@
-/* The privacy notice and the terms of use. Guests open them from the bottom of every page.
+/* The privacy notice, the terms of use and the disclaimer. Guests open them from the bottom of every page.
 
    This is the general version: plain words, short sections, no company name, no address. It describes what the app
    really does, so if the app changes what it collects, change this file with it.
@@ -62,5 +62,22 @@ window.TC_LEGAL = {
       { h: "Weak Wi-Fi", p: ["On a river the connection can be weak. The app keeps the last program it received and works without a connection, so now and then it may not show the very latest change."] },
       { h: "Your cruise comes first", p: ["This app is an information service. It does not change any contract or booking conditions that apply to your cruise. Where the two differ, those apply."] },
       { h: "Contact", p: ["Questions about this app are welcome at the front desk on board."] }]
+  },
+  disclaimer: {
+    label: "Disclaimer", title: ["A short", "disclaimer"],
+    lead: "This app is here to help you enjoy your cruise. A few plain words about what it can and cannot do.",
+    parts: [
+      { h: "Information, not a promise", p: ["The program, the times and the descriptions in this app are given in good faith. They can change at short notice and they can contain mistakes. Announcements on board and what the crew tells you always come first."] },
+      { h: "Places ashore", p: [
+        "Descriptions, opening times and photos of places are general information. Things ashore change without notice, so please check locally before you rely on them.",
+        "A photo can show a place in another season or from another year."] },
+      { h: "Maps and other services", p: ["Open in Google Maps and the partner buttons open services that are run by others. We do not control them and we are not responsible for their content, their routes or whether they are available."] },
+      { h: "Your health", p: ["The Health page presents a partner service. Nothing in this app is medical advice. If you feel unwell, please speak to the crew or to a doctor."] },
+      { h: "Your safety", p: ["Please look where you walk when you use the app ashore. Safety instructions from the crew always come before anything written here."] },
+      { h: "Always available?", p: ["We do our best to keep the app working and up to date. On a river the connection can be weak, so we cannot promise that it is available at every moment or that it always shows the latest change."] },
+      { h: "Responsibility", p: [
+        "As far as the law allows, the ship's operator is not responsible for loss or inconvenience that comes from relying on this app alone.",
+        "Nothing here takes away rights you have by law or under the booking conditions of your cruise."] },
+      { h: "Questions", p: ["The front desk on board is glad to help."] }]
   }
 };
