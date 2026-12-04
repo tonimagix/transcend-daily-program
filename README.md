@@ -61,8 +61,11 @@ In the workspace every day has a **City page** block. One button does two things
 
 The team reads the text, changes what it likes, clicks photos in or out (six at most), and publishes with the program.
 Guests open the page from the itinerary. Several photos stand side by side, one on screen at a time, each with its photographer and license.
+Under every place worth seeing there is an **Open in Google Maps** button. One tap opens Google Maps with walking directions from where the guest stands: the app on a phone that has it, the browser otherwise. The daily program stays open underneath.
 A city page made here comes before the built-in one in `site/ports.js`.
 
+- The built-in places in `site/ports.js` carry the number Google Maps knows them by (its place ID), so the pin is exact. Places the team or the AI wrote are looked up by name, port and country, so the name should be the one found on a map (`mapLink()` in `site/index.html`).
+- Insights counts which places guests opened in Google Maps.
 - The AI runs through Netlify's AI Gateway. Netlify gives the function its access by itself: no account, no key. Each page costs a small fraction of one Netlify credit.
 - At most 40 AI city pages in 24 hours (`AI_DAY`).
 - If the AI is not switched on for the site, the button still finds photos and says so.

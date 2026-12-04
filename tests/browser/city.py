@@ -32,6 +32,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append("blocked by the page rules: " + m.text[:200]) if ("Content Security Policy" in m.text or "Refused to" in m.text) else None)
         c.route("https://commons.wikimedia.org/w/api.php**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(COMMONS)))
         c.route(__import__("re").compile(r"^https://(upload|thumb)\.wikimedia\.org/"), lambda r: r.abort() if "City_9" in r.request.url else r.fulfill(status=200, content_type="image/jpeg", body=photo))
+        c.route("https://www.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<title>Google Maps stand-in</title>"))      # the tests never call the real Google Maps
         if at: pg.clock.install(time=at)
         return c, pg
     # ---------- the workspace: one button ----------
@@ -76,6 +77,10 @@ with sync_playwright() as p:
         ok(f"guest {w}: the city page shows four photos, one at a time", pg.locator("#dlg .gal figure").count() == 4 and pg.inner_text("#galN") == "1 / 4" and pg.evaluate("document.querySelector('#galTrack img').naturalWidth > 0"))
         ok(f"guest {w}: each photo names its photographer and license", "Photo: Jane Doe, CC BY-SA 4.0" in pg.inner_text("#dlg .gal figure >> nth=0") and pg.inner_text("#dlg .gal figure >> nth=2").strip() == "Photo: CC0")
         ok(f"guest {w}: the text is the one the team published", pg.inner_text("#dlg .lede") == "A trading city on the river Main." and pg.locator("#dlg .know li").count() == 2 and pg.locator("#dlg .feat li").count() == 2)
+        maps = pg.evaluate("[...document.querySelectorAll('#dlg .feat a.go')].map(a => ({h: a.getAttribute('href'), t: a.target, rel: a.rel, label: a.textContent.trim(), aria: a.getAttribute('aria-label'), hgt: Math.round(a.getBoundingClientRect().height)}))")
+        ok(f"guest {w}: every place worth seeing has an Open in Google Maps button", len(maps) == 2 and all(m["label"] == "Open in Google Maps" for m in maps) and maps[0]["aria"] == "Old Bridge: open in Google Maps", maps)
+        ok(f"guest {w}: the button asks Google Maps for walking directions to that place in that port", len(maps) == 2 and maps[0]["h"] == "https://www.google.com/maps/dir/?api=1&destination=Old%20Bridge%2C%20Frankfurt%2C%20Germany&travelmode=walking", maps[:1])
+        ok(f"guest {w}: it opens outside the app and is easy to tap", len(maps) == 2 and all(m["t"] == "_blank" and "noopener" in m["rel"] and m["hgt"] >= 44 for m in maps), maps)
         (pg.tap if mob else pg.click)("#dlg .gal-b.next"); pg.wait_for_timeout(900); n2 = pg.inner_text("#galN"); (pg.tap if mob else pg.click)("#dlg .gal-b.next"); pg.wait_for_timeout(900)
         ok(f"guest {w}: the arrows move through the photos", n2 == "2 / 4" and pg.inner_text("#galN") == "3 / 4", [n2, pg.inner_text("#galN")])
         ok(f"guest {w}: nothing runs off the sheet", pg.evaluate("(() => { const d = document.getElementById('dlg'); return d.scrollWidth <= d.clientWidth; })()"))
@@ -83,6 +88,15 @@ with sync_playwright() as p:
         # a port without its own page keeps the built-in one, with its one photo
         (pg.tap if mob else pg.click)("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(600); (pg.tap if mob else pg.click)("#p-route .stop >> nth=3"); pg.wait_for_selector("#dlg[open] h2"); pg.wait_for_timeout(900)
         ok(f"guest {w}: a port without its own page keeps the built-in one", pg.inner_text("#dlg h2") == "Würzburg" and pg.locator("#dlg .cityimg figure").count() == 1 and pg.locator("#dlg .gal-b").count() == 0 and pg.locator("#dlg .know li").count() >= 4)
+        bm = pg.evaluate("[...document.querySelectorAll('#dlg .feat a.go')].map(a => a.getAttribute('href'))")
+        ok(f"guest {w}: a built-in place carries the number Google knows it by, so the pin is exact", len(bm) == 4 and bm[0] == "https://www.google.com/maps/dir/?api=1&destination=The%20Residence%2C%20W%C3%BCrzburg%2C%20Germany&destination_place_id=ChIJIXAT0C2QokcRP7mt9f4E7NA&travelmode=walking", bm[:1])
+        if mob:      # one tap: Google Maps opens beside the app, the app stays where it was, and the tap is counted for Insights
+            sent = []; pg.on("request", lambda r: sent.append(r.post_data or "") if "/api/track" in r.url else None)
+            with c.expect_page() as np: pg.tap("#dlg .feat a.go >> nth=0")
+            opened = np.value.url; pg.wait_for_timeout(900)
+            ok(f"guest {w}: one tap opens Google Maps with the directions", opened.startswith("https://www.google.com/maps/dir/?api=1&destination=The%20Residence"), opened[:120])
+            ok(f"guest {w}: the app stays open underneath, on the same city page", pg.inner_text("#dlg h2") == "Würzburg" and pg.evaluate("document.getElementById('dlg').open"))
+            ok(f"guest {w}: the tap is counted for Insights, with the place and its port", any('"k":"map"' in s and '"n":"The Residence"' in s and '"r":"Würzburg"' in s for s in sent), sent[-2:])
         c.close()
     # a photo that does not arrive is taken out, the others stay
     c, pg = page(390, 844, at="2026-12-05T13:00:00Z", has_touch=True, is_mobile=True); pg.goto(B + "/"); until(pg, "!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(600)
@@ -91,6 +105,12 @@ with sync_playwright() as p:
     for _ in range(4): pg.tap("#dlg .gal-b.next"); pg.wait_for_timeout(500)
     pg.wait_for_timeout(900)
     ok("guest: a photo that does not arrive is taken out", pg.locator("#dlg .gal figure").count() == 4 and pg.inner_text("#galN").endswith("/ 4"), [pg.locator("#dlg .gal figure").count(), pg.inner_text("#galN")])
+    c.close()
+    # the smallest phone with larger text switched on: the button still fits
+    c, pg = page(320, 640, at="2026-12-05T13:00:00Z", has_touch=True, is_mobile=True); pg.goto(B + "/"); until(pg, "!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(600)
+    pg.tap('[data-act="size"]'); pg.wait_for_timeout(300); pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(600); pg.tap("#p-route .stop >> nth=3"); pg.wait_for_selector("#dlg[open] h2"); pg.wait_for_timeout(900)
+    fit = pg.evaluate("(() => { const d = document.getElementById('dlg'), r = d.getBoundingClientRect(); const bs = [...d.querySelectorAll('.feat a.go')].map(a => a.getBoundingClientRect()); return {big: document.documentElement.hasAttribute('data-big'), n: bs.length, inside: bs.every(b => b.left >= r.left - 1 && b.right <= r.right + 1), oneLine: bs.every(b => b.height < 80), noScroll: d.scrollWidth <= d.clientWidth}; })()")
+    ok("320 wide, larger text: the Google Maps buttons fit on one line inside the sheet", fit["big"] and fit["n"] == 4 and fit["inside"] and fit["oneLine"] and fit["noScroll"], fit); pg.screenshot(path=SHOTS + "city-guest-320-big.png")
     c.close()
     # weak Wi-Fi: a photographer is named only once the photo is on screen, and the ship's own photo of the port lies underneath
     c, pg = page(390, 844, at="2026-12-05T13:00:00Z", has_touch=True, is_mobile=True); held = []

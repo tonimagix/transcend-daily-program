@@ -165,7 +165,8 @@ function cityHTML(d){
     ${own ? `${picked.length || rest.length ? `<span class="caps lb">Photos guests see: ${picked.length} of 6. Click to add or take out.</span><div class="shots">${picked.map((f, n) => shot(f, true, n)).join("")}${rest.map((f, n) => shot(f, false, picked.length + n)).join("")}</div>` : ""}
       <span class="caps lb">In one sentence</span><p class="cw-ed" contenteditable="true" spellcheck="true" data-cf="lead" data-ph="What this place is">${esc(own.lead || "")}</p>
       <label class="caps lb" for="cityKnow${S.cityRev}">Good to know, one fact per line</label><textarea class="in cw-ta" id="cityKnow${S.cityRev}" data-cf="know" rows="5">${esc((own.know || []).join("\n"))}</textarea>
-      <label class="caps lb" for="citySee${S.cityRev}">Worth seeing, one per line. Name: what it is</label><textarea class="in cw-ta" id="citySee${S.cityRev}" data-cf="see" rows="5">${esc((own.see || []).map(x => x[0] + (x[1] ? ": " + x[1] : "")).join("\n"))}</textarea>` : ""}</div>`;
+      <label class="caps lb" for="citySee${S.cityRev}">Worth seeing, one per line. Name: what it is</label><textarea class="in cw-ta" id="citySee${S.cityRev}" data-cf="see" rows="5">${esc((own.see || []).map(x => x[0] + (x[1] ? ": " + x[1] : "")).join("\n"))}</textarea>
+      <p class="cw-hint">Guests get an Open in Google Maps button under each place. Google looks for the name in ${port}, so write the name as it is found on a map.</p>` : ""}</div>`;
 }
 /* The photo search. Two looks into Wikimedia Commons: its "Quality images" first, then a plain search. Only landscape photos,
    large enough, under a license that allows use with the photographer's name. Maps, flags and coats of arms are left out. */
@@ -682,6 +683,7 @@ function demoInsights(){
     tabs:[{name:"route", n:96, devices:39}, {name:"feedback", n:58, devices:27}, {name:"health", n:44, devices:25}, {name:"program", n:71, devices:36}],
     events:ev.map((e, i) => ({name:e.title, n:n[i], devices:Math.round(n[i] * .8)})), viewed:[{ref:"2", n:64}, {ref:"3", n:52}, {ref:"4", n:31}, {ref:"1", n:22}],
     cities:days.slice(0, 6).map((d, i) => ({name:d.port, n:[48, 39, 35, 27, 19, 12][i], devices:[31, 27, 24, 20, 15, 10][i]})),
+    maps:days.slice(0, 5).map((d, i) => { const s = ((window.TC_PORTS || {})[TC.portKey(d.port)] || {}).see || []; return s[0] ? {name:s[0][0], port:d.port, n:[29, 22, 17, 11, 8][i], devices:[21, 17, 14, 9, 7][i]} : null; }).filter(Boolean),
     hours:[[7,14],[8,31],[9,22],[10,9],[12,18],[13,12],[16,26],[17,44],[18,52],[19,21],[21,33],[22,17]].map(([h, c]) => ({h, n:c})),
     install:{shown:44, tap:33, accepted:21, later:9}, forms:{phone:43, laptop:4}, feedback:{opened:27, sent:19}};
 }
@@ -707,6 +709,7 @@ function insightsHTML(){
     <div class="rp-cols">
       <section><h2 class="h2">What guests <em>look at</em></h2>${sec.map(x => BAR(SEC[x.k], x.n, mx(sec.map(y => y.n)), `${x.n}<small>${x.dv} dev.</small>`, `${SEC[x.k]}: opened ${x.n} times on ${x.dv} devices`)).join("")}</section>
       <section><h2 class="h2">Most opened <em>city pages</em></h2>${(d.cities || []).length ? d.cities.slice(0, 8).map(x => BAR(x.name, x.n, d.cities[0].n, `${x.n}<small>${x.devices} dev.</small>`, `${x.name}: opened ${x.n} times on ${x.devices} devices`)).join("") : `<p class="cw-hint">No city page has been opened yet.</p>`}</section>
+      <section><h2 class="h2">Opened in <em>Google Maps</em></h2>${(d.maps || []).length ? d.maps.slice(0, 8).map(x => BAR(x.name + (x.port ? ", " + x.port : ""), x.n, d.maps[0].n, `${x.n}<small>${x.devices} dev.</small>`, `${x.name}${x.port ? " in " + x.port : ""}: opened in Google Maps ${x.n} times on ${x.devices} devices`)).join("") : `<p class="cw-hint">No place has been opened in Google Maps yet. Every place on a city page has the button.</p>`}</section>
       <section><h2 class="h2">Most opened <em>events</em></h2>${d.events.length ? d.events.slice(0, 8).map(x => BAR(x.name, x.n, d.events[0].n, `${x.n}<small>${x.devices} dev.</small>`, `${x.name}: opened ${x.n} times on ${x.devices} devices`)).join("") : `<p class="cw-hint">No event has been opened yet.</p>`}</section>
       <section><h2 class="h2">Day by <em>day</em></h2>${d.days.length ? d.days.map(x => BAR(dl(x.d), x.opens, mx(d.days.map(y => y.opens)), `${x.opens}<small>${x.devices} dev.</small>`, `${dl(x.d)}: ${x.opens} opens on ${x.devices} devices`)).join("") : `<p class="cw-hint">Nothing yet.</p>`}</section>
       <section><h2 class="h2">When they <em>look</em></h2><div class="hrs" role="img" aria-label="Activity by hour of the day. Busiest hour ${hl(peak)}">${hr.map((v, h) => `<i title="${hl(h)}: ${v}" style="height:${(v / mx(hr) * 100).toFixed(1)}%" class="${h === peak && v ? "pk" : ""}"></i>`).join("")}</div><div class="hrs-x"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></section>

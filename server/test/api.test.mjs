@@ -145,12 +145,13 @@ test("admin level: only an admin gives it, and one admin always remains", async 
 });
 test("usage counts: sent without a login, read by the admin only", async () => {
   const send = (dev, events, extra = {}) => api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://app.test", "content-type": "text/plain" }, body: JSON.stringify({ sid: "2026-12-05-test", dev, form: "phone", app: false, events, ...extra }) }), { ip: "10.0.0.9" });
-  assert.equal((await send("dev-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "health", d: "2026-12-05", h: 9 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-05", h: 12 }, { k: "yhc", n: "open", d: "2026-12-05", h: 9 }, { k: "city", n: "Bamberg", r: "6", d: "2026-12-05", h: 9 }, { k: "hack", n: "x" }])).status, 201);
-  assert.equal((await send("dev-b", [{ k: "open", d: "2026-12-06", h: 18 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-06", h: 18 }, { k: "install", n: "shown", d: "2026-12-06", h: 18 }], { app: true, form: "laptop" })).status, 201);
+  assert.equal((await send("dev-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "health", d: "2026-12-05", h: 9 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-05", h: 12 }, { k: "yhc", n: "open", d: "2026-12-05", h: 9 }, { k: "city", n: "Bamberg", r: "6", d: "2026-12-05", h: 9 }, { k: "map", n: "Bamberg Cathedral", r: "Bamberg", d: "2026-12-05", h: 9 }, { k: "hack", n: "x" }])).status, 201);
+  assert.equal((await send("dev-b", [{ k: "open", d: "2026-12-06", h: 18 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-06", h: 18 }, { k: "install", n: "shown", d: "2026-12-06", h: 18 }, { k: "map", n: "Bamberg Cathedral", r: "Bamberg", d: "2026-12-06", h: 18 }, { k: "map", n: "Rose Garden", r: "Bamberg", d: "2026-12-06", h: 18 }], { app: true, form: "laptop" })).status, 201);
   assert.equal((await api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://evil.example" }, body: "{}" }), {})).status, 403);
   assert.equal((await exec2("GET", "insights")).status, 401);
   const r = (await boss("GET", "insights?sid=2026-12-05-test")).body;
-  assert.equal(r.totals.opens, 2); assert.equal(r.totals.devices, 2); assert.equal(r.totals.installed, 1); assert.equal(r.totals.yhc, 1); assert.equal(r.totals.total, 8);
+  assert.equal(r.totals.opens, 2); assert.equal(r.totals.devices, 2); assert.equal(r.totals.installed, 1); assert.equal(r.totals.yhc, 1); assert.equal(r.totals.total, 11);
+  assert.deepEqual(r.maps, [{ name: "Bamberg Cathedral", port: "Bamberg", n: 2, devices: 2 }, { name: "Rose Garden", port: "Bamberg", n: 1, devices: 1 }]);       // which places guests opened in Google Maps
   assert.deepEqual(r.cities, [{ name: "Bamberg", n: 1, devices: 1 }]);
   assert.deepEqual(r.events[0], { name: "Lunch", n: 2, devices: 2 }); assert.equal(r.days.length, 2); assert.equal(r.tabs[0].name, "health"); assert.equal(r.install.shown, 1); assert.equal(r.forms.laptop, 1);
 });
