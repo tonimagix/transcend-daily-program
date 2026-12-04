@@ -23,14 +23,22 @@ const ROLES = {
   executive:  {label:"Executive",  sections:["feedback","insights"],                  edit:false},
   admin:      {label:"Admin",      sections:["program","feedback","insights","settings","team","share"], edit:true}
 };
-const TABS = {program:"Program", feedback:"KPIs", settings:"Sailing", team:"Team", share:"Share", insights:"Insights"};
+const TABS = {program:"Program", feedback:"KPIs", settings:"Cruises", team:"Team", share:"Share", insights:"Insights"};
 const me = () => { if (!ROLES[TC.role]){ try { if (!sessionStorage.getItem("tc-role-reload")){ sessionStorage.setItem("tc-role-reload", "1"); location.reload(); } } catch(e){} return ROLES.executive; } return ROLES[TC.role]; };
 
 let draft = null, section = "program", dsel = 0, mounted = false, aiOpen = false;
 let history = [], msgs = [], chat = [], files = [], busy = null, fbDay = "all", saveT = null, toastT = null, waitT = null, before = null;
 
-const dirty = () => canon(draft) !== canon(TC.program);
-const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; if (LIVE()) pushDraft(); else try { localStorage.setItem(DKEY, JSON.stringify({base:+TC.program.rev || 0, draft})); } catch(e){} }, LIVE() ? 1200 : 400); };
+/* Guests see one cruise at a time. The team can work on any of them, and read the numbers of any of them.
+   S.cur is the cruise that is open here, S.live the one guests see now. S.base is the published program of the open
+   cruise: what the draft is compared with. A cruise that is only a draft so far has none. */
+const P = () => (LIVE() ? S.base || draft || TC.program : TC.program);
+const SID = () => (LIVE() && S.cur ? S.cur : TC.sidOf(TC.program));
+const fresh = () => LIVE() && !S.base;                       /* a new cruise nobody has published yet */
+const dirty = () => (fresh() ? !!draft : canon(draft) !== canon(P()));
+/* The day of the open cruise that is today by the ship's calendar, or -1. */
+const dayNow = p => { const sh = TC.ship(), i = Math.round((new Date(sh.y, sh.mo-1, sh.d) - TC.dateFor(p, 0)) / 864e5); return p.start && i >= 0 && i < p.days.length ? i : (p.start ? -1 : TC.today()); };
+const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; if (LIVE()) pushDraft(); else try { localStorage.setItem(DKEY, JSON.stringify({base:+P().rev || 0, draft})); } catch(e){} }, LIVE() ? 1200 : 400); };
 const dateStr = (i, o) => TC.dateFor(draft, i).toLocaleDateString("en-US", o);
 function toast(t){ const el = $("#cwToast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3800); }
 
@@ -42,6 +50,7 @@ function mount(){
       <header class="cw-bar"><img src="img/logo.png" alt="Transcend"><nav class="cw-tabs" id="cwNav" aria-label="Workspace"></nav>
         <div class="cw-pub"><div class="st" id="cwStatus"></div><button class="cw-link" data-c="discard" id="cwDiscard">Discard</button><button class="cw-btn" data-c="publish" id="cwPublish">Publish<i> to guests</i></button></div></header>
     </div>
+    <div class="cw-cruise" id="cwCruise" role="region" aria-label="The cruise that is open"></div>
     <main class="cw-main" id="cwMain"></main>
     <div class="ai" id="cwAi">
       <div class="ai-panel" id="aiPanel" hidden><div class="ai-top"><span class="caps">Assistant</span><span><button class="cw-link" data-c="aiclear">New conversation</button><button class="cw-link" data-c="aihide">Hide</button></span></div><div class="ai-log" id="aiLog"></div></div>
@@ -49,7 +58,7 @@ function mount(){
         <button class="cw-link" data-c="attach" id="aiAttach">Attach</button><input type="file" id="aiFile" multiple hidden accept=".xlsx,.xls,.xlsm,.csv,.tsv,.docx,.pdf,.txt,.md,image/jpeg,image/png,image/webp,image/gif">
         <button class="cw-btn" data-c="send" id="aiSend">Send</button></div>
     </div>
-    <datalist id="venues">${[...new Set([...TC.program.days.flatMap(d => d.events.map(e => e.venue)), ...VENUES].filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
+    <datalist id="venues">${[...new Set([...P().days.flatMap(d => d.events.map(e => e.venue)), ...VENUES].filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
     <div class="cw-drop" id="cwDrop" hidden>Drop your program to build it</div>
     <div class="cw-toast" id="cwToast" hidden role="status"></div></div>`;
 
@@ -83,9 +92,13 @@ function renderHead(){
   if (!r.sections.includes(section)) section = r.sections[0];
   TC.morph($("#cwRole"), esc(r.label) + "<i> access</i>");
   const one = v => String(v || "").trim().split(/\s+/)[0], dby = one(S.draftBy), pby = one(S.by);
+  const away = LIVE() && !!S.cur && S.cur !== S.live, cs = (cruiseOf(S.cur) || {}).state || "";    /* the open cruise is not the one guests see now */
   const lines = !ed ? ["View only."] : !LIVE() ? ["You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only."), "Draft. Guests see nothing until you publish."]
     : d ? [`Draft${dby ? ", last change by " + dby + " " + dayClock(S.draftAt) : ""}. Guests do not see it yet.`, `Draft${dby ? " by " + dby : ""}. Guests do not see it yet.`, "Draft. Guests do not see it yet."]
+    : away && S.at ? (cs === "ended" ? ["This cruise is over. Guests see another cruise now.", "This cruise is over."]
+        : [`${pby ? pby + " published " : "Published "}${dayClock(S.at)}. ${cs === "coming" ? "Guests see it when its time comes." : "Guests see a cruise that started later."}`, cs === "coming" ? "Published. Guests see it when its time comes." : "Published. Guests see another cruise now.", "Published."])
     : S.at ? [`Guests see the version ${pby ? pby + " published " : "published "}${dayClock(S.at)}.`, `${pby ? pby + " published " : "Published "}${dayClock(S.at)}.`, "Published."]
+    : away ? ["Nothing published for this cruise yet. Guests see another cruise now.", "Nothing published for this cruise yet."]
     : ["Guests see the built-in program. Nothing published from here yet.", "Nothing published from here yet."];
   const note = $("#cwNote"); note.title = lines[0]; for (const l of lines){ note.textContent = l; if (note.scrollWidth <= note.clientWidth + 1) break; }
   const al = alerts().length; TC.morph($("#cwBell"), `Alerts${al ? `<b>${al}</b>` : ""}`); $("#cwBell").classList.toggle("on", al > 0);
@@ -96,7 +109,24 @@ function renderHead(){
   $("#cwDiscard").disabled = !d; $("#cwPublish").disabled = !d;
   $("#aiText").placeholder = ed ? "Ask the assistant, or drop a file to build the program" : "Ask about guest feedback";
   const nav = $("#cwNav"), n = TC.feedback.length; nav.style.setProperty("--n", r.sections.length); nav.style.setProperty("--i", r.sections.indexOf(section));
+  { const cb = $("#cwCruise"); TC.morph(cb, cruiseBar()); cb.hidden = !LIVE() || !S.cur; }
   TC.morph(nav, r.sections.map(k => `<button data-c="nav" data-s="${k}" ${k===section?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && (LIVE() ? S.open : n) ? " (" + (LIVE() ? S.open : n) + ")" : ""}</button>`).join("") + `<i class="ind"></i>`);
+}
+/* A cruise nobody has published yet reads in the lists the way its draft reads right now. A published cruise keeps what guests see. */
+function mirror(){
+  const c = cruiseOf(S.cur); if (!c || c.kind !== "draft" || !draft) return;
+  Object.assign(c, {title:draft.title || "", name:draft.name || "", start:draft.start || null, from:draft.from || "", until:draft.until || "", guests:draft.guests ?? null, ports:(draft.days || []).map(d => d.port || ""), ...spanOf(draft)});
+}
+/* Under the tabs: which cruise is open, and whether guests see it now. With more than one cruise it is a list to choose from. */
+function cruiseBar(){
+  if (!LIVE() || !S.cur) return "";
+  mirror();
+  const c = cruiseOf(S.cur) || {sid:S.cur, title:draft ? draft.title : "", name:draft ? draft.name : "", kind:"draft", state:"coming", a:"", b:"9999"}, admin = me().sections.includes("settings");
+  const opt = x => `<option value="${esc(x.sid)}" ${x.sid === S.cur ? "selected" : ""}>${esc(cruiseLabel(x))}, ${esc(rangeText(x))}${x.kind === "draft" ? ", not published yet" : x.sid === S.live ? ", guests see it now" : ""}</option>`;
+  const state = c.kind === "draft" ? "New cruise, not published yet" : S.cur === S.live ? (c.state === "coming" ? "Guests see this cruise now. It has not started yet" : c.state === "ended" ? "Guests see this cruise now. It is over" : "Guests see this cruise now")
+    : c.state === "coming" ? "Coming. Guests do not see it yet" : c.state === "ended" ? "This cruise is over" : "Running. Guests see a cruise that started later";
+  return `<span class="caps">Cruise</span>${S.cruises.length > 1 ? `<select class="in" data-c2="cruise" aria-label="Which cruise is open">${S.cruises.map(opt).join("")}</select>` : `<b>${esc(cruiseLabel(c))}</b><span class="rg">${esc(rangeText(c))}</span>`}
+    <span class="cs ${S.cur === S.live ? "on" : ""}"><i></i>${esc(state)}</span>${admin && section !== "settings" ? `<button class="cw-link" data-c="nav" data-s="settings">All cruises</button>` : ""}`;
 }
 /* The page under the tabs. Staying on a section, a redraw touches only what changed: nothing blinks, the cursor
    stays put. Moving to another section, the old page dissolves into the new one, and the new one opens at its top. */
@@ -131,8 +161,8 @@ function programHTML(){
   const groups = [["Needs a", "start time", e => !normTime(e.t)], ["The","morning", e => normTime(e.t) && mins(e.t) < 720], ["The","afternoon", e => normTime(e.t) && mins(e.t) >= 720 && mins(e.t) < 1080], ["The","evening", e => normTime(e.t) && mins(e.t) >= 1080]];
   const sched = groups.map(([a,b,f]) => { const rows = evs.filter(f); return rows.length ? `<h2 class="h2">${a} <em>${b}</em></h2><ol class="cw-rows">${rows.map(evRow).join("")}</ol>` : ""; }).join("");
   /* what guests see at this moment, when the day being edited is today */
-  let live = ""; const pub = TC.program.days[dsel];
-  if (dsel === TC.today() && pub){ const now = TC.ship(), m = now.h*60 + now.mi, all = [...pub.events].filter(e => normTime(e.t)).sort((a,b) => mins(a.t) - mins(b.t)), end = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };
+  let live = ""; const pub = S.cur === S.live || !LIVE() ? P().days[dsel] : null;
+  if (pub && dsel === dayNow(P())){ const now = TC.ship(), m = now.h*60 + now.mi, all = [...pub.events].filter(e => normTime(e.t)).sort((a,b) => mins(a.t) - mins(b.t)), end = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };
     const on = all.filter(e => mins(e.t) <= m && end(e) > m), nx = all.find(e => mins(e.t) > m);
     if (on.length) live = `<section class="nowband"><span class="caps"><i></i>Guests see now</span>${on.map(e => `<div class="now"><span><h2>${esc(e.title)}</h2><span class="caps">${esc(e.venue)}</span></span><div class="ends solo"><span>Started ${fmt(e.t)}</span><span>Ends <b>${fmt(e.e) || "soon"}</b></span></div></div>`).join("")}</section>`;
     else if (nx) live = `<section class="nowband next"><span class="caps"><i></i>Up next for guests</span><div class="now"><span><h2>${esc(nx.title)}</h2><span class="caps">${esc(nx.venue)}</span></span><div class="ends solo"><span>Starts ${fmt(nx.t)}</span><span>In <b>${TC.dur(mins(nx.t) - m)}</b></span></div></div></section>`; }
@@ -225,15 +255,30 @@ function validate(){
 
 /* ---------- sailing settings and team access ---------- */
 function settingsHTML(){
-  return `<div class="pg"><span class="caps">Cruise settings</span><h1>This <em>sailing</em></h1><p class="rp-lede">The basics guests and the KPIs rely on. They are part of your draft, so publish when you are done.</p>
+  const live = LIVE(), w = spanOf(draft), c = cruiseOf(S.cur), lastDay = draft.start ? dayText(w.b, {weekday:"long", month:"long", day:"numeric"}) : "";
+  const stateOf = x => x.kind === "draft" ? "Draft, not published" : (STATE[x.state] || "") + (x.sid === S.live ? ", guests see it now" : "") + (x.draft ? ", changes not published" : "");
+  const list = !live ? "" : `<h1>All <em>cruises</em></h1><p class="rp-lede">Guests see the cruise that is running. Between two cruises they see the next one. Every cruise keeps its own program, ratings and reports.</p>
+    <table class="mx cruises"><thead><tr><th>Cruise</th><th>From</th><th>To</th><th>Status</th><th><span class="vh">Open</span></th></tr></thead><tbody>${S.cruises.map(x => `<tr class="${x.sid === S.cur ? "cur" : ""}">
+      <th>${esc(cruiseLabel(x))}${x.name && x.title ? `<small>${esc(x.title)}</small>` : ""}</th>
+      <td data-l="From">${x.a ? esc(dayText(x.a)) + `<small>${esc(fmt(x.a.slice(11)))}</small>` : "No date yet"}</td><td data-l="To">${x.a ? esc(dayText(x.b)) + `<small>${esc(fmt(x.b.slice(11)))}</small>` : ""}</td>
+      <td data-l="Status">${esc(stateOf(x))}</td>
+      <td class="r">${x.sid === S.cur ? `<span class="caps">Open</span>` : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">Open</button>`}</td></tr>`).join("")}</tbody></table>
+    <div class="acts"><button class="cw-btn" data-c="addcruise">Add a cruise</button></div>`;
+  const off = live && c && c.kind === "published" && S.cur !== S.live;
+  return `<div class="pg"><span class="caps">Cruises</span>${list}
+    ${live ? `<h2 class="h2">This <em>cruise</em></h2>` : `<h1>This <em>cruise</em></h1>`}<p class="${live ? "body" : "rp-lede"}">The basics guests and the KPIs rely on. They are part of the draft of this cruise, so publish when you are done.</p>
     <div class="pg-form">
-      <div class="field"><label class="caps" for="sfTitle">Cruise name</label><input id="sfTitle" data-sf="title" value="${esc(draft.title||"")}"></div>
+      <div class="field"><label class="caps" for="sfTitle">Cruise name</label><input id="sfTitle" data-sf="title" value="${esc(draft.title||"")}"><small>Guests see this name.</small></div>
+      <div class="field wide"><label class="caps" for="sfName">Internal name</label><input id="sfName" data-sf="name" maxlength="80" value="${esc(draft.name||"")}"><small>Only the team sees it: in this list, in the KPIs and on reports. For example the client or the group.</small></div>
       <div class="field"><label class="caps" for="sfStart">First day</label><input id="sfStart" type="date" data-sf="start" value="${esc(draft.start||"")}"><small>The date of day 1. Empty means demo mode: today is always day 3.</small></div>
-      <div class="field"><label class="caps" for="sfGuests">Guests on board</label><input id="sfGuests" type="number" min="0" max="400" data-sf="guests" value="${esc(draft.guests ?? "")}"></div></div>
-    <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change your draft. Nothing reaches guests until you publish.</p>
+      <div class="field"><label class="caps" for="sfGuests">Guests on board</label><input id="sfGuests" type="number" min="0" max="400" data-sf="guests" value="${esc(draft.guests ?? "")}"></div>
+      <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. The cruise runs from this moment and its numbers count from here. Empty means from the start of that day.</small></div>
+      <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests see the next cruise. Empty means until the end of that day.</small></div></div>
+    <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change the draft of this cruise. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn out" data-c="blank">Start with an empty program</button><button class="cw-btn out" data-c="loadsample">Load the sample program</button></div>
-    <h2 class="h2">Sailing <em>file</em></h2><p class="body">One file holds a whole sailing: ports, times, every event. Save it to keep this sailing, or open a saved one to bring it back into your draft. The file named program.js on the website is what guests see first.</p>
-    <div class="acts"><button class="cw-btn out" data-c="export">Save this sailing as a file</button><button class="cw-btn out" data-c="import">Open a sailing file</button><input type="file" id="sfFile" accept=".js,.json,application/json,text/javascript" hidden></div></div>`;
+    <h2 class="h2">Cruise <em>file</em></h2><p class="body">One file holds a whole cruise: ports, times, every event. Save it to keep this cruise, or open a saved one to bring it into the draft of this cruise.</p>
+    <div class="acts"><button class="cw-btn out" data-c="export">Save this cruise as a file</button><button class="cw-btn out" data-c="import">Open a cruise file</button><input type="file" id="sfFile" accept=".js,.json,application/json,text/javascript" hidden></div>
+    ${off ? `<h2 class="h2">Take it <em>off the list</em></h2><p class="body">Guests never see this cruise again and it leaves this list. Its ratings and counts stay in the database.</p><div class="acts"><button class="cw-btn out" data-c="rmcruise">Take this cruise off the list</button></div>` : ""}</div>`;
 }
 function teamHTML(){
   const y = '<td>Yes</td>', n = '<td class="n">No</td>', v = '<td>View only</td>';
@@ -262,7 +307,7 @@ function demoFeedback(){
     "Service and crew":{5:"Best crew we have sailed with.",4:"Friendly and quick at reception.",3:"",2:"Nobody answered the phone at reception last night.",1:""},
     "Excursions":{5:"Our guide this morning was excellent.",4:"Great tour, the bus was a bit late.",3:"The walk was long for some of us.",2:"Too little free time after the tour.",1:""},
     "Entertainment":{5:"The evening show was so much fun.",4:"Loved the live music in the lounge.",3:"Music in the lounge was a little loud.",2:"",1:""}};
-  const out = [], seen = new Set(), days = TC.program.days, last = Math.max(1, Math.min(days.length, TC.today() >= 0 ? TC.today() + 1 : days.length));
+  const out = [], seen = new Set(), days = P().days, last = Math.max(1, Math.min(days.length, dayNow(P()) >= 0 ? dayNow(P()) + 1 : days.length));
   for (let i = 0; i < 46; i++){ const x = r(), rating = x < .5 ? 5 : x < .78 ? 4 : x < .9 ? 3 : x < .97 ? 2 : 1, day = 1 + Math.floor(r() * last), topic = TOPICS[Math.floor(r() * 5)];
     let text = pool[topic][rating] || ""; if ((rating >= 4 && r() < .35) || seen.has(text)) text = ""; if (text) seen.add(text);
     out.push({sample:true, id:"s" + i, rating, topic, text, day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
@@ -293,11 +338,11 @@ const stampPrint = () => { for (const el of document.querySelectorAll(".rp-asof"
 window.addEventListener("beforeprint", stampPrint);
 const signed = v => (v > 0 ? "+" : "") + v;
 /* A sailing nobody has published from the workspace yet is known to the server by its short name only. The one on screen has its real name in the program. */
-const mineSail = x => x.sid === TC.sidOf(TC.program) && (!x.title || x.title === x.sid);
-const sailName = x => mineSail(x) ? TC.program.title || x.sid : x.title || x.sid, sailStart = x => x.start || (mineSail(x) ? TC.program.start : "") || "";
+const mineSail = x => x.sid === SID() && (!x.title || x.title === x.sid);
+const sailName = x => mineSail(x) ? P().title || x.sid : x.title || x.sid, sailStart = x => x.start || (mineSail(x) ? P().start : "") || "";
 function kpiHTML(){
   const data = fbData(); if (data.loading){ loadFeedback(); return `<div class="rp"><p class="cw-hint">Loading guest feedback</p></div>`; }
-  const isDemo = data.demo, inDay = f => fbDay === "all" || String(f.day) === fbDay, days = TC.program.days, g = TC.program.guests;
+  const isDemo = data.demo, inDay = f => fbDay === "all" || String(f.day) === fbDay, days = P().days, g = P().guests;
   const list = data.all.filter(f => f.kind !== "recommend" && inDay(f)), rl = data.all.filter(f => f.kind === "recommend" && inDay(f)), st = stats(list), nps = npsOf(rl);
   const canHandle = LIVE() && me().edit && !isDemo, lows = list.filter(f => +f.rating <= 2), open = lows.filter(f => !f.handledAt), handled = lows.filter(f => f.handledAt);
   const bar = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip)}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
@@ -308,12 +353,13 @@ function kpiHTML(){
   const head = f => `<span class="caps"><span><b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>&nbsp; ${esc(f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}`;
   const q = f => `<div class="q">${head(f)}</div>`;
   const fu = f => `<div class="q" data-id="${esc(f.id||"")}">${head(f)}${f.handledAt ? `<small class="ok">Handled by ${esc(f.handledBy || "the team")}, ${esc(dayClock(f.handledAt))}${f.handledNote ? ". " + esc(f.handledNote) : ""}${canHandle ? ` <button class="cw-link" data-c="fbreopen">Reopen</button>` : ""}</small>` : canHandle ? `<button class="cw-link" data-c="fbdone">Mark as handled</button>` : ""}</div>`;
-  const latest = list.filter(f => f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this sailing" : "day " + fbDay;
+  const latest = list.filter(f => f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this cruise" : "day " + fbDay;
   const sail = LIVE() && !isDemo && S.sailings && S.sailings.length ? S.sailings : null;
-  const top = `<div class="rp-top"><span class="caps">${esc(TC.program.title || "This sailing")}</span><span class="caps rp-asof" data-keep></span>
+  const top = `<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
       <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
         <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
-  if (!st.n && !rl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}</div>`;
+  if (!st.n && !rl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
+    ${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
   return `<div class="rp">${top}
     <h1>${st.n ? `Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em>` : `Guests on <em>${scope}</em>`}</h1>
     <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${st.n ? Math.round(st.happy*100) + "% gave 4 or 5 stars." : ""}${trend} ${open.length ? open.length + (open.length===1 ? " low rating is" : " low ratings are") + " waiting for follow up." : lows.length ? "Every low rating has been handled." : "No low ratings."}</p>
@@ -329,7 +375,67 @@ function kpiHTML(){
       <section><h2 class="h2">Day by <em>day</em></h2>${dn.map((n, k) => { const v = st.byDay[n], d = days[n-1], dl = k ? dAvg(n) - dAvg(dn[k-1]) : 0; return bar(`Day ${n}${d ? ", " + d.port : ""}`, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${k && Math.abs(dl) >= .05 ? (dl > 0 ? "up " : "down ") + Math.abs(dl).toFixed(1) : v.n}</small>`, `Day ${n}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`); }).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
       <section><h2 class="h2">Follow <em>up</em></h2>${lows.length ? open.map(fu).join("") + handled.map(fu).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars.</p>`}</section></div>
     <section><h2 class="h2">Latest <em>comments</em></h2>${latest.length ? `<div class="rp-quotes"><div>${latest.slice(0,half).map(q).join("")}</div><div>${latest.slice(half).map(q).join("")}</div></div>` : `<p class="cw-hint">No written comments yet.</p>`}</section>
-    ${sail ? `<section><h2 class="h2">Sailing by <em>sailing</em></h2><table class="mx sail"><thead><tr><th>Sailing</th><th>Ratings</th><th>Average</th><th>Satisfaction</th><th>Recommend</th></tr></thead><tbody>${sail.map(x => `<tr><th>${esc(sailName(x))}<small>${sailStart(x) ? new Date(sailStart(x) + "T12:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}) : ""}</small></th><td data-l="Ratings">${x.n}</td><td data-l="Average">${x.n ? x.avg.toFixed(1) : "n/a"}</td><td data-l="Satisfied">${x.n ? Math.round(x.happy / x.n * 100) + "%" : "n/a"}</td><td data-l="Recommend">${x.rn ? signed(Math.round((x.promoters - x.detractors) / x.rn * 100)) : "n/a"}</td></tr>`).join("")}</tbody></table>${sail.length < 2 ? `<p class="cw-hint">Every sailing adds a line here. The trend starts with your second sailing.</p>` : ""}</section>` : ""}</div>`;
+    ${sail ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;
+}
+/* Cruise by cruise: every cruise on one line, in the order they sailed, each with its change against the cruise before.
+   The open cruise is marked. A click on another line opens that cruise. */
+function compareHTML(all){
+  const list = all.filter(x => x.kind !== "unknown" || x.n || x.rn); if (!list.length) return "";
+  const usage = list.some(x => x.devices !== undefined), nps = x => (x.rn ? Math.round((x.promoters - x.detractors) / x.rn * 100) : null), sat = x => (x.n ? Math.round(x.happy / x.n * 100) : null), avg = x => (x.n ? x.avg : null);
+  const step = (v, pv, digits, unit) => (v === null || pv === null || pv === undefined || Math.abs(v - pv) < (digits ? .05 : .5) ? "" : `<small class="${v > pv ? "up" : "dn"}">${v > pv ? "up" : "down"} ${Math.abs(v - pv).toFixed(digits)}${unit}</small>`);
+  let prev = null;
+  const rows = list.map(x => { const p = prev, name = x.sid === SID() && !x.title ? P().title : x.name || x.title || x.sid, sub = x.name && x.title ? x.title + ", " : ""; if (x.n || x.rn) prev = x;
+    return `<tr class="${x.sid === SID() ? "cur" : ""}"><th>${x.sid === SID() || x.kind === "unknown" ? esc(name) : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">${esc(name)}</button>`}<small>${esc(sub)}${esc(x.a ? rangeText(x) : "")}${x.sid === S.live ? ", guests see it now" : ""}</small></th>
+      <td data-l="Ratings">${x.n}${x.guests && x.n ? `<small>${(x.n / x.guests).toFixed(1)} per guest</small>` : ""}</td>
+      <td data-l="Average">${x.n ? x.avg.toFixed(1) : "n/a"}${step(avg(x), p && avg(p), 1, "")}</td>
+      <td data-l="Satisfied">${x.n ? sat(x) + "%" : "n/a"}${step(sat(x), p && sat(p), 0, " points")}</td>
+      <td data-l="Recommend">${x.rn ? signed(nps(x)) : "n/a"}${step(nps(x), p && nps(p), 0, " points")}</td>
+      <td data-l="Low ratings">${x.low}${x.low ? `<small>${x.handled} handled</small>` : ""}</td>
+      ${usage ? `<td data-l="Devices">${x.devices ?? 0}${x.guests && x.devices ? `<small>${((x.devices || 0) / x.guests).toFixed(1)} per guest</small>` : ""}</td><td data-l="Opens">${x.opens ?? 0}</td>` : ""}</tr>`; }).join("");
+  return `<section><h2 class="h2">Cruise by <em>cruise</em></h2><table class="mx sail ${usage ? "wide" : ""}"><thead><tr><th>Cruise</th><th>Ratings</th><th>Average</th><th>Satisfied</th><th>Recommend</th><th>Low ratings</th>${usage ? "<th>Devices</th><th>Opens</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
+    ${list.length < 2 ? `<p class="cw-hint">Every cruise adds a line here. The comparison starts with your second cruise.</p>` : `<p class="cw-hint">Up and down compare each cruise with the one before it. A cruise counts from its start.</p>`}</section>`;
+}
+/* ---------- Official reports. The server makes the PDF, gives it a number and takes two fingerprints (SHA-256): one of the
+   data and one of the file. Both go into the register. A file that was changed afterwards no longer matches. ---------- */
+async function loadReports(){
+  const sid = SID();
+  try { const r = await TC.api("GET", "reports?sid=" + encodeURIComponent(sid)); if (SID() !== sid) return; S.reports = r.reports; } catch(e){ if (e.status === 401) return signedOut(); S.reports = S.reports || []; }
+  if (section === "feedback" || section === "insights") renderMain();
+}
+function reportsHTML(kind){
+  if (!LIVE()) return ""; const c = cruiseOf(S.cur); if (!c || c.kind === "draft") return "";
+  if (!S.reports){ loadReports(); }
+  const list = (S.reports || []).filter(r => r.kind === kind), what = kind === "insights" ? "guest insights" : "guest feedback";
+  return `<section class="rp-official"><h2 class="h2">Official <em>report</em></h2>
+    <p class="body">A PDF of the ${what} of this cruise, for the record. Every report gets a number and a fingerprint (SHA-256) and is entered in the register. If a single character of the file is changed later, the check says so.</p>
+    <div class="acts"><button class="cw-btn" data-c="repmake" data-kind="${kind}">Make the official report</button><button class="cw-btn out" data-c="repcheck">Check a report</button><input type="file" id="repFile" accept="application/pdf,.pdf" hidden></div>
+    ${!S.reports ? `<p class="cw-hint">Loading the register</p>` : list.length ? `<table class="mx reg"><thead><tr><th>Report</th><th>Issued</th><th>By</th><th>Fingerprint of the file</th><th><span class="vh">Download</span></th></tr></thead><tbody>${list.map(r => `<tr>
+      <th>${esc(r.number)}</th><td data-l="Issued">${esc(dayClock(r.at))}</td><td data-l="By">${esc(r.by)}</td><td data-l="Fingerprint" class="fp" title="${esc(r.fileHash)}">${esc(r.fileHash.slice(0, 16))}</td>
+      <td class="r"><button class="cw-link" data-c="repget" data-id="${esc(r.id)}" data-name="${esc(r.number)}" data-kind="${esc(r.kind)}">Download</button></td></tr>`).join("")}</tbody></table>` : `<p class="cw-hint">No official report of this kind for this cruise yet.</p>`}</section>`;
+}
+const repName = (number, kind) => `${number} ${kind === "insights" ? "Guest insights" : "Guest feedback"} report.pdf`;
+async function repFile(id, number, kind){
+  const r = await fetch("/api/reports/" + encodeURIComponent(id) + "/file", {credentials:"same-origin", cache:"no-store", headers:{"x-tc":"1"}});
+  if (r.status === 401){ signedOut(); return; } if (!r.ok) throw new Error("The report could not be downloaded. Please try again.");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = repName(number, kind); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+}
+async function repMake(b){
+  if (b.disabled) return; const kind = b.dataset.kind === "insights" ? "insights" : "feedback", was = b.textContent; b.disabled = true; b.textContent = "Making the report";
+  try { const r = await TC.api("POST", "reports", {sid:SID(), kind}); S.reports = [r.report, ...(S.reports || [])]; renderMain(); await repFile(r.report.id, r.report.number, kind); toast(`Report ${r.report.number} is in the register and on its way to your downloads.`); }
+  catch(e){ if (e.status === 401) return signedOut(); toast(e.message); }
+  if (b.isConnected){ b.disabled = false; b.textContent = was; }
+}
+/* Is this PDF a report that was issued here, unchanged? Its fingerprint is taken in the browser and looked up in the register. The file itself is not sent anywhere. */
+async function repCheck(file){
+  try {
+    const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))].map(x => x.toString(16).padStart(2, "0")).join("");
+    const r = await TC.api("POST", "reports/check", {hash:hex}), m = r.match;
+    TC.sheet("Check a report", m ? `<div><h2 id="dlgTitle">This report is <em>genuine</em></h2><p class="lede">The file is exactly the one that was issued. Nothing in it was changed.</p></div>
+        <dl class="kv"><div><dt class="caps">Report</dt><dd>${esc(m.number)}</dd></div><div><dt class="caps">Kind</dt><dd>${m.kind === "insights" ? "Guest insights" : "Guest feedback"}</dd></div><div><dt class="caps">Cruise</dt><dd>${esc(m.cruise)}</dd></div><div><dt class="caps">Issued</dt><dd>${esc(dayClock(m.at))} by ${esc(m.by)}</dd></div></dl>
+        <p class="cw-fp"><span class="caps">Fingerprint of the file (SHA-256)</span>${esc(hex.slice(0, 32))}<br>${esc(hex.slice(32))}</p><button class="btn out" data-act="close">Close</button>`
+      : `<div><h2 id="dlgTitle">Not in the <em>register</em></h2><p class="lede">No report with this fingerprint was issued here. Either the file was changed after it was made, or it is not one of our official reports.</p></div>
+        <p class="cw-fp"><span class="caps">Fingerprint of this file (SHA-256)</span>${esc(hex.slice(0, 32))}<br>${esc(hex.slice(32))}</p><button class="btn out" data-act="close">Close</button>`);
+  } catch(e){ if (e.status === 401) return signedOut(); toast(e.message || "The file could not be read."); }
 }
 function fbCsv(){
   const d = fbData(), all = d.all || [], /* Guests write the comments. A comment that starts like a spreadsheet formula (= + - @) gets a leading apostrophe, so Excel shows it as text and never runs it. */
@@ -492,39 +598,77 @@ async function send(text){
 
 /* ---------- the live site: the server keeps the program, the shared draft, the team and the ratings ---------- */
 const LIVE = () => TC.store.api === true;
-const S = {ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false, ai:false, pulse:null, loadedAt:0, cityBusy:"", cityFound:null, cityRev:0};
+const S = {cur:"", live:"", cruises:[], base:null, reports:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false, ai:false, pulse:null, loadedAt:0, cityBusy:"", cityFound:null, cityRev:0};
 const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
 /* The same program with its fields always in the same order, so "is anything different" never trips over formatting. */
-const canon = p => JSON.stringify({title:str(p.title,120), start:p.start||null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
+const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
   events:(d.events||[]).map(e => ({id:e.id, t:e.t||"", e:e.e||"", title:e.title||"", venue:e.venue||"", cat:e.cat||"ship", note:e.note||""}))}))});
 
-async function loadWorkspace(first, force){
-  const r = await TC.api("GET", "workspace?sid=" + encodeURIComponent(TC.sidOf(TC.program))), prevVer = S.ver, prevOpen = S.open;
+/* From when to when a cruise runs, as text that compares the way the moments do (the same rule as server/cruises.mjs). */
+const z2 = v => String(v).padStart(2, "0"), isoOf = d => d.getFullYear() + "-" + z2(d.getMonth()+1) + "-" + z2(d.getDate());
+const spanOf = p => (p && ISO.test(p.start || "") ? {a:p.start + "T" + (normTime(p.from) || "00:00"), b:isoOf(TC.dateFor(p, Math.max(1, (p.days || []).length) - 1)) + "T" + (normTime(p.until) || "23:59")} : {a:"", b:"9999"});
+const dayText = (iso, o) => new Date(iso.slice(0, 10) + "T12:00").toLocaleDateString("en-US", o || {month:"short", day:"numeric", year:"numeric"});
+const whenText = (iso, hm) => dayText(iso, {weekday:"short", month:"short", day:"numeric", year:"numeric"}) + (hm ? ", " + fmt(hm) : "");
+const rangeText = c => (c.a ? `${dayText(c.a)}${c.a.slice(11) !== "00:00" ? ", " + fmt(c.a.slice(11)) : ""} to ${dayText(c.b)}${c.b.slice(11) !== "23:59" ? ", " + fmt(c.b.slice(11)) : ""}` : "no dates yet");
+const STATE = {running:"Running", coming:"Coming", ended:"Ended"};
+const cruiseLabel = c => c.name || c.title || "New cruise";
+/* Which cruise guests see for a given list and moment: the same rule as the server (server/cruises.mjs). */
+const pick = (list, now) => { const by = (f, dir) => (x, y) => (f(x) === f(y) ? (x.sid < y.sid ? -1 : 1) : (f(x) < f(y) ? -dir : dir));
+  return list.filter(x => x.a <= now && now <= x.b).sort(by(x => x.a, -1))[0] || list.filter(x => x.a > now).sort(by(x => x.a, 1))[0] || list.filter(x => x.b < now).sort(by(x => x.b, -1))[0] || null; };
+/* Which cruise guests see once the open draft is published. New dates can move a cruise in front of guests, or away from them. */
+const liveAfter = () => { if (!S.now) return S.live; const hit = pick([...S.cruises.filter(c => c.kind !== "draft" && c.sid !== S.cur).map(c => ({sid:c.sid, a:c.a, b:c.b})), {sid:S.cur, ...spanOf(draft)}], S.now); return hit ? hit.sid : ""; };
+/* Which cruise was open last time on this device. */
+const pref = () => { try { return sessionStorage.getItem("tc-cruise") || ""; } catch(e){ return ""; } };
+const cruiseOf = sid => (S.cruises || []).find(c => c.sid === sid) || null;
+async function loadWorkspace(first, force, want){
+  const asked = want || S.cur || pref(), r = await TC.api("GET", "workspace?cruise=" + encodeURIComponent(asked)), prevVer = S.ver, prevOpen = S.open, moved = r.cruise !== S.cur;
   TC.store.user = r.user; TC.role = r.user.role;
   if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
-  Object.assign(S, {ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, loadedAt:Date.now()});
-  if (r.program && (first || r.ver !== prevVer)) TC.setProgram(r.program, r.ver);
+  Object.assign(S, {cur:r.cruise || "", live:r.live || "", cruises:Array.isArray(r.cruises) ? r.cruises : [], base:r.program || null, ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, now:typeof r.now === "string" ? r.now : "", loadedAt:Date.now()});
+  try { sessionStorage.setItem("tc-cruise", S.cur); } catch(e){}
+  /* The guest side of this device follows the same rule as every phone: if the open cruise is the one guests see, its newest version is handed over. */
+  if (r.program && r.ver > 0 && r.cruise === r.live) TC.offer(r.program, r.cruise, r.ver);
   const sd = r.draft || {}, theirs = sd.draft && Array.isArray(sd.draft.days) && sd.draft.days.length ? sd.draft : null;
-  if (first || force || sd.ver > S.draftVer){
-    if (!first && theirs && sd.by && sd.by !== who()) toast(`${sd.by} changed the draft. You now see their version.`);
-    draft = theirs || clone(TC.program); S.draftVer = sd.ver || 0; S.draftBy = theirs ? sd.by || "" : ""; S.draftAt = theirs ? sd.at || null : null;
+  if (first || force || moved || sd.ver > S.draftVer){
+    if (!first && !moved && theirs && sd.by && sd.by !== who()) toast(`${sd.by} changed the draft. You now see their version.`);
+    draft = theirs || clone(S.base || TC.program); S.draftVer = sd.ver || 0; S.draftBy = theirs ? sd.by || "" : ""; S.draftAt = theirs ? sd.at || null : null;
+    if (moved){ dsel = Math.max(0, dayNow(draft)); history = []; S.fb = S.ins = S.reports = null; fbDay = "all"; S.example = S.insExample = false; }
   }
-  if (!first && r.ver !== prevVer && r.publishedBy && r.publishedBy !== who()) toast(`${r.publishedBy} published a new version. Guests see it now.`);
+  if (!first && !moved && r.ver !== prevVer && r.publishedBy && r.publishedBy !== who()) toast(`${r.publishedBy} published a new version of this cruise.`);
   if (!first && r.openFollowUps > prevOpen) toast("A new low rating needs follow up.");
+}
+/* Another cruise is opened: what was typed a moment ago is saved first, then everything on screen belongs to that cruise. */
+async function openCruise(sid, where){
+  if (sid === S.cur && !where) return;
+  if (saveT){ clearTimeout(saveT); saveT = null; await pushDraft(); }
+  /* The open cruise changes only when the server has answered, so the numbers of one cruise never stand under the name of another. */
+  try { await loadWorkspace(false, true, sid); } catch(e){ if (e.status === 401) return signedOut(); renderHead(); return toast("That cruise could not be opened. Check the connection."); }
+  if (where) section = where;
+  if (!me().sections.includes(section)) section = me().sections[0];
+  renderHead(); renderMain(null, true);
+}
+/* A new cruise starts as a draft with one empty day. It gets a short name of its own that never changes, so its ratings always find it. */
+function newCruise(){
+  const sid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  draft = {sid, title:"", name:"", start:null, from:"", until:"", guests:null, days:[blankDay()]};
+  Object.assign(S, {cur:sid, base:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, fb:null, ins:null, reports:null});
+  S.cruises = [...S.cruises, {sid, name:"", title:"", start:null, from:"", until:"", guests:null, ports:[""], ver:0, kind:"draft", a:"", b:"9999", state:"coming", draft:true}];
+  try { sessionStorage.setItem("tc-cruise", sid); } catch(e){}
+  dsel = 0; history = []; section = "settings"; changed(true, "#sfTitle", true); toast("New cruise. Give it a name and its dates, then build the program.");
 }
 let saving = false, saveAgain = false;
 async function pushDraft(){
   if (saving){ saveAgain = true; return; } saving = true;
-  try { const r = await TC.api("PUT", "draft", {draft: dirty() ? draft : null, ver:S.draftVer}); S.draftVer = r.ver; S.draftBy = dirty() ? who() : ""; S.draftAt = dirty() ? Date.now() : null; }
+  try { const r = await TC.api("PUT", "draft", {sid:S.cur, draft: dirty() ? draft : null, ver:S.draftVer}); S.draftVer = r.ver; S.draftBy = dirty() ? who() : ""; S.draftAt = dirty() ? Date.now() : null; }
   catch(e){ if (e.status === 409){ try { await loadWorkspace(false, true); renderMain(); } catch(x){} } else if (e.status === 401) return signedOut(); else toast("The draft could not be saved. Check the connection."); }
   saving = false; if (saveAgain){ saveAgain = false; pushDraft(); } else renderHead();
 }
 /* Closing the tab or switching away within a second of the last keystroke: the change is sent right then, in a way the browser finishes even while the page goes away. */
 function flushDraft(){
   if (!saveT || !LIVE() || saving || !draft || !document.body.classList.contains("crewmode")) return;
-  clearTimeout(saveT); saveT = null; const body = JSON.stringify({draft: dirty() ? draft : null, ver:S.draftVer});
+  clearTimeout(saveT); saveT = null; const body = JSON.stringify({sid:S.cur, draft: dirty() ? draft : null, ver:S.draftVer});
   if (body.length > 60000){ pushDraft(); return; }      /* too large for that way of sending: the normal save runs instead */
   saving = true;
   fetch("/api/draft", {method:"PUT", credentials:"same-origin", keepalive:true, headers:{"content-type":"application/json", "x-tc":"1"}, body})
@@ -534,7 +678,7 @@ function flushDraft(){
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushDraft(); }); addEventListener("pagehide", flushDraft);
 function signedOut(){ saving = false; toast("You were signed out. Please sign in again."); TC.exit(); location.hash = "#crew"; }
 async function loadFeedback(){
-  try { const [f, s] = await Promise.all([TC.api("GET", "feedback?sid=" + encodeURIComponent(TC.sidOf(TC.program))), TC.api("GET", "sailings")]); S.fb = f.feedback; S.sailings = s.sailings; }
+  try { const [f, s] = await Promise.all([TC.api("GET", "feedback?sid=" + encodeURIComponent(SID())), TC.api("GET", "sailings")]); if (f.sid && f.sid !== SID()) return; S.fb = f.feedback; S.sailings = s.sailings; }
   catch(e){ if (e.status === 401) return signedOut(); S.fb = S.fb || []; toast("Guest feedback could not be loaded."); }
   renderHead(); if (section === "feedback") renderMain();
 }
@@ -551,7 +695,9 @@ setInterval(async () => {
   try {
     const p = await TC.api("GET", "pulse"), mark = String(p.s || ""), same = S.pulse === null || mark === S.pulse; S.pulse = mark;      /* the workspace notes the mark each time it loads */
     if (same && !(p.low > 0) && !(p.n > 0 && Date.now() - S.loadedAt > 15 * 60000)) return;
-    const before = draft ? canon(draft) : ""; await loadWorkspace(false); renderHead(); if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); }
+    const before = draft ? canon(draft) : "", was = S.cur; await loadWorkspace(false); renderHead();
+    if (S.cur !== was){ toast("The cruise you had open is no longer on the list."); if (!me().sections.includes(section)) section = me().sections[0]; renderMain(null, true); return; }
+    if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); if (section === "settings") renderMain(); }
   catch(e){ if (e.status === 401) signedOut(); }
 }, 45000);
 
@@ -559,7 +705,10 @@ setInterval(async () => {
 function checks(p){
   const out = [], sh = TC.ship(), today = new Date(sh.y, sh.mo-1, sh.d);
   if (!p.start) out.push({t:"No first day is set, so the app runs in demo mode.", s:"settings"});
-  else if (TC.dateFor(p, p.days.length - 1) < today) out.push({t:"This sailing has already ended. Time to load the next one?", s:"settings"});
+  else if (TC.dateFor(p, p.days.length - 1) < today) out.push({t:"This cruise has already ended.", s:"settings"});
+  if (LIVE() && p.start){ const w = spanOf(p);
+    if (w.b <= w.a) out.push({t:"This cruise would end before it starts. Check the start and end times.", s:"settings"});
+    for (const c of S.cruises) if (c.sid !== S.cur && c.kind !== "draft" && c.a && c.a < w.b && w.a < c.b) out.push({t:`The dates overlap with ${c.name || c.title || "another cruise"} (${rangeText(c)}). While both run, guests see the one that started later.`, s:"settings"}); }
   p.days.forEach((d, i) => { const L = `Day ${i+1}, ${d.port || "no port"}`, seen = new Set();
     if (!d.events.length) out.push({t:`${L}: no events yet.`, d:i});
     if (d.depart && !d.aboard) out.push({t:`${L}: no all aboard time.`, d:i});
@@ -572,7 +721,10 @@ function checks(p){
 function changes(a, b){
   const out = [], n = Math.max(a.days.length, b.days.length);
   if ((a.title||"") !== (b.title||"")) out.push("Cruise name changed");
-  if ((a.start||"") !== (b.start||"")) out.push("First day of the sailing changed");
+  if ((a.start||"") !== (b.start||"")) out.push("First day of the cruise changed");
+  if ((a.from||"") !== (b.from||"")) out.push(`The cruise now starts at ${b.from ? fmt(b.from) : "the beginning of its first day"}`);
+  if ((a.until||"") !== (b.until||"")) out.push(`The cruise now ends at ${b.until ? fmt(b.until) : "the end of its last day"}`);
+  if ((a.name||"") !== (b.name||"")) out.push("Internal name changed (guests never see it)");
   for (let i = 0; i < n; i++){ const x = a.days[i], y = b.days[i], L = `Day ${i+1}`;
     if (!x){ out.push(`${L} added: ${y.port || "no port"}, ${y.events.length} events`); continue; }
     if (!y){ out.push(`${L} removed: ${x.port}`); continue; }
@@ -593,8 +745,13 @@ function changes(a, b){
 const lis = (a, max) => a.slice(0, max).map(x => `<li>${esc(x)}</li>`).join("") + (a.length > max ? `<li class="more">and ${a.length - max} more</li>` : "");
 function publishSheet(note){
   tidy(); const bad = validate(); if (bad){ renderMain(); toast(bad + " Fix it, then publish."); return; }
-  const ch = changes(TC.program, draft), warn = checks(draft);
-  TC.sheet("Publish", `<div><h2 id="dlgTitle">Publish to <em>guests?</em></h2><p class="lede">${LIVE() ? "Every guest phone shows the new program within a minute." : "Guests see the new program right away."}</p></div>
+  const ch = fresh() ? [`New cruise: ${draft.days.length} ${draft.days.length === 1 ? "day" : "days"}, ${draft.days.reduce((k, d) => k + d.events.length, 0)} events`] : changes(P(), draft), warn = checks(draft), was = S.cur === S.live, after = LIVE() ? liveAfter() : "", on = !LIVE() || after === S.cur, over = !!S.now && spanOf(draft).b < S.now;
+  TC.sheet("Publish", `<div>${LIVE() && S.cruises.length > 1 ? `<span class="caps">${esc(draft.name || draft.title || "New cruise")}</span>` : ""}<h2 id="dlgTitle">Publish to <em>guests?</em></h2><p class="lede">${!LIVE() ? "Guests see the new program right away."
+      : on && was ? "Guests see this cruise now. Every guest phone shows the new program within a minute."
+      : on ? "With these dates guests see this cruise as soon as you publish. Every guest phone changes over within a minute."
+      : was ? `With these dates guests no longer see this cruise. They see ${esc(cruiseLabel(cruiseOf(after) || {}))} instead.`
+      : over ? "This cruise is over. Guests see it only while no other cruise is running or coming."
+      : `Guests do not see this cruise yet. It shows when its time comes${draft.start ? ": " + esc(whenText(draft.start, draft.from || "00:00")) : ""}.`}</p></div>
     ${note ? `<p class="cw-flag">${esc(note)}</p>` : ""}
     <div><span class="caps">What changes for guests (${ch.length})</span><ul class="cw-list">${lis(ch, 10) || "<li>Nothing guests can see.</li>"}</ul></div>
     ${warn.length ? `<div><span class="caps">Worth a look first (${warn.length})</span><ul class="cw-list warn">${lis(warn.map(w => w.t), 8)}</ul></div>` : `<p class="cw-ok">All checks passed.</p>`}
@@ -603,11 +760,11 @@ function publishSheet(note){
 }
 async function publishGo(b){
   if (b.disabled) return; b.disabled = true; b.textContent = "Publishing";
-  const ch = changes(TC.program, draft), summary = ch.length ? ch.slice(0, 3).join("; ") + (ch.length > 3 ? `; and ${ch.length - 3} more` : "") : "Published with no visible changes";
+  const ch = fresh() ? ["New cruise"] : changes(P(), draft), summary = ch.length ? ch.slice(0, 3).join("; ") + (ch.length > 3 ? `; and ${ch.length - 3} more` : "") : "Published with no visible changes";
   try {
-    if (LIVE()){ clearTimeout(saveT); saveT = null; const r = await TC.api("PUT", "program", {program:draft, base:S.ver, summary}); TC.setProgram(r.program, r.ver); await loadWorkspace(true); }
+    if (LIVE()){ clearTimeout(saveT); saveT = null; draft.sid = S.cur; const r = await TC.api("PUT", "program", {program:draft, base:S.ver, summary}); await loadWorkspace(true); S.sailings = null; }
     else { TC.publish(draft); try { localStorage.removeItem(DKEY); } catch(e){} }
-    TC.closeSheet(); TC.buzz([14,50,22]); renderAll(); toast(LIVE() ? "Published. Every guest phone updates within a minute." : TC.store.db ? "Published. Guests see it now." : "Published on this device.");
+    TC.closeSheet(); TC.buzz([14,50,22]); renderAll(); toast(!LIVE() ? (TC.store.db ? "Published. Guests see it now." : "Published on this device.") : S.cur === S.live ? "Published. Every guest phone updates within a minute." : (cruiseOf(S.cur) || {}).state === "ended" ? "Published. This cruise is over, so guests see another one." : "Published. Guests see this cruise when its time comes.");
   } catch(e){
     if (e.status === 409){ const mine = draft; try { await loadWorkspace(true); } catch(x){} draft = mine; renderAll(); publishSheet(`${(e.body && e.body.by) || "A colleague"} published another version ${dayClock(e.body && e.body.at)} while you were editing. The list below now compares your draft with that version. Check it again before you publish.`); }
     else if (e.status === 401){ TC.closeSheet(); signedOut(); }
@@ -620,10 +777,10 @@ function alerts(){
   const out = [], ed = me().edit;
   if (ed && dirty()) out.push({t:"There are changes guests cannot see yet.", sub:(S.draftBy ? `Last change by ${S.draftBy}, ${dayClock(S.draftAt)}. ` : "") + "Publish when the draft is right.", c:"publish", go:"Review and publish"});
   if (ed) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
-  const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars and nobody has marked it as handled.", c:"nav", s:"feedback", go:"Open KPIs"});
+  const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars and nobody has marked it as handled.", c:S.cur === S.live ? "nav" : "golive", s:"feedback", go:"Open KPIs"});
   return out;
 }
-const ACT = {ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {cruise_removed:"took a cruise off the list", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -705,14 +862,14 @@ const ITIPS = {
   home:"Devices that opened the app from the home screen icon. These guests installed it.",
   yhc:"How many times guests tapped the button that opens Your Health Companion."};
 async function loadInsights(){
-  try { S.ins = await TC.api("GET", "insights?sid=" + encodeURIComponent(TC.sidOf(TC.program))); }
+  try { const r = await TC.api("GET", "insights?sid=" + encodeURIComponent(SID())); if (r.sid && r.sid !== SID()) return; S.ins = r; }
   catch(e){ if (e.status === 401) return signedOut(); S.ins = S.ins || {totals:{total:0}}; toast(e.message); }
   if (section === "insights") renderMain();
 }
 function demoInsights(){
-  const days = TC.program.days, ev = days.flatMap(d => d.events).filter(e => e.cat === "show" || e.cat === "act").slice(0, 8), n = [41, 33, 29, 22, 18, 14, 11, 9];
+  const days = P().days, ev = days.flatMap(d => d.events).filter(e => e.cat === "show" || e.cat === "act").slice(0, 8), n = [41, 33, 29, 22, 18, 14, 11, 9];
   return {totals:{total:900, opens:312, devices:47, installed:29, yhc:23, yhcDevices:17, larger:11},
-    days:days.slice(0, 3).map((d, i) => ({d:TC.dateFor(TC.program, i).toLocaleDateString("en-CA"), opens:[88, 121, 103][i], devices:[38, 45, 41][i]})),
+    days:days.slice(0, 3).map((d, i) => ({d:TC.dateFor(P(), i).toLocaleDateString("en-CA"), opens:[88, 121, 103][i], devices:[38, 45, 41][i]})),
     tabs:[{name:"route", n:96, devices:39}, {name:"feedback", n:58, devices:27}, {name:"health", n:44, devices:25}, {name:"program", n:71, devices:36}],
     events:ev.map((e, i) => ({name:e.title, n:n[i], devices:Math.round(n[i] * .8)})), viewed:[{ref:"2", n:64}, {ref:"3", n:52}, {ref:"4", n:31}, {ref:"1", n:22}],
     cities:days.slice(0, 6).map((d, i) => ({name:d.port, n:[48, 39, 35, 27, 19, 12][i], devices:[31, 27, 24, 20, 15, 10][i]})),
@@ -723,9 +880,9 @@ function demoInsights(){
 function insightsHTML(){
   if (!LIVE()) return `<div class="rp"><span class="caps">Insights</span><h1>Guest <em>insights</em></h1><p class="rp-lede">On the live site this page shows what guests open and tap. The preview has no guests, so there is nothing to count here.</p></div>`;
   if (!S.ins){ loadInsights(); return `<div class="rp"><p class="cw-hint">Loading guest activity</p></div>`; }
-  const isDemo = !S.ins.totals.total && S.insExample, d = isDemo ? demoInsights() : S.ins, t = d.totals, g = TC.program.guests, days = TC.program.days;
-  const top = `<div class="rp-top"><span class="caps">${esc(TC.program.title || "This sailing")}</span><span class="caps">No names, no staterooms, no location</span></div>`;
-  if (!t.total) return `<div class="rp">${top}<h1>No guest activity <em>yet</em></h1><p class="rp-lede">Counting starts with the first guest who opens the app. Devices where the team has signed in are not counted.</p><div class="acts"><button class="cw-btn out" data-c="insexample">See this page with example numbers</button></div></div>`;
+  const isDemo = !S.ins.totals.total && S.insExample, d = isDemo ? demoInsights() : S.ins, t = d.totals, g = P().guests, days = P().days;
+  const top = `<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps">No names, no staterooms, no location</span></div>`;
+  if (!t.total) return `<div class="rp">${top}<h1>No guest activity <em>yet</em></h1><p class="rp-lede">Counting starts with the first guest who opens the app. Devices where the team has signed in are not counted.</p><div class="acts"><button class="cw-btn out" data-c="insexample">See this page with example numbers</button></div>${reportsHTML("insights")}</div>`;
   const SEC = {program:"Program", route:"Itinerary", feedback:"Feedback", health:"Health"}, tabs = Object.fromEntries(d.tabs.map(x => [x.name, x])), sec = Object.keys(SEC).map(k => ({k, n:(tabs[k] ? tabs[k].n : 0) + (k === "program" ? t.opens : 0), dv:tabs[k] ? tabs[k].devices : k === "program" ? t.devices : 0})).sort((a, b) => b.n - a.n);
   const mx = a => Math.max(1, ...a), hr = Array.from({length:24}, (_, h) => (d.hours.find(x => x.h === h) || {n:0}).n), peak = hr.indexOf(Math.max(...hr)), hl = h => ((h % 12) || 12) + (h < 12 ? " AM" : " PM");
   const inst = d.install, got = Math.max(inst.accepted || 0, inst.installed || 0, t.installed || 0), fun = [["Saw the pop-up", inst.shown || 0], ["Tapped Add to my phone", inst.tap || 0], ["Opened it from the home screen", got], ["Chose Not now", inst.later || 0]];
@@ -749,7 +906,7 @@ function insightsHTML(){
       <section><h2 class="h2">Days guests <em>check</em></h2>${d.viewed.length ? d.viewed.slice(0, 8).map(x => BAR(`Day ${x.ref}${days[x.ref - 1] ? ", " + days[x.ref - 1].port : ""}`, x.n, d.viewed[0].n, `${x.n}`, `Day ${x.ref} was opened ${x.n} times`)).join("") : `<p class="cw-hint">Guests have only looked at the day they opened on.</p>`}</section>
       <section><h2 class="h2">Install <em>pop-up</em></h2>${fun.map(([l, v]) => BAR(l, v, mx(fun.map(f => f[1])), `${v}<small>dev.</small>`, `${l}: ${v} devices`)).join("")}</section>
       <section><h2 class="h2">Feedback <em>path</em></h2>${BAR("Opened the feedback page", fbk.opened, mx([fbk.opened, fbk.sent]), `${fbk.opened}<small>dev.</small>`, "")}${BAR("Sent a rating", fbk.sent, mx([fbk.opened, fbk.sent]), `${fbk.sent}<small>dev.</small>`, "")}</section>
-      <section><h2 class="h2">Phones and <em>laptops</em></h2>${BAR("Phone", d.forms.phone || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.phone || 0}`, "")}${BAR("Laptop", d.forms.laptop || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.laptop || 0}`, "")}${BAR("Switched to larger text", t.larger || 0, Math.max(1, t.devices), `${t.larger || 0}`, "Devices where the guest chose larger text")}</section></div></div>`;
+      <section><h2 class="h2">Phones and <em>laptops</em></h2>${BAR("Phone", d.forms.phone || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.phone || 0}`, "")}${BAR("Laptop", d.forms.laptop || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.laptop || 0}`, "")}${BAR("Switched to larger text", t.larger || 0, Math.max(1, t.devices), `${t.larger || 0}`, "Devices where the guest chose larger text")}</section></div>${isDemo ? "" : reportsHTML("insights")}</div>`;
 }
 /* ---------- share: the code and the link guests use to open the app ---------- */
 /* The address guests are given: the main address of the live site, also when the team works on another address of it. */
@@ -802,6 +959,15 @@ function onClick(ev){
   else if (c === "saveqr") saveQr();
   else if (c === "uadd" || c === "ureset" || c === "uoff" || c === "uon") userAction(b, c);
   else if (c === "urolego") roleGo(b);
+  else if (c === "opencruise") openCruise(b.dataset.sid);
+  else if (c === "repmake") repMake(b);
+  else if (c === "repcheck") $("#repFile").click();
+  else if (c === "repget"){ repFile(b.dataset.id, b.dataset.name, b.dataset.kind).catch(e => toast(e.message)); }
+  else if (c === "golive") openCruise(S.live, b.dataset.s || "feedback");
+  else if (c === "addcruise"){ if (!sure(b, "Click again to add a cruise")) return; if (saveT){ clearTimeout(saveT); saveT = null; pushDraft().then(newCruise); } else newCruise(); }
+  else if (c === "rmcruise"){ if (!sure(b, "Click again to take it off the list")) return; const gone = cruiseOf(S.cur); clearTimeout(saveT); saveT = null;
+    TC.api("DELETE", "cruises/" + encodeURIComponent(S.cur)).then(() => { S.cur = ""; S.sailings = null; try { sessionStorage.removeItem("tc-cruise"); } catch(e){} return loadWorkspace(false, true); })
+      .then(() => { renderAll(); toast(`${gone ? cruiseLabel(gone) : "The cruise"} is off the list.`); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "fbexample"){ S.example = !S.example; renderMain(null, true); }
   else if (c === "insexample"){ S.insExample = !S.insExample; renderMain(null, true); }
   else if (c === "fbprint"){ stampPrint(); window.print(); }
@@ -809,9 +975,14 @@ function onClick(ev){
   else if (c === "fbdone"){ const id = b.closest(".q").dataset.id; TC.sheet("Follow up", `<div><h2 id="dlgTitle">Mark as <em>handled</em></h2><p class="lede">Your name and the time are saved with it.</p></div><div class="field"><label class="caps" for="fuNote">What was done, in a few words</label><textarea id="fuNote" placeholder="For example: spoke with the guest, room serviced again"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn" data-c="fbsave" data-id="${esc(id)}">Save</button>`); }
   else if (c === "fbsave" || c === "fbreopen"){ if (c === "fbreopen" && !sure(b, "Click again to reopen")) return; const id = c === "fbsave" ? b.dataset.id : b.closest(".q").dataset.id, note = c === "fbsave" ? document.getElementById("fuNote").value : "";
     TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { const k = S.fb.findIndex(f => f.id === id); if (k >= 0) S.fb[k] = r.feedback; S.open = S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).length; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
-  else if (c === "discard"){ if (sure(b, "Click again")){ draft = clone(TC.program); history = []; try { localStorage.removeItem(DKEY); } catch(e){} if (LIVE()) pushDraft(); renderAll(); toast("Back to what guests see."); } }
-  else if (c === "blank"){ if (!sure(b, "Click again to empty your draft")) return; history.push(JSON.stringify(draft)); delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true, null, true); toast(LIVE() ? "Empty draft ready. Add the days and events of the new sailing." : "Empty draft ready. Add days, or drop your program on the page."); }
-  else if (c === "loadsample"){ if (!sure(b, "Click again to replace your draft")) return; history.push(JSON.stringify(draft)); draft = TC.sample(); dsel = 0; section = "program"; changed(true, null, true); toast("Sample program loaded into your draft."); }
+  else if (c === "discard"){ if (sure(b, "Click again")){
+      if (fresh()){ /* a cruise that was never published: without its draft it is gone */
+        clearTimeout(saveT); saveT = null; const gone = S.cur;
+        TC.api("PUT", "draft", {sid:gone, draft:null, ver:S.draftVer}).catch(() => {}).then(() => { S.cur = ""; try { sessionStorage.removeItem("tc-cruise"); } catch(e){} return loadWorkspace(false, true); }).then(() => { section = me().sections.includes("settings") ? "settings" : me().sections[0]; renderAll(); toast("The new cruise was discarded."); }, e => { if (e && e.status === 401) signedOut(); });
+        return; }
+      draft = clone(P()); history = []; try { localStorage.removeItem(DKEY); } catch(e){} if (LIVE()) pushDraft(); renderAll(); toast(LIVE() ? "Back to the published version." : "Back to what guests see."); } }
+  else if (c === "blank"){ if (!sure(b, "Click again to empty your draft")) return; history.push(JSON.stringify(draft)); if (!LIVE()) delete draft.sid; draft.days = [blankDay()]; dsel = 0; section = "program"; changed(true, null, true); toast(LIVE() ? "Empty draft ready. Add the days and events of this cruise." : "Empty draft ready. Add days, or drop your program on the page."); }
+  else if (c === "loadsample"){ if (!sure(b, "Click again to replace your draft")) return; history.push(JSON.stringify(draft)); draft = TC.sample(); if (LIVE()) draft.sid = S.cur; dsel = 0; section = "program"; changed(true, null, true); toast("Sample program loaded into your draft."); }
   else if (c === "export"){ tidy(); const bad = validate(); if (bad){ toast(bad + " Fix it, then save the file."); return; } const out = clone(draft); out.rev = Date.now();
     const txt = "/* Transcend Connect daily program. One sailing. The website shows the file named program.js. */\nwindow.TC_PROGRAM = " + JSON.stringify(out, null, 1) + ";\n";
     try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type:"text/javascript"})); a.download = "program.js"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Saved as program.js."); } catch(e){ toast("Saving files is blocked in this view."); } }
@@ -831,6 +1002,9 @@ function onInput(ev){
   const el = ev.target;
   if (el.id === "aiText"){ el.style.height = "auto"; el.style.height = Math.min(150, el.scrollHeight) + "px"; return; }
   if (el.isContentEditable && el.children.length) el.textContent = el.textContent;
+  /* Typing changes the page without drawing it again. The next drawing therefore compares field by field, so a field
+     that was typed in goes back to what the draft says (after Discard, say) instead of keeping what was typed. */
+  { const m = $("#cwMain"); if (m && m.contains(el)) m._h = null; }
   if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; changed(false); }
   else if (el.dataset.cf){ const own = ownCity(draft.days[dsel]), k = el.dataset.cf; if (!own) return;
     if (k === "lead") own.lead = str(el.textContent, 300);
@@ -838,7 +1012,7 @@ function onInput(ev){
     else own.see = el.value.split("\n").map(x => { const i = x.indexOf(":"); return i > 0 ? [str(x.slice(0, i), 80), str(x.slice(i + 1), 320)] : [str(x, 80), ""]; }).filter(x => x[0]).slice(0, 6);
     changed(false); }
   else if (el.dataset.f){ const r = el.closest(".er"), e = r && draft.days[dsel].events.find(x => x.id === r.dataset.id); if (e){ e[el.dataset.f] = valOf(el); changed(false); } }
-  else if (el.dataset.sf){ const k = el.dataset.sf; draft[k] = k === "guests" ? (el.value === "" ? null : Math.max(0, Math.round(+el.value) || 0)) : k === "start" ? (ISO.test(el.value) ? el.value : null) : el.value; changed(false); }
+  else if (el.dataset.sf){ const k = el.dataset.sf; draft[k] = k === "guests" ? (el.value === "" ? null : Math.max(0, Math.round(+el.value) || 0)) : k === "start" ? (ISO.test(el.value) ? el.value : null) : k === "from" || k === "until" ? normTime(el.value) : el.value; changed(false); }
 }
 /* where the keyboard is going next, so a redraw can put it back */
 const sel = el => !el || !el.dataset ? null : el.dataset.df ? `[data-df="${el.dataset.df}"]` : el.dataset.f && el.closest(".er") ? `.er[data-id="${el.closest(".er").dataset.id}"] [data-f="${el.dataset.f}"]` : null;
@@ -851,15 +1025,17 @@ function openSailing(file){
   const r = new FileReader();
   r.onload = () => { try { let t = String(r.result).replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "").replace(/^\s*window\.TC_PROGRAM\s*=\s*/, "").replace(/;\s*$/, ""); const p = JSON.parse(t);
       if (!p || !Array.isArray(p.days) || !p.days.length) throw 0;
-      history.push(JSON.stringify(draft)); draft = {...(TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), start:ISO.test(p.start||"") ? p.start : null, guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
-      dsel = 0; section = "program"; changed(true, null, true); toast(`Sailing opened in your draft: ${draft.days.length} days. Publish when it is right.`);
-    } catch(e){ toast("That file is not a sailing file."); } };
+      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
+      dsel = 0; section = "program"; changed(true, null, true); toast(`Cruise file opened in your draft: ${draft.days.length} days. Publish when it is right.`);
+    } catch(e){ toast("That file is not a cruise file."); } };
   r.readAsText(file);
 }
 function onChange(ev){
   const el = ev.target;
   if (el.dataset.u === "role"){ roleSheet(el); return; }
   if (el.id === "sfFile"){ if (el.files[0]) openSailing(el.files[0]); el.value = ""; return; }
+  if (el.id === "repFile"){ if (el.files[0]) repCheck(el.files[0]); el.value = ""; return; }
+  if (el.dataset.c2 === "cruise"){ openCruise(el.value); return; }
   if (el.dataset.c2 === "fbday"){ fbDay = el.value; renderMain(); }
   else if (el.dataset.df === "img" || el.dataset.f === "t") renderMain(sel(document.activeElement) || sel(el));
 }
@@ -867,16 +1043,17 @@ function onChange(ev){
 TC.crewStart = async function(){
   if (!mounted){ mount(); mounted = true; document.getElementById("dlg").addEventListener("click", onClick); }
   if (LIVE()){
-    S.users = null; S.fb = null; S.ins = null; S.example = S.insExample = false;
-    const sid = TC.sidOf(TC.program), q = encodeURIComponent(sid), quiet = p => p.catch(() => null), can = k => me().sections.includes(k);
+    S.users = null; S.fb = null; S.ins = null; S.reports = null; S.sailings = null; S.cur = ""; S.example = S.insExample = false;
+    const quiet = p => p.catch(() => null), can = k => me().sections.includes(k), q = encodeURIComponent(pref());
+    /* The numbers are asked for at the same moment as the workspace, for the cruise that was open last time (none: the one guests see). */
     const extra = Promise.all([quiet(TC.api("GET", "feedback?sid=" + q)), quiet(TC.api("GET", "sailings")), can("team") ? quiet(TC.api("GET", "users")) : null, can("insights") ? quiet(TC.api("GET", "insights?sid=" + q)) : null]);
     try { await loadWorkspace(true); } catch(e){ if (e.status === 401 || e.status === 403){ TC.exit(); location.hash = ""; location.hash = "#crew"; return false; } draft = draft || clone(TC.program); toast("The server could not be reached. You see the last program this device has."); }
-    /* numbers of another sailing are never shown: those load when their page opens */
-    const take = ([f, s, u, i]) => { if (TC.sidOf(TC.program) === sid){ if (f && s && !S.fb){ S.fb = f.feedback; S.sailings = s.sailings; } if (i && !S.ins) S.ins = i; } if (u && !S.users) S.users = u.users; };
+    /* Numbers of another cruise are never shown: if the answer is about a different cruise than the one that is open, it is dropped and asked again when its page opens. */
+    const take = ([f, s, u, i]) => { if (f && !S.fb && f.sid === SID()) S.fb = f.feedback; if (s && !S.sailings) S.sailings = s.sailings; if (i && !S.ins && i.sid === SID()) S.ins = i; if (u && !S.users) S.users = u.users; };
     /* the workspace does not wait long for the pages behind the first one: what is late simply lands when it arrives */
     const first = me().sections.includes(section) ? section : me().sections[0], got = first === "program" ? await Promise.race([extra, new Promise(r => setTimeout(r, 300))]) : await extra;
     if (got) take(got); else extra.then(r => { take(r); if (draft && document.body.classList.contains("crewmode")){ renderHead(); if (section !== "program" && section !== "settings") renderMain(); } });
-  } else if (!draft){ draft = clone(TC.program); try { const s = JSON.parse(localStorage.getItem(DKEY)), d = s && s.draft; if (d && Array.isArray(d.days) && d.days.length && s.base === (+TC.program.rev || 0)) draft = d; } catch(e){} }
+  } else if (!draft){ draft = clone(TC.program); try { const s = JSON.parse(localStorage.getItem(DKEY)), d = s && s.draft; if (d && Array.isArray(d.days) && d.days.length && s.base === (+P().rev || 0)) draft = d; } catch(e){} }
   if (!me().sections.includes(section)) section = me().sections[0];
   msgs = []; chat = []; files = []; aiOpen = false; shownSec = null; mainJob = null;
   /* the photo of the first screen is fetched before the workspace is shown, so it is there from the first frame */

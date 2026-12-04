@@ -4,11 +4,13 @@
 // Guests' phones ask for the program all day and send ratings and usage counts. If every one of those reached the
 // database it would never sleep. So what guests read and send goes on this shelf (Netlify Blobs) instead:
 //
-//   current      the published program, as guests see it. Written at every publish.
 //   stamp        changes whenever the team changes something. An open workspace watches it.
 //   in/fb/<id>   a rating a guest sent, waiting to be moved into the database.
 //   in/ev/<id>   a batch of anonymous usage counts, waiting the same way.
 //   bad/...      something that could not be moved. Kept for a look, never retried.
+//   plan         the list of published cruises: which one, which version, from when to when.
+//   sail/<sid>   the program of one cruise, as guests get it.
+//   rep/<id>     the PDF of an official report, exactly as it was issued.
 //
 // The database is asked only when the team works: signing in, the workspace, publishing, KPIs, Insights.
 // That is also when the waiting ratings and counts are moved in.
@@ -23,8 +25,10 @@ function memory() {
     fail: null,                                    // tests set this to make the shelf break: (operation, key) => true to fail
     _m: m,
     check(op, key) { if (self.fail && self.fail(op, key)) throw new Error("shelf not reachable (" + op + ")"); },
-    async get(key, o = {}) { self.check("get", key); const v = m.get(key); return v === undefined ? null : o.type === "json" ? JSON.parse(v) : v; },
-    async set(key, value, o = {}) { self.check("set", key); if (o.onlyIfNew && m.has(key)) return { modified: false }; m.set(key, String(value)); return { modified: true }; },
+    async get(key, o = {}) { self.check("get", key); const v = m.get(key); return v === undefined ? null : o.type === "json" ? JSON.parse(v) : o.type === "arrayBuffer" ? (typeof v === "string" ? new TextEncoder().encode(v).buffer : v.slice(0)) : v; },
+    // Text is kept as text. A file (the PDF of an official report) is kept as the bytes it is.
+    async set(key, value, o = {}) { self.check("set", key); if (o.onlyIfNew && m.has(key)) return { modified: false };
+      m.set(key, value instanceof ArrayBuffer ? value.slice(0) : ArrayBuffer.isView(value) ? value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) : String(value)); return { modified: true }; },
     async setJSON(key, value, o = {}) { return self.set(key, JSON.stringify(value), o); },
     async delete(key) { self.check("delete", key); m.delete(key); },
     async list(o = {}) { self.check("list", o.prefix || ""); return { blobs: [...m.keys()].filter(k => !o.prefix || k.startsWith(o.prefix)).sort().map(key => ({ key })) }; },

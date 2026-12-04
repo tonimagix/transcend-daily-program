@@ -12,7 +12,9 @@
 // the program comes from the shelf, ratings and usage counts wait on the shelf until the team opens the workspace.
 import { q, one } from "../../server/db.mjs";
 import * as A from "../../server/auth.mjs";
+import { createHash } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
+import { clock, shipNow, toUtc, windowOf, choose, stateOf, builtin } from "../../server/cruises.mjs";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -60,7 +62,10 @@ function cleanProgram(p) {
   }));
   for (const d of days) { if (!d.port) return null; for (const e of d.events) if (!e.t || !e.title) return null; }
   const title = str(p.title, 120), start = ISO.test(p.start || "") ? p.start : null, g = Math.round(+p.guests);
-  return { sid: slug(p.sid) || slug((start || "sailing") + "-" + title) || "sailing", title, start,
+  // name: what the team calls this cruise among themselves, never shown to guests. from and until: the time it starts on
+  // its first day and the time it ends on its last day (ship time). Empty means the whole first and the whole last day.
+  return { sid: slug(p.sid) || slug((start || "sailing") + "-" + title) || "sailing", title, ...(str(p.name, 80) ? { name: str(p.name, 80) } : {}), start,
+    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), rev: Date.now(), days };
 }
 /* ---------- The AI that writes a city page. It runs through Netlify's AI Gateway, which gives this function its access by itself:
@@ -123,7 +128,11 @@ async function writeCity(port, country, titles) {
   }
   return {};
 }
-const latest = () => one(`SELECT ver, sid, program, published_name AS "by", published_at AS "at" FROM programs ORDER BY ver DESC LIMIT 1`);
+const latestOf = sid => one(`SELECT ver, sid, program, published_name AS "by", published_at AS "at" FROM programs WHERE sid = $1 ORDER BY ver DESC LIMIT 1`, [sid]);
+// Every cruise the team has published, the newest version of each, without the ones taken off the list.
+const published = () => q(`SELECT DISTINCT ON (sid) ver, sid, program, published_name AS "by", published_at AS "at" FROM programs
+                           WHERE sid NOT IN (SELECT sid FROM cruises_removed) ORDER BY sid, ver DESC`);
+const sha256 = v => createHash("sha256").update(typeof v === "string" ? v : Buffer.from(v.buffer ? v.buffer : v, v.byteOffset || 0, v.byteLength)).digest("hex");
 const log = (actor, kind, detail = "") => q(`INSERT INTO activity (actor, kind, detail) VALUES ($1, $2, $3)`, [str(actor, 80), kind, str(detail, 400)]);
 const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r.topic, text: r.comment, day: r.day, port: r.port, ts: new Date(r.created_at).getTime(),
   handledAt: r.handled_at ? new Date(r.handled_at).getTime() : null, handledBy: r.handled_name, handledNote: r.handled_note });
@@ -131,22 +140,47 @@ const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WH
 const admins = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND active`)).n;
 
 /* ---------- the shelf beside the database (server/box.mjs) ---------- */
-const pubOf = p => ({ ver: p ? Number(p.ver) : 0, sid: p ? p.sid : "", program: p ? p.program : null });
-// What guests see, without waking the database. The database is asked only when the shelf has no copy yet, or cannot be reached.
-async function current(bx) {
-  let cur = null; try { cur = await bx.get("current", { type: "json" }); } catch (e) { console.error("shelf read", e && e.message); }
-  if (cur && typeof cur.ver === "number") return cur;
-  cur = pubOf(await latest());
-  try { await bx.setJSON("current", cur); } catch (e) { console.error("shelf write", e && e.message); }
-  return cur;
+// Guests see one cruise at a time: the one that is running (server/cruises.mjs has the rule). The shelf holds what is
+// needed to answer that without the database:
+//   plan         the list of published cruises: which one, which version, from when to when
+//   sail/<sid>   the program of one cruise, as guests get it
+const entry = (sid, ver, p, extra = {}) => ({ sid, ver: Number(ver) || 0, ...windowOf(p), ...extra });
+const builtinSid = () => { const b = builtin(); return b ? slug(b.sid) : ""; };
+// The cruise that came with the app counts too, until the team publishes it from the workspace.
+const withBuiltin = list => { const b = builtin(), sid = builtinSid(); return sid && !list.some(x => x.sid === sid) ? [...list, entry(sid, 0, b, { builtin: true })] : list; };
+// What guests get: the program without the name the team uses among themselves.
+const guestCopy = row => { const { name, ...p } = row.program || {}; return { ver: Number(row.ver), sid: row.sid, program: p }; };
+const planFromDb = async () => ({ list: (await published()).map(r => entry(r.sid, r.ver, r.program)) });
+async function plan(bx) {
+  let p = null; try { p = await bx.get("plan", { type: "json" }); } catch (e) { console.error("shelf read", e && e.message); }
+  if (p && Array.isArray(p.list)) return p;
+  p = await planFromDb();
+  try { await bx.setJSON("plan", p); } catch (e) { console.error("shelf write", e && e.message); }
+  return p;
 }
-// After a publish the guests' copy is replaced. Three tries. If the shelf cannot be reached, the copy is removed if possible,
-// so the next phone gets the program from the database instead of an old one. The workspace also repairs it on every load.
-async function keep(bx, cur) {
-  for (let i = 0; i < 3; i++) { try { await bx.setJSON("current", cur); return true; } catch (e) { console.error("shelf write", i, e && e.message); } }
-  try { await bx.delete("current"); } catch (e) { console.error("shelf delete", e && e.message); }
+// What guests see right now, without waking the database. The database is asked only when the shelf has no copy yet,
+// or cannot be reached.
+async function current(bx) {
+  const pick = choose(withBuiltin((await plan(bx)).list));
+  if (!pick || pick.builtin) return { ver: 0, sid: pick ? pick.sid : "", program: null };       // the cruise that came with the app: every phone already has it
+  let c = null; try { c = await bx.get("sail/" + pick.sid, { type: "json" }); } catch (e) { console.error("shelf read", e && e.message); }
+  if (c && c.ver === pick.ver) return c;
+  const row = await latestOf(pick.sid); if (!row) return { ver: 0, sid: "", program: null };
+  c = guestCopy(row);
+  try { await bx.setJSON("sail/" + pick.sid, c); } catch (e) { console.error("shelf write", e && e.message); }
+  return c;
+}
+// After a publish or when a cruise is taken off the list, the shelf is brought in line. Three tries. If the shelf cannot be
+// reached, the list is removed if possible, so the next phone is answered from the database instead of an old list.
+// The workspace also repairs it on every load.
+async function keep(bx, row) {
+  for (let i = 0; i < 3; i++) { try { if (row) await bx.setJSON("sail/" + row.sid, guestCopy(row)); await bx.setJSON("plan", await planFromDb()); return true; } catch (e) { console.error("shelf write", i, e && e.message); } }
+  try { await bx.delete("plan"); } catch (e) { console.error("shelf delete", e && e.message); }
   return false;
 }
+// A cruise counts from its start. What was sent before that moment (a test, a look the week before) stays in the database
+// but is not part of the cruise's numbers. A cruise without dates counts everything.
+const sinceOf = p => { const a = windowOf(p).a; return a ? toUtc(a) || 0 : 0; };
 const bump = bx => bx.set("stamp", newId()).catch(e => console.error("shelf stamp", e && e.message));       // tells open workspaces that something changed
 const waiting = async (bx, kind, max) => (await bx.list({ prefix: "in/" + kind + "/" })).blobs.map(b => b.key).slice(0, max);
 const fetchAll = async (bx, keys) => { const out = []; for (let i = 0; i < keys.length; i += 20) out.push(...await Promise.all(keys.slice(i, i + 20).map(async k => { try { return [k, await bx.get(k, { type: "json" })]; } catch { return [k, undefined]; } }))); return out; };
@@ -213,7 +247,7 @@ export default async (req, context) => {
     if (path === "program" && m === "GET") {
       // Guests' phones ask often. The answer comes from the shelf, so the database sleeps, and it is kept at the edge for 30 seconds on top.
       const cur = await current(bx);
-      return json({ ver: cur.ver, program: cur.program, build }, 200,
+      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, build }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
     }
     // An open workspace asks this every 45 seconds: has the team changed something, is a rating waiting, is one of them low?
@@ -229,7 +263,7 @@ export default async (req, context) => {
       // A phone on weak Wi-Fi may send the same rating twice. The number it carries makes sure it is kept once.
       const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
-      await bx.setJSON("in/fb/" + (kind === "rating" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: Date.now() }, { onlyIfNew: true });
+      await bx.setJSON("in/fb/" + (kind === "rating" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock() }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
 
@@ -237,7 +271,7 @@ export default async (req, context) => {
       const b = await body(req), ev = (Array.isArray(b.events) ? b.events : []).filter(e => e && KINDS.includes(e.k)).slice(0, 50), sid = slug(b.sid);
       if (!ev.length || !sid) return json({ ok: true });
       // Usage counts wait on the shelf too. They are moved into the database when the admin opens Insights.
-      await bx.setJSON("in/ev/" + newId(), { sid, dev: str(b.dev, 64).replace(/[^a-zA-Z0-9-]/g, "") || "anon", form: b.form === "laptop" ? "laptop" : "phone", app: b.app === true, src, at: Date.now(),
+      await bx.setJSON("in/ev/" + newId(), { sid, dev: str(b.dev, 64).replace(/[^a-zA-Z0-9-]/g, "") || "anon", form: b.form === "laptop" ? "laptop" : "phone", app: b.app === true, src, at: clock(),
         ev: ev.map(e => ({ k: e.k, n: str(e.n, 120), r: str(e.r, 40), d: ISO.test(e.d || "") ? e.d : "", h: Number.isInteger(e.h) && e.h >= 0 && e.h < 24 ? e.h : null })) });
       return json({ ok: true }, 201);
     }
@@ -303,19 +337,41 @@ export default async (req, context) => {
 
     // The team is here, so the database is awake anyway: what guests sent in the meantime is moved in first.
     if (m === "GET" && ["workspace", "feedback", "sailings", "insights"].includes(path)) await moveRatings(bx);
+    // Every cruise there is: published, the one that came with the app, and for the people who edit, the ones that are only a draft so far.
+    const cruises = async () => {
+      const rows = await published(), b = builtin(), bsid = builtinSid(), now = shipNow();
+      const drafts = editor ? await q(`SELECT sid, draft, ver, updated_name AS "by", updated_at AS "at" FROM cruise_drafts WHERE sid NOT IN (SELECT sid FROM cruises_removed)`) : [];
+      const card = (sid, p, ver, kind) => { const w = windowOf(p); return { sid, name: str(p.name, 80), title: str(p.title, 120), start: p.start || null, from: time(p.from), until: time(p.until), guests: p.guests ?? null,
+        ports: (Array.isArray(p.days) ? p.days : []).map(d => str(d && d.port, 60)), ver: Number(ver) || 0, kind, a: w.a, b: w.b, state: stateOf(w, now), since: sinceOf(p), draft: drafts.some(d => d.sid === sid && d.draft) }; };
+      const list = rows.map(r => card(r.sid, r.program, r.ver, "published"));
+      if (bsid && !list.some(c => c.sid === bsid) && !(await one(`SELECT 1 AS x FROM cruises_removed WHERE sid = $1`, [bsid]))) list.push(card(bsid, b, 0, "builtin"));
+      for (const d of drafts) if (d.draft && !list.some(c => c.sid === d.sid)) list.push(card(d.sid, d.draft, 0, "draft"));
+      // In the order they sail. A new cruise that has no date yet stands at the end.
+      const key = c => c.a || (c.kind === "draft" ? "~" : "0");
+      list.sort((x, y) => key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : x.sid < y.sid ? -1 : 1);
+      const live = choose(list.filter(c => c.kind !== "draft"), now);
+      return { rows, drafts, list, live: live ? live.sid : "" };
+    };
+    // From which moment the numbers of a cruise count (see sinceOf). Unknown cruises count everything.
+    const sinceBy = list => Object.fromEntries(list.map(c => [c.sid, c.since || 0]));
     if (path === "workspace" && m === "GET") {
-      const p = await latest(), d = editor ? await one(`SELECT draft, ver, updated_name AS "by", updated_at AS "at" FROM drafts WHERE id = 1`) : null;
-      // The guests' copy on the shelf is checked against the database on every load, and put right if a publish could not reach it.
-      try { const cur = await bx.get("current", { type: "json" }); if (!cur || cur.ver !== (p ? Number(p.ver) : 0)) await keep(bx, pubOf(p)); } catch (e) { console.error("shelf check", e && e.message); }
+      const C = await cruises(), b = builtin(), bsid = builtinSid();
+      // The shelf is checked against the database on every load, and put right if a publish could not reach it.
+      try { const fresh = { list: C.rows.map(r => entry(r.sid, r.ver, r.program)) }, have = await bx.get("plan", { type: "json" }); if (!have || JSON.stringify(have.list) !== JSON.stringify(fresh.list)) await bx.setJSON("plan", fresh); } catch (e) { console.error("shelf check", e && e.message); }
+      // Which cruise this person is working on: the one they ask for, or the one guests see now.
+      const want = slug(url.searchParams.get("cruise")), sel = C.list.find(c => c.sid === want) || C.list.find(c => c.sid === C.live) || C.list[0] || null;
+      const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
       const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
-      // Before the first publish the app still runs on the sailing file, so the browser says which sailing it shows.
-      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1`, [slug(url.searchParams.get("sid")) || (p ? p.sid : "")]);
+      // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
+      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live, sinceBy(C.list)[C.live] || 0]);
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
       // The address guests are given on the Share page. On the live site it is the main address of the site,
       // whichever address the team happens to be working on. A preview or a local copy keeps its own address.
       const main = String((context && context.site && context.site.url) || "").replace(/\/+$/, "");
       const home = context && context.deploy && context.deploy.context === "production" && /^https:\/\/[a-z0-9.-]+$/i.test(main) ? main + "/" : "";
-      return json({ user: A.publicUser(me), build, home, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", ver: p ? Number(p.ver) : 0, program: p ? p.program : null, publishedBy: p ? p.by : "", publishedAt: p ? new Date(p.at).getTime() : null,
+      return json({ user: A.publicUser(me), build, home, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", now: shipNow(),
+        cruise: sel ? sel.sid : "", live: C.live, cruises: C.list.map(({ since, ...c }) => c),
+        ver: row ? Number(row.ver) : 0, program: base, publishedBy: row ? row.by : "", publishedAt: row ? new Date(row.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
         activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
     }
@@ -334,31 +390,67 @@ export default async (req, context) => {
     }
     if (path === "draft" && m === "PUT") {
       if (!editor) return fail(403, "Your access level cannot change the program.");
-      const b = await body(req), draft = b.draft === null ? null : cleanDraft(b.draft), ver = Number(b.ver);
-      // The check and the save are one step in the database, so two saves in the same instant cannot both win.
-      const r = Number.isSafeInteger(ver) ? await one(`UPDATE drafts SET draft = $1, ver = ver + 1, updated_name = $2, updated_at = now() WHERE id = 1 AND ver = $3 RETURNING ver`, [draft === null ? null : JSON.stringify(draft), me.name, ver]) : null;
-      if (!r) { const cur = await one(`SELECT ver, updated_name AS "by" FROM drafts WHERE id = 1`); return fail(409, `${cur.by || "Someone"} changed the draft a moment ago.`, { ver: Number(cur.ver) }); }
+      const b = await body(req), sid = slug(b.sid) || slug(b.draft && b.draft.sid), draft = b.draft === null ? null : cleanDraft(b.draft), ver = Number(b.ver);
+      if (!sid) return fail(400, "The draft does not say which cruise it is for.");
+      if (draft) draft.sid = sid;
+      // Every cruise has its own draft. A save is one question to the database: the check of the version, the check that the
+      // cruise is still on the list, and the save itself. Two saves in the same instant cannot both win, and a save sent
+      // while the page closes is in before the page has loaded again.
+      const val = draft === null ? null : JSON.stringify(draft), gone = `NOT EXISTS (SELECT 1 FROM cruises_removed WHERE sid = $1)`;
+      let r = null;
+      if (ver === 0) {
+        // A cruise nobody has seen before is a new cruise. Only management and the admin add cruises.
+        if (sid !== builtinSid() && !can("management", "admin") && !(await one(`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM programs WHERE sid = $1) OR EXISTS (SELECT 1 FROM cruise_drafts WHERE sid = $1)`, [sid]))) return fail(403, "Only management can add a cruise.");
+        r = await one(`INSERT INTO cruise_drafts (sid, draft, ver, updated_name, updated_at) SELECT $1, $2, 1, $3, now() WHERE ${gone} ON CONFLICT (sid) DO NOTHING RETURNING ver`, [sid, val, me.name]);
+      } else if (Number.isSafeInteger(ver)) {
+        r = await one(`UPDATE cruise_drafts SET draft = $2, ver = ver + 1, updated_name = $3, updated_at = now() WHERE sid = $1 AND ver = $4 AND ${gone} RETURNING ver`, [sid, val, me.name, ver]);
+      }
+      if (!r) {
+        if (await one(`SELECT 1 AS x FROM cruises_removed WHERE sid = $1`, [sid])) return fail(410, "This cruise was taken off the list.");
+        const cur = await one(`SELECT ver, updated_name AS "by" FROM cruise_drafts WHERE sid = $1`, [sid]);
+        return fail(409, `${(cur && cur.by) || "Someone"} changed the draft a moment ago.`, { ver: cur ? Number(cur.ver) : 0 });
+      }
       await bump(bx);
       return json({ ver: Number(r.ver) });
     }
     if (path === "program" && m === "PUT") {
       if (!editor) return fail(403, "Your access level cannot publish.");
-      const b = await body(req), p = cleanProgram(b.program), cur = await latest(), curVer = cur ? Number(cur.ver) : 0;
+      const b = await body(req), p = cleanProgram(b.program);
       if (!p) return fail(400, "The program is not complete. Every day needs a port, and every event needs a title and a start time.");
+      const w = windowOf(p); if (w.a && w.b <= w.a) return fail(400, "This cruise would end before it starts. Check the first day and the start and end times.");
+      if (await one(`SELECT 1 AS x FROM cruises_removed WHERE sid = $1`, [p.sid])) return fail(410, "This cruise was taken off the list.");
+      // Each cruise has its own chain of versions. Publishing one cruise never touches another.
+      const cur = await latestOf(p.sid), curVer = cur ? Number(cur.ver) : 0;
+      if (!cur && p.sid !== builtinSid() && !can("management", "admin")) return fail(403, "Only management can add a cruise.");
       const newer = c => fail(409, `${c ? c.by || "Someone" : "Someone"} published a newer version while you were editing.`, { ver: c ? Number(c.ver) : 0, by: c ? c.by : "", at: c ? new Date(c.at).getTime() : null });
       if (Number(b.base) !== curVer) return newer(cur);
       // Two people pressing Publish in the same instant: the database accepts one publish per earlier version, the other person is told.
       let row; try { row = await one(`INSERT INTO programs (sid, program, published_by, published_name, summary, base) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ver, published_at AS "at"`,
-        [p.sid, JSON.stringify(p), me.id, me.name, str(b.summary, 400), curVer]); } catch (e) { if (e && e.code === "23505") return newer(await latest()); throw e; }
-      await q(`UPDATE drafts SET draft = NULL, ver = ver + 1, updated_name = $1, updated_at = now() WHERE id = 1`, [me.name]);
-      await log(me.name, "published", str(b.summary, 400) || "Program published");
-      await keep(bx, { ver: Number(row.ver), sid: p.sid, program: p }); await bump(bx);          // guests read the shelf: this is the moment they get the new program
+        [p.sid, JSON.stringify(p), me.id, me.name, str(b.summary, 400), curVer]); } catch (e) { if (e && e.code === "23505") return newer(await latestOf(p.sid)); throw e; }
+      await q(`UPDATE cruise_drafts SET draft = NULL, ver = ver + 1, updated_name = $1, updated_at = now() WHERE sid = $2`, [me.name, p.sid]);
+      await log(me.name, "published", str((p.name || p.title ? (p.name || p.title) + ": " : "") + (str(b.summary, 400) || "Program published"), 400));
+      await keep(bx, { ver: Number(row.ver), sid: p.sid, program: p }); await bump(bx);          // guests read the shelf: from this moment the new version is what they get when its cruise is on
       return json({ ver: Number(row.ver), program: p, publishedBy: me.name, publishedAt: new Date(row.at).getTime() });
     }
+    // A cruise is taken off the list. Guests never see it again. Its ratings and counts stay in the database.
+    const rm = /^cruises\/([a-z0-9-]{1,80})$/.exec(path);
+    if (rm && m === "DELETE") {
+      if (!can("management", "admin")) return fail(403, "Only management can take a cruise off the list.");
+      const sid = rm[1], C = await cruises(), c = C.list.find(x => x.sid === sid);
+      if (!c) return fail(404, "That cruise is not on the list.");
+      if (c.kind === "builtin" || sid === builtinSid()) return fail(400, "This cruise came with the app. It stays on the list.");
+      if (sid === C.live) return fail(409, "Guests see this cruise right now. It cannot be taken off the list.");
+      await q(`INSERT INTO cruises_removed (sid, removed_name) VALUES ($1, $2) ON CONFLICT (sid) DO NOTHING`, [sid, me.name]);
+      await q(`DELETE FROM cruise_drafts WHERE sid = $1`, [sid]);
+      await log(me.name, "cruise_removed", c.name || c.title || sid);
+      await keep(bx, null); try { await bx.delete("sail/" + sid); } catch (e) { console.error("shelf delete", e && e.message); }
+      await bump(bx);
+      return json({ ok: true });
+    }
     if (path === "feedback" && m === "GET") {
-      const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : "");
-      const rows = await q(`SELECT * FROM feedback WHERE sid = $1 ORDER BY created_at DESC LIMIT 3000`, [sid]);
-      return json({ sid, feedback: rows.map(fbRow) });
+      const C = await cruises(), sid = slug(url.searchParams.get("sid")) || C.live, since = sinceBy(C.list)[sid] || 0;
+      const rows = await q(`SELECT * FROM feedback WHERE sid = $1 AND created_at >= to_timestamp($2::float8 / 1000) ORDER BY created_at DESC LIMIT 3000`, [sid, since]);
+      return json({ sid, since, feedback: rows.map(fbRow) });
     }
     const fbId = /^feedback\/(\d{1,15})$/.exec(path);
     if (fbId && m === "PATCH") {
@@ -370,39 +462,112 @@ export default async (req, context) => {
       if (done) await log(me.name, "followup", `${r.topic || "Rating"}, ${r.rating} of 5${str(b.note, 200) ? ": " + str(b.note, 200) : ""}`);
       return json({ feedback: fbRow(r) });
     }
-    if (path === "sailings" && m === "GET") {
-      const agg = await q(`SELECT sid, count(*) FILTER (WHERE kind = 'rating')::int AS n, (avg(rating) FILTER (WHERE kind = 'rating'))::float AS avg,
+    // Cruise by cruise: the numbers of every cruise side by side. Each cruise counts from its own start.
+    const numbers = async (C, usage) => {
+      const since = sinceBy(C.list), sids = Object.keys(since), froms = sids.map(k => since[k]);
+      const agg = await q(`SELECT f.sid, count(*) FILTER (WHERE kind = 'rating')::int AS n, (avg(rating) FILTER (WHERE kind = 'rating'))::float AS avg,
           count(*) FILTER (WHERE kind = 'rating' AND rating >= 4)::int AS happy, count(*) FILTER (WHERE kind = 'rating' AND rating <= 2)::int AS low,
+          count(*) FILTER (WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NOT NULL)::int AS handled,
+          count(*) FILTER (WHERE kind = 'rating' AND comment <> '')::int AS comments,
           count(*) FILTER (WHERE kind = 'recommend')::int AS rn, count(*) FILTER (WHERE kind = 'recommend' AND rating >= 9)::int AS promoters,
-          count(*) FILTER (WHERE kind = 'recommend' AND rating <= 6)::int AS detractors FROM feedback GROUP BY sid`);
-      const names = await q(`SELECT DISTINCT ON (sid) sid, program->>'title' AS title, program->>'start' AS start, program->>'guests' AS guests FROM programs ORDER BY sid, ver DESC`);
-      const by = Object.fromEntries(names.map(x => [x.sid, x]));
-      return json({ sailings: agg.map(a => ({ ...a, title: by[a.sid] ? by[a.sid].title : a.sid, start: by[a.sid] ? by[a.sid].start : null, guests: by[a.sid] && by[a.sid].guests ? +by[a.sid].guests : null }))
-        .sort((x, y) => String(x.start || "").localeCompare(String(y.start || ""))) });
-    }
+          count(*) FILTER (WHERE kind = 'recommend' AND rating <= 6)::int AS detractors
+          FROM feedback f LEFT JOIN unnest($1::text[], $2::float8[]) AS w(sid, since) ON w.sid = f.sid
+          WHERE f.created_at >= to_timestamp(COALESCE(w.since, 0) / 1000) GROUP BY f.sid`, [sids, froms]);
+      // What guests opened is part of Insights, so only the people who see Insights get it here.
+      let use = [];
+      if (usage) {
+        for (let i = 0, t0 = Date.now(); i < 3 && Date.now() - t0 < 3000; i++) if ((await moveCounts(bx)) < 400) break;
+        use = await q(`SELECT e.sid, count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices, count(DISTINCT device) FILTER (WHERE app)::int AS installed
+          FROM events e LEFT JOIN unnest($1::text[], $2::float8[]) AS w(sid, since) ON w.sid = e.sid
+          WHERE e.at >= to_timestamp(COALESCE(w.since, 0) / 1000) GROUP BY e.sid`, [sids, froms]);
+      }
+      const zero = { n: 0, avg: null, happy: 0, low: 0, handled: 0, comments: 0, rn: 0, promoters: 0, detractors: 0 }, removed = new Set((await q(`SELECT sid FROM cruises_removed`)).map(r => r.sid));
+      const out = C.list.filter(c => c.kind !== "draft").map(({ since: _s, draft: _d, ...c }) => ({ ...c, ...zero, ...(agg.find(x => x.sid === c.sid) || {}), ...(usage ? { opens: 0, devices: 0, installed: 0, ...(use.find(x => x.sid === c.sid) || {}) } : {}) }));
+      // Ratings that belong to a cruise the server has no program for (an old test, say) are still listed, under their short name.
+      for (const x of agg) if (!out.some(c => c.sid === x.sid) && !removed.has(x.sid) && !C.list.some(c => c.sid === x.sid)) out.push({ sid: x.sid, name: "", title: x.sid, start: null, from: "", until: "", guests: null, ports: [], ver: 0, kind: "unknown", a: "", b: "", state: "ended", ...zero, ...x });
+      return out;
+    };
+    if (path === "sailings" && m === "GET") { const C = await cruises(); return json({ sailings: await numbers(C, can("executive", "admin")), live: C.live }); }
 
-    /* ---------- admin only: what guests open and tap ---------- */
+    // What guests opened and tapped on one cruise, counted from its start.
+    const insightsOf = async (sid, since) => {
+      const w = [sid, since];
+      const [tot, days, tabs, events, viewed, hours, inst, forms, fb, cities, maps] = await Promise.all([
+        one(`SELECT count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices, count(DISTINCT device) FILTER (WHERE app)::int AS installed,
+                    count(*) FILTER (WHERE kind = 'yhc')::int AS yhc, count(DISTINCT device) FILTER (WHERE kind = 'yhc')::int AS "yhcDevices",
+                    count(DISTINCT device) FILTER (WHERE kind = 'text' AND name = 'larger')::int AS larger, count(*)::int AS total FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000)`, w),
+        q(`SELECT local_date::text AS d, count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND local_date IS NOT NULL GROUP BY local_date ORDER BY local_date`, w),
+        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'tab' GROUP BY name ORDER BY n DESC`, w),
+        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'event' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 10`, w),
+        q(`SELECT ref, count(*)::int AS n FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'day' AND ref <> '' GROUP BY ref ORDER BY n DESC`, w),
+        q(`SELECT local_hour AS h, count(*)::int AS n FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND local_hour IS NOT NULL GROUP BY local_hour ORDER BY local_hour`, w),
+        q(`SELECT name, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'install' GROUP BY name`, w),
+        q(`SELECT form, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) GROUP BY form`, w),
+        one(`SELECT count(DISTINCT device) FILTER (WHERE kind = 'tab' AND name = 'feedback')::int AS opened, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS sent FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000)`, w),
+        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'city' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 12`, w),
+        // which places guests opened in Google Maps: the place, and the port it belongs to
+        q(`SELECT name, ref AS port, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'map' AND name <> '' GROUP BY name, ref ORDER BY n DESC, name LIMIT 12`, w)]);
+      return { totals: tot, days, tabs, events, cities, maps, viewed, hours, install: Object.fromEntries(inst.map(x => [x.name, x.devices])), forms: Object.fromEntries(forms.map(x => [x.form, x.devices])), feedback: fb };
+    };
+    /* ---------- executives and the admin: what guests open and tap ---------- */
     if (path === "insights" && m === "GET") {
       if (!can("executive", "admin")) return fail(403, "Only executives and the admin can see this.");
       // Usage counts that waited on the shelf are moved in now. A very long queue is finished over the next visits, so this page never hangs.
       for (let i = 0, t0 = Date.now(); i < 6 && Date.now() - t0 < 6000; i++) if ((await moveCounts(bx)) < 400) break;
-      const p = await latest(), sid = slug(url.searchParams.get("sid")) || (p ? p.sid : ""), w = [sid];
-      const [tot, days, tabs, events, viewed, hours, inst, forms, fb, cities, maps] = await Promise.all([
-        one(`SELECT count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices, count(DISTINCT device) FILTER (WHERE app)::int AS installed,
-                    count(*) FILTER (WHERE kind = 'yhc')::int AS yhc, count(DISTINCT device) FILTER (WHERE kind = 'yhc')::int AS "yhcDevices",
-                    count(DISTINCT device) FILTER (WHERE kind = 'text' AND name = 'larger')::int AS larger, count(*)::int AS total FROM events WHERE sid = $1`, w),
-        q(`SELECT local_date::text AS d, count(*) FILTER (WHERE kind = 'open')::int AS opens, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND local_date IS NOT NULL GROUP BY local_date ORDER BY local_date`, w),
-        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'tab' GROUP BY name ORDER BY n DESC`, w),
-        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'event' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 10`, w),
-        q(`SELECT ref, count(*)::int AS n FROM events WHERE sid = $1 AND kind = 'day' AND ref <> '' GROUP BY ref ORDER BY n DESC`, w),
-        q(`SELECT local_hour AS h, count(*)::int AS n FROM events WHERE sid = $1 AND local_hour IS NOT NULL GROUP BY local_hour ORDER BY local_hour`, w),
-        q(`SELECT name, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'install' GROUP BY name`, w),
-        q(`SELECT form, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 GROUP BY form`, w),
-        one(`SELECT count(DISTINCT device) FILTER (WHERE kind = 'tab' AND name = 'feedback')::int AS opened, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS sent FROM events WHERE sid = $1`, w),
-        q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'city' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 12`, w),
-        // which places guests opened in Google Maps: the place, and the port it belongs to
-        q(`SELECT name, ref AS port, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND kind = 'map' AND name <> '' GROUP BY name, ref ORDER BY n DESC, name LIMIT 12`, w)]);
-      return json({ sid, totals: tot, days, tabs, events, cities, maps, viewed, hours, install: Object.fromEntries(inst.map(x => [x.name, x.devices])), forms: Object.fromEntries(forms.map(x => [x.form, x.devices])), feedback: fb });
+      const C = await cruises(), sid = slug(url.searchParams.get("sid")) || C.live, since = sinceBy(C.list)[sid] || 0;
+      return json({ sid, since, ...(await insightsOf(sid, since)) });
+    }
+
+    /* ---------- official reports: a PDF with a number and two fingerprints, entered in a register ---------- */
+    const repRow = r => ({ id: String(r.id), number: r.number, sid: r.sid, kind: r.kind, cruise: r.cruise, by: r.by, at: new Date(r.at).getTime(), dataHash: r.dataHash, fileHash: r.fileHash, bytes: r.bytes });
+    const REP = `id, number, sid, kind, cruise, issued_name AS "by", issued_at AS "at", data_hash AS "dataHash", file_hash AS "fileHash", bytes`;
+    if (path === "reports" && m === "GET") {
+      // The feedback reports are for everyone who sees KPIs. The insights reports are for the people who see Insights.
+      const rows = await q(`SELECT ${REP} FROM reports WHERE sid = $1 AND file_hash <> '' ${can("executive", "admin") ? "" : "AND kind = 'feedback'"} ORDER BY id DESC LIMIT 100`, [slug(url.searchParams.get("sid"))]);
+      return json({ reports: rows.map(repRow) });
+    }
+    if (path === "reports" && m === "POST") {
+      const b = await body(req), kind = b.kind === "insights" ? "insights" : "feedback", sid = slug(b.sid);
+      if (kind === "insights" && !can("executive", "admin")) return fail(403, "Only executives and the admin can make this report.");
+      if ((await one(`SELECT count(*)::int AS n FROM reports WHERE issued_at > now() - interval '1 hour'`)).n >= 40) return fail(429, "Many reports were made in the last hour. Please try again a little later.");
+      await moveRatings(bx);                                   // what guests sent a moment ago belongs in the report too
+      const C = await cruises(), c = C.list.find(x => x.sid === sid && x.kind !== "draft");
+      if (!c) return fail(404, "That cruise is not on the list.");
+      const all = await numbers(C, kind === "insights"), since = c.since || 0, issuedAt = clock(), cruise = c.name || c.title || sid;
+      const rows = kind === "feedback" ? (await q(`SELECT * FROM feedback WHERE sid = $1 AND created_at >= to_timestamp($2::float8 / 1000) ORDER BY id`, [sid, since])).map(fbRow) : null;
+      const ins = kind === "insights" ? await insightsOf(sid, since) : null;
+      // The fingerprint of the data: the cruise and every number or rating the report is made from, in a fixed order.
+      const dataHash = sha256(JSON.stringify({ kind, cruise: { sid, title: c.title, name: c.name, a: c.a, b: c.b, guests: c.guests, ports: c.ports, ver: c.ver }, since, rows, ins }));
+      const pend = await one(`INSERT INTO reports (number, sid, kind, cruise, issued_name, issued_at, data_hash) VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000), $7) RETURNING id`, ["pending-" + newId(), sid, kind, str(cruise, 120), me.name, issuedAt, dataHash]);
+      try {
+        const number = `TC-${shipNow(issuedAt).slice(0, 4)}-${String(pend.id).padStart(4, "0")}`, R = await import("../../server/report.mjs");
+        const meta = { number, by: me.name, issuedAt, issuedText: R.whenText(shipNow(issuedAt)), dataHash, cruise, local: ms => shipNow(ms) };
+        const pdf = kind === "feedback" ? await R.feedbackReport(meta, c, rows, all) : await R.insightsReport(meta, c, ins, all);
+        // The file is put on the shelf exactly as it is, and its fingerprint goes into the register.
+        const fileHash = sha256(pdf); await bx.set("rep/" + pend.id, pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength));
+        const sum = kind === "feedback" ? { ratings: rows.filter(f => f.kind !== "recommend").length, answers: rows.filter(f => f.kind === "recommend").length } : { devices: ins.totals.devices, opens: ins.totals.opens };
+        const row = await one(`UPDATE reports SET number = $1, file_hash = $2, bytes = $3, summary = $4 WHERE id = $5 RETURNING ${REP}`, [number, fileHash, pdf.byteLength, JSON.stringify(sum), pend.id]);
+        await log(me.name, "report", `${number}, ${kind === "insights" ? "guest insights" : "guest feedback"}, ${str(cruise, 120)}`);
+        return json({ report: repRow(row) }, 201);
+      } catch (e) { await q(`DELETE FROM reports WHERE id = $1`, [pend.id]).catch(() => {}); throw e; }
+    }
+    const rf = /^reports\/(\d{1,15})\/file$/.exec(path);
+    if (rf && m === "GET") {
+      const r = await one(`SELECT id, number, kind, file_hash AS "fileHash" FROM reports WHERE id = $1 AND file_hash <> ''`, [rf[1]]);
+      if (!r) return fail(404, "That report is not in the register.");
+      if (r.kind === "insights" && !can("executive", "admin")) return fail(403, "Only executives and the admin can open this report.");
+      const buf = await bx.get("rep/" + r.id, { type: "arrayBuffer" });
+      if (!buf) return fail(404, "The file of this report is no longer on the shelf.");
+      // Before a file is handed out it is checked against the register once more.
+      if (sha256(new Uint8Array(buf)) !== r.fileHash) return fail(500, "The stored file does not match the register, so it is not handed out.");
+      return new Response(buf, { status: 200, headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${r.number}.pdf"`, "cache-control": "no-store" } });
+    }
+    // Is this file one of ours, unchanged? The browser sends only the fingerprint of the file, never the file.
+    if (path === "reports/check" && m === "POST") {
+      const h = String((await body(req)).hash || "").toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(h)) return fail(400, "That is not a SHA-256 fingerprint.");
+      const r = await one(`SELECT ${REP} FROM reports WHERE file_hash = $1`, [h]);
+      return json({ match: r ? { number: r.number, kind: r.kind, cruise: r.cruise, by: r.by, at: new Date(r.at).getTime() } : null });
     }
 
     /* ---------- management and admin: the team ---------- */
@@ -460,7 +625,8 @@ export default async (req, context) => {
 function cleanDraft(p) {
   if (!p || !Array.isArray(p.days)) return null;
   const g = Math.round(+p.guests);
-  return { sid: slug(p.sid), title: str(p.title, 120), start: ISO.test(p.start || "") ? p.start : null,
+  return { sid: slug(p.sid), title: str(p.title, 120), ...(str(p.name, 80) ? { name: str(p.name, 80) } : {}), start: ISO.test(p.start || "") ? p.start : null,
+    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), ...(Number.isFinite(+p.rev) ? { rev: +p.rev } : {}),
     days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
       note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}), ...cityOf(d),
