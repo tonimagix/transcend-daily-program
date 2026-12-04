@@ -809,9 +809,11 @@ const sidOf = p => slug(p.sid) || slug((p.start || "sailing") + "-" + (p.title |
    last day, in ship time. A cruise is shown only between its start and its end. If two are running, the one that
    started later. When none is running the phone shows a welcome page: no schedule, no itinerary, no cruise name. So a
    guest never sees the program of a cruise that is over, or of one that has not begun. A program without a first day is
-   a demonstration and stands behind every cruise that has dates. The server answers by the same rule
-   (server/cruises.mjs) and is followed while the phone can reach it. This copy is for the cruise that came with the
-   app and for phones without a connection. ---------- */
+   a demonstration and stands behind every cruise that has dates. One exception, set by the team per cruise (early):
+   while no cruise is running, the next cruise already shows if the team has opened it for guests before its start.
+   Before its first day it says when the cruise begins. The server answers by the same rule (server/cruises.mjs) and is
+   followed while the phone can reach it. This copy is for the cruise that came with the app and for phones without a
+   connection. ---------- */
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/, WHEN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, z2 = n => String(n).padStart(2, "0");
 const span = p => { if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(p.start || "")) return {a:"", b:"9999"}; const e = dateFor(p, Math.max(1, (p.days || []).length) - 1);
   return {a: p.start + "T" + (HM.test(p.from || "") ? p.from : "00:00"), b: e.getFullYear() + "-" + z2(e.getMonth()+1) + "-" + z2(e.getDate()) + "T" + (HM.test(p.until || "") ? p.until : "23:59")}; };
@@ -819,8 +821,10 @@ const shipText = () => { const t = ship(); return t.y + "-" + z2(t.mo) + "-" + z
 /* Every cruise this phone has, once: of several copies of one cruise the newest. */
 const known = list => { const by = {}; for (const p of list) if (p && Array.isArray(p.days) && p.days.length){ const k = sidOf(p); if (!by[k] || revOf(p) > revOf(by[k])) by[k] = p; } return Object.keys(by).map(k => Object.assign({k, p:by[k]}, span(by[k]))); };
 function running(list){
-  const now = shipText(), hit = known(list).filter(x => x.a <= now && now <= x.b).sort((x, y) => x.a === y.a ? (x.k < y.k ? -1 : 1) : (x.a < y.a ? 1 : -1))[0];
-  return hit ? hit.p : null;
+  const now = shipText(), all = known(list), hit = all.filter(x => x.a <= now && now <= x.b).sort((x, y) => x.a === y.a ? (x.k < y.k ? -1 : 1) : (x.a < y.a ? 1 : -1))[0];
+  if (hit) return hit.p;
+  const next = all.filter(x => x.a > now).sort((x, y) => x.a === y.a ? (x.k < y.k ? -1 : 1) : (x.a < y.a ? -1 : 1))[0];      /* none is running: the very next cruise, if it is open before its start */
+  return next && next.p.early === true ? next.p : null;
 }
 const nextStart = list => { const now = shipText(); return known(list).map(x => x.a).filter(a => a > now).sort()[0] || ""; };
 /* closed: no cruise is running, the welcome page shows. opensAt: when the next cruise starts, if this phone knows (on
@@ -1332,7 +1336,7 @@ const clockMoved = () => { if (built && !drag && !document.body.classList.contai
   /* The moment may have passed the end of the cruise on screen, or reached the start of the next one. With a connection
      the server is asked at once and followed: it knows every cruise and its times. Without one, or for a shown moment,
      the phone decides from what it has. */
-  const now = shipText(), w = closed ? null : span(program), edge = closed ? (!!opensAt && now >= opensAt) || (!(hold && now < hold) && !!running([program, FILE, KEPT])) : now >= w.b || now < w.a || (!!opensAt && now >= opensAt);      /* from the very minute a cruise ends or the next one starts, the server is asked */
+  const now = shipText(), w = closed ? null : span(program), edge = closed ? (!!opensAt && now >= opensAt) || (!(hold && now < hold) && !!running([program, FILE, KEPT])) : now >= w.b || (now < w.a && program.early !== true) || (!!opensAt && now >= opensAt);      /* from the very minute a cruise ends or the next one starts, the server is asked. A cruise that is open before its start may stand here before its first minute */
   if (edge){
     const live = !AS && CAN_API && Date.now() - saidAt < 100000;
     if (!AS && CAN_API && Date.now() - askedAt > 20000){ askedAt = Date.now(); pulled = pull(); }

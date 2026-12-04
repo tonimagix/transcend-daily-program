@@ -1,7 +1,7 @@
 """A guest sees a cruise only between its start and its end. Before, after and between two cruises the phone shows the
 welcome page: no schedule, no itinerary, no cruise name. The swap happens by itself while the app is open, with and
-without a connection, and the team can move it with two fields. The server and the phone stand at the same moment here,
-as they do on board."""
+without a connection, and the team can move it with two fields. One exception the team sets per cruise: a cruise that
+is open for guests before its start. The server and the phone stand at the same moment here, as they do on board."""
 import os, sys, json, tempfile, time
 from playwright.sync_api import sync_playwright
 B = "http://localhost:8765"; ok_all = True; EMAIL, PW = "probe@transcendcruises.com", "probe-pass-2026"; H = {"x-tc": "1", "origin": B, "content-type": "application/json"}
@@ -32,6 +32,74 @@ with sync_playwright() as p:
         """The moment moves on: for the server and, by the same number of seconds, on the phone."""
         server_at(at); pg.clock.fast_forward(seconds * 1000); pg.wait_for_timeout(1800)
     gone = lambda s: s["days"] == 0 and s["tabs"] == "none" and not any(w in s["text"] for w in ("Frankfurt", "Nürnberg", "Christmas", "Magic", "Itinerary"))
+
+    # ---------- open for guests before its start. The cruise that came with the app is: guests see it the evening before ----------
+    EVE = "2026-12-04T21:45:00+01:00"
+    c, pg, sent = phone(EVE); s = pg.evaluate(STATE)
+    ok("the evening before: the cruise is open and says that it begins tomorrow", not s["closed"] and s["h1"] == "Your cruise begins tomorrow" and s["days"] == 3 and s["tabs"] != "none" and "Your cruise begins Saturday, December 5 in Frankfurt." in s["text"], s)
+    ok("the server says the same: this cruise, and the minute it starts", (lambda r: r["sid"] == MAGIC and r["program"] is None and r["opens"] == "2026-12-05T12:00")(rq.get(B + "/api/program").json()))
+    pg.screenshot(path=SHOTS + "early_evening_before.png")
+    n0 = sent.count("program")
+    for _ in range(3): pg.clock.fast_forward(60000); pg.wait_for_timeout(500)
+    ok("while it waits for its start the phone asks the server at its usual pace, not every half minute", sent.count("program") - n0 <= 2 and not pg.evaluate("TC.closed"), sent.count("program") - n0)
+    pg.tap("#dayBody .offday [data-act=day]"); pg.wait_for_timeout(800); s = pg.evaluate(STATE)
+    ok("one tap further: tomorrow's program, the first day of the cruise", s["h1"] == "Tomorrow in Frankfurt" and "General Boarding Begins" in s["text"], s)
+    pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(900)
+    ok("and the itinerary of the cruise", pg.locator("#p-route .stop").count() == 8, pg.locator("#p-route .stop").count())
+    c.close()
+    c, pg, sent = phone("2026-12-05T11:59:00+01:00"); s = pg.evaluate(STATE)
+    ok("first day, a minute before the start: the first day is on the page", not s["closed"] and s["h1"] == "Today in Frankfurt" and "General Boarding Begins" in s["text"], s)
+    move(pg, "2026-12-05T12:00:05+01:00"); s = pg.evaluate(STATE)
+    ok("12:00 PM: the cruise starts and the page stays as it is", not s["closed"] and s["h1"] == "Today in Frankfurt" and s["days"] == 3, s)
+    c.close()
+    def bare(at, script=None, cut=False):
+        server_at(at); c = br.new_context(viewport={"width": 390, "height": 844}, service_workers="block", has_touch=True, is_mobile=True)
+        if script: c.add_init_script(script)
+        pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        if cut: pg.route("**/api/**", lambda r: r.abort())
+        pg.clock.install(time=at); pg.goto(B + "/"); until(pg, "!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(1200); return c, pg
+    c, pg = bare(EVE, cut=True); s = pg.evaluate(STATE)
+    ok("a phone that cannot reach the server opens it too, from the file it came with", not s["closed"] and s["h1"] == "Your cruise begins tomorrow", s)
+    c.close()
+    c, pg = bare(EVE, script="try { localStorage.setItem('tc-daily-program-v6-hold', '2026-12-05T12:00'); } catch(e){}"); s = pg.evaluate(STATE)
+    ok("a phone that was told on an earlier day to wait until noon opens it with the first answer", not s["closed"] and s["h1"] == "Your cruise begins tomorrow" and pg.evaluate("localStorage.getItem('tc-daily-program-v6-hold')") is None, s)
+    c.close()
+    c, pg = bare("2026-12-13T09:00:00+01:00", cut=True); s = pg.evaluate(STATE)
+    ok("after its end the cruise does not come back, with or without a connection", s["closed"] and gone(s), s)
+    c.close()
+    # the workspace says what guests see, and the choice is one tap in Change times
+    server_at(EVE); cw = br.new_context(viewport={"width": 1366, "height": 900}, service_workers="block"); wp = cw.new_page(); wp.on("pageerror", lambda e: errs.append(str(e)))
+    wp.request.post(B + "/api/login", headers=H, data=json.dumps({"email": EMAIL, "password": PW}))
+    wp.goto(B + "/#crew"); wp.wait_for_selector("body.crewmode", timeout=9000); wp.wait_for_timeout(1200)
+    w = wp.request.get(B + "/api/workspace").json(); card = [x for x in w["cruises"] if x["sid"] == MAGIC][0]
+    ok("the workspace knows that guests see the cruise, though it has not started", w["live"] == MAGIC and card["state"] == "coming" and card["early"] is True and card["a"] == "2026-12-05T12:00", [w["live"], card])
+    ok("the bar says that it is open for guests now, and when the cruise starts", "open for guests now. the cruise starts sat, dec 5, 12:00 pm" in wp.inner_text("#cwCruise").lower(), wp.inner_text("#cwCruise"))
+    wp.click("#cwNav [data-s=settings]"); wp.wait_for_timeout(700)
+    ok("the list of cruises says the same", "coming, guests see it now" in wp.inner_text(".mx.cruises tbody").lower() and "no cruise is running right now" not in wp.inner_text("#cwMain").lower(), wp.inner_text(".mx.cruises tbody"))
+    wp.screenshot(path=SHOTS + "early_workspace.png")
+    choice = "[...document.querySelectorAll('#tmEarly button')].map(b => [b.textContent, b.getAttribute('aria-pressed')])"
+    def times_sheet(): wp.click(".mx.cruises [data-c=times][data-sid='" + MAGIC + "']"); until(wp, "!!document.querySelector('#dlg[open] #tmFrom')"); wp.wait_for_timeout(700)
+    times_sheet()
+    ok("Change times asks one more thing for a cruise that has not started, and shows what is set", wp.evaluate(choice) == [["From its start", "false"], ["Before its start too", "true"]] and wp.input_value("#tmFrom") == "12:00", wp.evaluate(choice))
+    wp.screenshot(path=SHOTS + "early_times_sheet.png")
+    c, pg, sent = phone(EVE)                                                    # a guest has the app open while the team changes it
+    wp.click("#tmEarly [data-v='0']"); ok("one tap changes the choice, and nothing is sent before Save", wp.evaluate(choice) == [["From its start", "true"], ["Before its start too", "false"]] and rq.get(B + "/api/program").json()["sid"] == MAGIC, wp.evaluate(choice))
+    wp.click("[data-c=timesgo]"); until(wp, "/Times saved/.test(document.getElementById('cwToast').textContent)")
+    r = rq.get(B + "/api/program").json()
+    ok("From its start: the server gives nothing of the cruise away until it starts", r["sid"] == "" and r["program"] is None and r["opens"] == "2026-12-05T12:00", r)
+    ok("the bar says from when guests see it", "coming. guests see it from sat, dec 5, 12:00 pm" in wp.inner_text("#cwCruise").lower() and "no cruise is running right now" in wp.inner_text("#cwMain").lower(), wp.inner_text("#cwCruise"))
+    pg.clock.fast_forward(91000); pg.wait_for_timeout(1800); s = pg.evaluate(STATE)
+    ok("the open phone follows within a minute and a half: the welcome page", s["closed"] and s["line"] == "Your daily program opens Saturday, December 5 at 12:00 PM." and gone(s), s)
+    times_sheet(); ok("the sheet shows the new choice", wp.evaluate(choice) == [["From its start", "true"], ["Before its start too", "false"]], wp.evaluate(choice))
+    wp.click("#tmEarly [data-v='1']"); wp.click("[data-c=timesgo]"); until(wp, "/Guests see this cruise now/.test(document.getElementById('cwToast').textContent)")
+    w = wp.request.get(B + "/api/workspace").json()
+    ok("Before its start too: saved, and the workspace says that guests see it now", w["live"] == MAGIC and "open for guests now" in wp.inner_text("#cwCruise").lower() and "saved. guests see this cruise now." in wp.inner_text("#cwToast").lower(), [w["live"], wp.inner_text("#cwCruise"), wp.inner_text("#cwToast")])
+    ok("the activity list says who opened it", any(x["kind"] == "times" and x["detail"].endswith("starts 12:00 PM, ends 12:00 PM, open for guests before it starts") for x in w["activity"]), [x["detail"] for x in w["activity"] if x["kind"] == "times"][:3])
+    pg.clock.fast_forward(91000); pg.wait_for_timeout(1800); s = pg.evaluate(STATE)
+    ok("the open phone follows again: the cruise is back, and it begins tomorrow", not s["closed"] and s["h1"] == "Your cruise begins tomorrow" and s["days"] == 3, s)
+    c.close(); cw.close()
+    # the rest of this file is about cruises that open at their start
+    r = rq.put(B + "/api/cruises/" + MAGIC + "/times", headers=H, data=json.dumps({"from": "12:00", "until": "12:00", "early": False})); ok("closed again until its start", r.status == 200 and r.json()["early"] is False, r.text()[:200])
 
     # ---------- the cruise that came with the app: starts Saturday, December 5 at 12:00 PM, ends Saturday, December 12 at 12:00 PM ----------
     a = rq.get(B + "/api/program").json()
@@ -118,6 +186,9 @@ with sync_playwright() as p:
     ok("the list says that no cruise is running and until when guests see the welcome page", "no cruise is running right now. guests see the welcome page until sat, dec 12, 2026, 1:00 pm" in pg.inner_text("#cwMain").lower(), pg.inner_text("#cwMain")[:600])
     # change times from the list: a sheet with two fields, one button
     sent = []; pg.on("request", lambda r: sent.append(r.method + " " + r.url.split("/api/")[1].split("?")[0]) if "/api/" in r.url and r.method != "GET" else None)
+    pg.click(".mx.cruises [data-c=times][data-sid='" + MAGIC + "']"); until(pg, "!!document.querySelector('#dlg[open] #tmFrom')")
+    ok("a cruise that is over is not asked whether it opens before its start", pg.locator("#tmEarly").count() == 0 and pg.locator("#dlg #tmUntil").count() == 1)
+    pg.click("#dlg [data-act=close]"); until(pg, "!document.querySelector('#dlg[open]')"); pg.wait_for_timeout(500)
     pg.click(".mx.cruises [data-c=times][data-sid=c-next]"); until(pg, "!!document.querySelector('#dlg[open] #tmFrom')")
     ok("change times: the sheet names the cruise and its two days, and nothing is sent yet", "next group" in pg.inner_text("#dlg").lower() and "starts saturday, december 12 at" in pg.inner_text("#dlg").lower() and "ends saturday, december 19 at" in pg.inner_text("#dlg").lower() and pg.input_value("#tmFrom") == "13:00" and not sent, pg.inner_text("#dlg")[:300])
     pg.wait_for_timeout(700); pg.screenshot(path=SHOTS + "swap_times.png")

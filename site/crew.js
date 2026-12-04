@@ -96,10 +96,10 @@ function renderHead(){
   const lines = !ed ? ["View only."] : !LIVE() ? ["You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only."), "Draft. Guests see nothing until you publish."]
     : d ? [`Draft${dby ? ", last change by " + dby + " " + dayClock(S.draftAt) : ""}. Guests do not see it yet.`, `Draft${dby ? " by " + dby : ""}. Guests do not see it yet.`, "Draft. Guests do not see it yet."]
     : away && S.at ? (cs === "ended" ? ["This cruise is over. Guests no longer see it.", "This cruise is over."]
-        : cs === "coming" ? [`${pby ? pby + " published " : "Published "}${dayClock(S.at)}. Guests see it from ${startOfCruise(cruiseOf(S.cur))}.`, "Published. Guests do not see it yet.", "Published."]
+        : cs === "coming" ? [`${pby ? pby + " published " : "Published "}${dayClock(S.at)}. Guests see it ${seenFrom(cruiseOf(S.cur))}.`, "Published. Guests do not see it yet.", "Published."]
         : [`${pby ? pby + " published " : "Published "}${dayClock(S.at)}. Guests see a cruise that started later.`, "Published. Guests see another cruise now.", "Published."])
     : S.at ? [`Guests see the version ${pby ? pby + " published " : "published "}${dayClock(S.at)}.`, `${pby ? pby + " published " : "Published "}${dayClock(S.at)}.`, "Published."]
-    : away ? (cs === "coming" && !fresh() ? [`Guests see this cruise from ${startOfCruise(cruiseOf(S.cur))}. Nothing published from here yet.`, "Guests do not see this cruise yet.", "Not started yet."] : cs === "ended" && !fresh() ? ["This cruise is over. Guests no longer see it.", "This cruise is over."] : ["Nothing published for this cruise yet.", "Nothing published yet."])
+    : away ? (cs === "coming" && !fresh() ? [`Guests see this cruise ${seenFrom(cruiseOf(S.cur))}. Nothing published from here yet.`, "Guests do not see this cruise yet.", "Not started yet."] : cs === "ended" && !fresh() ? ["This cruise is over. Guests no longer see it.", "This cruise is over."] : ["Nothing published for this cruise yet.", "Nothing published yet."])
     : ["Guests see the built-in program. Nothing published from here yet.", "Nothing published from here yet."];
   const note = $("#cwNote"); note.title = lines[0]; for (const l of lines){ note.textContent = l; if (note.scrollWidth <= note.clientWidth + 1) break; }
   const al = alerts().length; TC.morph($("#cwBell"), `Alerts${al ? `<b>${al}</b>` : ""}`); $("#cwBell").classList.toggle("on", al > 0);
@@ -116,7 +116,7 @@ function renderHead(){
 /* A cruise nobody has published yet reads in the lists the way its draft reads right now. A published cruise keeps what guests see. */
 function mirror(){
   const c = cruiseOf(S.cur); if (!c || c.kind !== "draft" || !draft) return;
-  Object.assign(c, {title:draft.title || "", name:draft.name || "", start:draft.start || null, from:draft.from || "", until:draft.until || "", guests:draft.guests ?? null, ports:(draft.days || []).map(d => d.port || ""), ...spanOf(draft)});
+  Object.assign(c, {title:draft.title || "", name:draft.name || "", start:draft.start || null, from:draft.from || "", until:draft.until || "", early:draft.early === true, guests:draft.guests ?? null, ports:(draft.days || []).map(d => d.port || ""), ...spanOf(draft)});
 }
 /* Under the tabs: which cruise is open, and whether guests see it now. With more than one cruise it is a list to choose from. */
 function cruiseBar(){
@@ -124,8 +124,8 @@ function cruiseBar(){
   mirror();
   const c = cruiseOf(S.cur) || {sid:S.cur, title:draft ? draft.title : "", name:draft ? draft.name : "", kind:"draft", state:"coming", a:"", b:"9999"}, admin = me().sections.includes("settings");
   const opt = x => `<option value="${esc(x.sid)}" ${x.sid === S.cur ? "selected" : ""}>${esc(cruiseLabel(x))}, ${esc(rangeText(x))}${x.kind === "draft" ? ", not published yet" : x.sid === S.live ? ", guests see it now" : ""}</option>`;
-  const state = c.kind === "draft" ? "New cruise, not published yet" : S.cur === S.live ? "Guests see this cruise now"
-    : c.state === "coming" ? `Coming. Guests see it from ${startOfCruise(c)}` : c.state === "ended" ? "Over. Guests no longer see it" : "Running. Guests see a cruise that started later";
+  const state = c.kind === "draft" ? "New cruise, not published yet" : S.cur === S.live ? (c.state === "coming" ? `Open for guests now. The cruise starts ${startOfCruise(c)}` : "Guests see this cruise now")
+    : c.state === "coming" ? (c.early === true ? "Coming. Opens for guests before its start" : `Coming. Guests see it from ${startOfCruise(c)}`) : c.state === "ended" ? "Over. Guests no longer see it" : "Running. Guests see a cruise that started later";
   return `<span class="caps">Cruise</span>${S.cruises.length > 1 ? `<select class="in" data-c2="cruise" aria-label="Which cruise is open">${S.cruises.map(opt).join("")}</select>` : `<b>${esc(cruiseLabel(c))}</b><span class="rg">${esc(rangeText(c))}</span>`}
     <span class="cs ${S.cur === S.live ? "on" : ""}"><i></i>${esc(state)}</span>${admin && section !== "settings" ? `<button class="cw-link" data-c="nav" data-s="settings">All cruises</button>` : ""}`;
 }
@@ -257,8 +257,8 @@ function validate(){
 /* ---------- sailing settings and team access ---------- */
 function settingsHTML(){
   const live = LIVE(), w = spanOf(draft), c = cruiseOf(S.cur), lastDay = draft.start ? dayText(w.b, {weekday:"long", month:"long", day:"numeric"}) : "";
-  const stateOf = x => x.kind === "draft" ? "Draft, not published" : (STATE[x.state] || "") + (x.sid === S.live ? ", guests see it now" : "") + (x.draft ? ", changes not published" : "");
-  const list = !live ? "" : `<h1>All <em>cruises</em></h1><p class="rp-lede">Guests see a cruise only between its start and its end. Outside of that they see a welcome page, with no schedule. Every cruise keeps its own program, ratings and reports.</p>
+  const stateOf = x => x.kind === "draft" ? "Draft, not published" : (STATE[x.state] || "") + (x.sid === S.live ? ", guests see it now" : x.early === true && x.state === "coming" ? ", opens before its start" : "") + (x.draft ? ", changes not published" : "");
+  const list = !live ? "" : `<h1>All <em>cruises</em></h1><p class="rp-lede">Guests see a cruise only between its start and its end. Outside of that they see a welcome page, with no schedule. To open a coming cruise for guests before its start, use Change times. Every cruise keeps its own program, ratings and reports.</p>
     <table class="mx cruises"><thead><tr><th>Cruise</th><th>From</th><th>To</th><th>Status</th><th><span class="vh">Open</span></th></tr></thead><tbody>${S.cruises.map(x => `<tr class="${x.sid === S.cur ? "cur" : ""}">
       <th>${esc(cruiseLabel(x))}${x.name && x.title ? `<small>${esc(x.title)}</small>` : ""}</th>
       <td data-l="From">${x.a ? esc(dayText(x.a)) + `<small>${esc(fmt(x.a.slice(11)))}</small>` : "No date yet"}</td><td data-l="To">${x.a ? esc(dayText(x.b)) + `<small>${esc(fmt(x.b.slice(11)))}</small>` : ""}</td>
@@ -607,7 +607,7 @@ const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
 /* The same program with its fields always in the same order, so "is anything different" never trips over formatting. */
-const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
+const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", early:p.early === true, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
   events:(d.events||[]).map(e => ({id:e.id, t:e.t||"", e:e.e||"", title:e.title||"", venue:e.venue||"", cat:e.cat||"ship", note:e.note||""}))}))});
 
 /* From when to when a cruise runs, as text that compares the way the moments do (the same rule as server/cruises.mjs). */
@@ -621,12 +621,16 @@ const cruiseLabel = c => c.name || c.title || "New cruise";
 /* The standard time at which one cruise ends and the next one begins, on the day guests leave and new guests board. */
 const SWAP = "12:00";
 /* Which cruise guests see for a given list and moment: the one that is running, and of two the one that started later.
-   None is running: none. The same rule as the server (server/cruises.mjs). */
-const pick = (list, now) => list.filter(x => x.a <= now && now <= x.b).sort((x, y) => x.a === y.a ? (x.sid < y.sid ? -1 : 1) : (x.a < y.a ? 1 : -1))[0] || null;
+   None is running: the very next one, if it is open for guests before its start (early), and otherwise none.
+   The same rule as the server (server/cruises.mjs). */
+const pick = (list, now) => { const on = list.filter(x => x.a <= now && now <= x.b).sort((x, y) => x.a === y.a ? (x.sid < y.sid ? -1 : 1) : (x.a < y.a ? 1 : -1))[0]; if (on) return on;
+  const next = list.filter(x => x.a > now).sort((x, y) => x.a === y.a ? (x.sid < y.sid ? -1 : 1) : (x.a < y.a ? -1 : 1))[0]; return next && next.early === true ? next : null; };
 /* Which cruise guests see once the open draft is published. New dates can move a cruise in front of guests, or away from them. */
-const liveAfter = () => { if (!S.now) return S.live; const hit = pick([...S.cruises.filter(c => c.kind !== "draft" && c.sid !== S.cur).map(c => ({sid:c.sid, a:c.a, b:c.b})), {sid:S.cur, ...spanOf(draft)}], S.now); return hit ? hit.sid : ""; };
+const liveAfter = () => { if (!S.now) return S.live; const hit = pick([...S.cruises.filter(c => c.kind !== "draft" && c.sid !== S.cur).map(c => ({sid:c.sid, a:c.a, b:c.b, early:c.early === true})), {sid:S.cur, ...spanOf(draft), early:draft.early === true}], S.now); return hit ? hit.sid : ""; };
 /* From when guests see a cruise, the way the lists say it: "Sat, Dec 5, 12:00 PM". */
 const startOfCruise = c => (c && c.a ? dayText(c.a, {weekday:"short", month:"short", day:"numeric"}) + ", " + fmt(c.a.slice(11)) : "its first day");
+/* When guests get to see a cruise that has not started, as the end of a sentence. */
+const seenFrom = c => (c && c.early === true ? "before it starts, as soon as no other cruise is running" : "from " + startOfCruise(c));
 /* Which cruise was open last time on this device. */
 const pref = () => { try { return sessionStorage.getItem("tc-cruise") || ""; } catch(e){ return ""; } };
 const cruiseOf = sid => (S.cruises || []).find(c => c.sid === sid) || null;
@@ -757,9 +761,11 @@ function eoResult(){
    Save is the answer. The server publishes the newest program of that cruise again with the new times. */
 function timesSheet(sid){
   const c = cruiseOf(sid); if (!c || !c.a) return; const long = {weekday:"long", month:"long", day:"numeric"};
-  TC.sheet("Cruise times", `<div><span class="caps">${esc(cruiseLabel(c))}</span><h2 id="dlgTitle">When guests <em>see this cruise</em></h2><p class="lede">Only between these two moments. Before and after, guests see the welcome page or the cruise that is running then.</p></div>
+  TC.sheet("Cruise times", `<div><span class="caps">${esc(cruiseLabel(c))}</span><h2 id="dlgTitle">When guests <em>see this cruise</em></h2><p class="lede">Between these two moments. Before and after, guests see the welcome page or the cruise that is running then.</p></div>
     <div class="field"><label class="caps" for="tmFrom">Starts ${esc(dayText(c.a, long))} at</label><input id="tmFrom" type="time" value="${esc(c.from || "")}"></div>
     <div class="field"><label class="caps" for="tmUntil">Ends ${esc(dayText(c.b, long))} at</label><input id="tmUntil" type="time" value="${esc(c.until || "")}"><small>Ship time. The standard is 12:00 PM for both. An empty field means the whole day.</small></div>
+    ${c.state === "coming" ? `<div class="field" id="tmEarly"><span class="caps" id="tmEarlyL">Guests see it</span><div class="opts" role="group" aria-labelledby="tmEarlyL"><button type="button" data-c="tmearly" data-v="0" aria-pressed="${c.early !== true}">From its start</button><button type="button" data-c="tmearly" data-v="1" aria-pressed="${c.early === true}">Before its start too</button></div>
+      <small>Before its start too: guests see this cruise right away, as long as no other cruise is running. Until the first day it tells them when the cruise begins. Its numbers still count from the start.</small></div>` : ""}
     <p class="err" id="err" role="alert"></p>
     <button class="btn" data-c="timesgo" data-sid="${esc(sid)}">Save, live within a minute</button><button class="btn out" data-act="close">Cancel</button>`);
 }
@@ -768,8 +774,9 @@ async function timesGo(b){
   b.disabled = true; const was = b.textContent; b.textContent = "Saving";
   try {
     if (saveT){ clearTimeout(saveT); saveT = null; await pushDraft(); }       /* what was typed a moment ago is saved first, so nothing is lost when the draft comes back with the new times */
-    await TC.api("PUT", "cruises/" + encodeURIComponent(sid) + "/times", {from, until});
-    await loadWorkspace(false, true); S.sailings = null; TC.closeSheet(); renderAll(); toast("Times saved. Guest phones follow within a minute.");
+    const on = document.querySelector('#tmEarly [aria-pressed="true"]');      /* the choice is only asked for a cruise that has not started. Not asked: it stays as it is */
+    await TC.api("PUT", "cruises/" + encodeURIComponent(sid) + "/times", {from, until, ...(on ? {early:on.dataset.v === "1"} : {})});
+    await loadWorkspace(false, true); S.sailings = null; TC.closeSheet(); renderAll(); toast(sid === S.live && (cruiseOf(sid) || {}).state === "coming" ? "Saved. Guests see this cruise now." : "Times saved. Guest phones follow within a minute.");
   } catch(e){ if (e.status === 401){ TC.closeSheet(); return signedOut(); } b.disabled = false; b.textContent = was; if (err) err.textContent = e.message || "The times could not be saved. Check the connection."; }
 }
 /* A new cruise starts as a draft with one empty day. It gets a short name of its own that never changes, so its ratings always find it. */
@@ -847,6 +854,7 @@ function changes(a, b){
   if ((a.start||"") !== (b.start||"")) out.push("First day of the cruise changed");
   if ((a.from||"") !== (b.from||"")) out.push(`The cruise now starts at ${b.from ? fmt(b.from) : "the beginning of its first day"}`);
   if ((a.until||"") !== (b.until||"")) out.push(`The cruise now ends at ${b.until ? fmt(b.until) : "the end of its last day"}`);
+  if ((a.early === true) !== (b.early === true)) out.push(b.early === true ? "Guests can see the cruise before it starts" : "Guests see the cruise only from its start");
   if ((a.name||"") !== (b.name||"")) out.push("Internal name changed (guests never see it)");
   for (let i = 0; i < n; i++){ const x = a.days[i], y = b.days[i], L = `Day ${i+1}`;
     if (!x){ out.push(`${L} added: ${y.port || "no port"}, ${y.events.length} events`); continue; }
@@ -871,6 +879,7 @@ function publishSheet(note){
   const ch = fresh() ? [`New cruise: ${draft.days.length} ${draft.days.length === 1 ? "day" : "days"}, ${draft.days.reduce((k, d) => k + d.events.length, 0)} events`] : changes(P(), draft), warn = checks(draft), was = S.cur === S.live, after = LIVE() ? liveAfter() : "", on = !LIVE() || after === S.cur, over = !!S.now && spanOf(draft).b < S.now;
   TC.sheet("Publish", `<div>${LIVE() && S.cruises.length > 1 ? `<span class="caps">${esc(draft.name || draft.title || "New cruise")}</span>` : ""}<h2 id="dlgTitle">Publish to <em>guests?</em></h2><p class="lede">${!LIVE() ? "Guests see the new program right away."
       : on && was ? "Guests see this cruise now. Every guest phone shows the new program within a minute."
+      : on && spanOf(draft).a > S.now ? "This cruise is open for guests before its start, so guests see it as soon as you publish. Every guest phone changes over within a minute."
       : on ? "With these dates this cruise is running, so guests see it as soon as you publish. Every guest phone changes over within a minute."
       : was ? (after ? `With these dates guests no longer see this cruise. They see ${esc(cruiseLabel(cruiseOf(after) || {}))} instead.` : "With these dates guests no longer see this cruise. They see the welcome page instead.")
       : over ? "This cruise is over. Guests no longer see it."
@@ -887,7 +896,7 @@ async function publishGo(b){
   try {
     if (LIVE()){ clearTimeout(saveT); saveT = null; draft.sid = S.cur; const r = await TC.api("PUT", "program", {program:draft, base:S.ver, summary}); await loadWorkspace(true); S.sailings = null; }
     else { TC.publish(draft); try { localStorage.removeItem(DKEY); } catch(e){} }
-    TC.closeSheet(); TC.buzz([14,50,22]); renderAll(); toast(!LIVE() ? (TC.store.db ? "Published. Guests see it now." : "Published on this device.") : S.cur === S.live ? "Published. Every guest phone updates within a minute." : (cruiseOf(S.cur) || {}).state === "ended" ? "Published. This cruise is over, so guests do not see it." : `Published. Guests see this cruise from ${startOfCruise(cruiseOf(S.cur))}.`);
+    TC.closeSheet(); TC.buzz([14,50,22]); renderAll(); toast(!LIVE() ? (TC.store.db ? "Published. Guests see it now." : "Published on this device.") : S.cur === S.live ? "Published. Every guest phone updates within a minute." : (cruiseOf(S.cur) || {}).state === "ended" ? "Published. This cruise is over, so guests do not see it." : `Published. Guests see this cruise ${seenFrom(cruiseOf(S.cur))}.`);
   } catch(e){
     if (e.status === 409){ const mine = draft; try { await loadWorkspace(true); } catch(x){} draft = mine; renderAll(); publishSheet(`${(e.body && e.body.by) || "A colleague"} published another version ${dayClock(e.body && e.body.at)} while you were editing. The list below now compares your draft with that version. Check it again before you publish.`); }
     else if (e.status === 401){ TC.closeSheet(); signedOut(); }
@@ -1092,6 +1101,7 @@ function onClick(ev){
   else if (c === "eolast") eoResult();
   else if (c === "times") timesSheet(b.dataset.sid);
   else if (c === "timesgo") timesGo(b);
+  else if (c === "tmearly"){ b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); }
   else if (c === "addcruise"){ if (!sure(b, "Click again to add a cruise")) return; if (saveT){ clearTimeout(saveT); saveT = null; pushDraft().then(newCruise); } else newCruise(); }
   else if (c === "rmcruise"){ if (!sure(b, "Click again to take it off the list")) return; const gone = cruiseOf(S.cur); clearTimeout(saveT); saveT = null;
     TC.api("DELETE", "cruises/" + encodeURIComponent(S.cur)).then(() => { S.cur = ""; S.sailings = null; try { sessionStorage.removeItem("tc-cruise"); } catch(e){} return loadWorkspace(false, true); })
@@ -1153,7 +1163,7 @@ function openSailing(file){
   const r = new FileReader();
   r.onload = () => { try { let t = String(r.result).replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "").replace(/^\s*window\.TC_PROGRAM\s*=\s*/, "").replace(/;\s*$/, ""); const p = JSON.parse(t);
       if (!p || !Array.isArray(p.days) || !p.days.length) throw 0;
-      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
+      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), ...(draft.early === true ? {early:true} : {}), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
       dsel = 0; section = "program"; changed(true, null, true); toast(`Cruise file opened in your draft: ${draft.days.length} days. Publish when it is right.`);
     } catch(e){ toast("That file is not a cruise file."); } };
   r.readAsText(file);

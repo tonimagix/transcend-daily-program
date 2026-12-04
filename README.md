@@ -47,6 +47,7 @@ The server checks the level on every request. The browser is never trusted.
 ## What guests see
 
 - Only while their cruise is running (see "Cruises by date"). Before it starts and after it ends: the welcome page, with nothing of any cruise on it.
+- The team can open a cruise for guests before its start. Until its first day the page then says when the cruise begins, and on the day before it offers tomorrow's program.
 - During the cruise always three days: yesterday, today and tomorrow, by the ship's calendar. Today is marked and opens first. The workspace always shows every day.
 - On the first day "yesterday", and on the last day "tomorrow", lie outside the cruise and have no program. They say when the cruise began or ends (`offDay()` in `site/index.html`).
 - The day follows the ship's clock (`TZ` in `site/index.html`, Europe/Berlin), not the phone's. A phone still on home time shows the right day.
@@ -142,6 +143,12 @@ every phone (`running` in `site/index.html`):
 
 So a guest never sees the program of a cruise that is over, or of one that has not begun.
 
+**One exception, set by the team per cruise: open before its start** (`early` in the program). While no cruise is running,
+guests already see the next cruise if it is that one. A running cruise always comes first, and only the very next cruise
+can be open early, never one behind it. Before its first day the page says when the cruise begins (`offDay()`), with the
+itinerary, and on the day before with tomorrow's program. The cruise still starts at its start: its numbers count from there.
+The choice is in **Change times** ("Guests see it: From its start / Before its start too") for a cruise that has not started.
+
 Example, the day one cruise ends and the next begins, both at 12:00 PM: until 11:59 AM guests see the old cruise, from 12:00 PM the new one.
 If the new cruise starts at 11:30 AM, it is on from 11:30 AM. One field on the new cruise moves the swap.
 If it starts at 1:00 PM, guests see the welcome page between 12:00 PM and 1:00 PM.
@@ -149,7 +156,7 @@ If it starts at 1:00 PM, guests see the welcome page between 12:00 PM and 1:00 P
 - The swap happens by itself on a phone that has the app open: with a connection it asks the server in that very minute, without one it decides by its own clock.
 - While a phone can reach the server, the server decides. If the team moved a start time, a phone does not open that cruise early from the file it came with, also not when it is opened again without a connection.
 - The team adds a cruise on the **Cruises** tab (management and admin). It starts as a draft. Guests see nothing of it until it is published and its time has come.
-- **Change times** in the list of cruises opens two fields: starts at, ends at. Saving publishes only the times, at once, and the draft of that cruise gets the same times.
+- **Change times** in the list of cruises opens two fields: starts at, ends at, and for a cruise that has not started the choice to open it before its start. Saving publishes only that, at once, and the draft of that cruise gets the same.
 - Every cruise has its own draft, its own versions, its own ratings, usage counts and reports. The bar under the tabs says which cruise is open and from when guests see it.
 - A cruise can have an **internal name** (the client or the group). The team sees it in the lists, the KPIs and on reports. It is never sent to a guest phone.
 - **A cruise counts from its start.** Ratings and usage counts sent before that moment (a test the day before, say) stay in the database but are not part of the numbers of that cruise.
