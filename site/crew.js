@@ -38,7 +38,7 @@ function toast(t){ const el = $("#cwToast"); el.textContent = t; el.hidden = fal
 function mount(){
   root.innerHTML = `<div class="cw" id="cw">
     <div class="cw-head">
-      <div class="cw-strip"><span><b id="cwRole"></b>&nbsp;&nbsp;Team workspace</span><span class="dim" id="cwNote"></span><span class="cw-acct"><button data-c="bell" id="cwBell"></button><button data-c="acct" id="cwAcct"></button><button data-c="exit">Guest app</button></span></div>
+      <div class="cw-strip" role="region" aria-label="Workspace status"><span><b id="cwRole"></b>&nbsp;&nbsp;Team workspace</span><span class="dim" id="cwNote"></span><span class="cw-acct"><button data-c="bell" id="cwBell"></button><button data-c="acct" id="cwAcct"></button><button data-c="exit">Guest app</button></span></div>
       <header class="cw-bar"><img src="img/logo.png" alt="Transcend"><nav class="cw-tabs" id="cwNav" aria-label="Workspace"></nav>
         <div class="cw-pub"><div class="st" id="cwStatus"></div><button class="cw-link" data-c="discard" id="cwDiscard">Discard</button><button class="cw-btn" data-c="publish" id="cwPublish">Publish to guests</button></div></header>
     </div>
@@ -128,9 +128,9 @@ function programHTML(){
   let live = ""; const pub = TC.program.days[dsel];
   if (dsel === TC.today() && pub){ const m = new Date().getHours()*60 + new Date().getMinutes(), all = [...pub.events].filter(e => normTime(e.t)).sort((a,b) => mins(a.t) - mins(b.t)), end = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };
     const on = all.filter(e => mins(e.t) <= m && end(e) > m), nx = all.find(e => mins(e.t) > m);
-    if (on.length) live = `<section class="nowband"><span class="caps"><i></i>Guests see now</span>${on.map(e => `<div class="now"><span><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span></span><div class="ends solo"><span>Started ${fmt(e.t)}</span><span>Ends <b>${fmt(e.e) || "soon"}</b></span></div></div>`).join("")}</section>`;
-    else if (nx) live = `<section class="nowband next"><span class="caps"><i></i>Up next for guests</span><div class="now"><span><h3>${esc(nx.title)}</h3><span class="caps">${esc(nx.venue)}</span></span><div class="ends solo"><span>Starts ${fmt(nx.t)}</span><span>In <b>${TC.dur(mins(nx.t) - m)}</b></span></div></div></section>`; }
-  return `<div class="cw-days"><nav class="days" aria-label="Days"><div class="track" style="--n:${N};--i:${dsel}">${draft.days.map((x,i) => `<button class="day" aria-selected="${i===dsel}" data-c="dsel" data-i="${i}"><span class="caps">${dateStr(i,{weekday:"short"})}</span><span class="n">${TC.dateFor(draft,i).getDate()}</span><span class="p">${esc(x.port) || "No port yet"}</span></button>`).join("")}<i class="ind"></i></div></nav>
+    if (on.length) live = `<section class="nowband"><span class="caps"><i></i>Guests see now</span>${on.map(e => `<div class="now"><span><h2>${esc(e.title)}</h2><span class="caps">${esc(e.venue)}</span></span><div class="ends solo"><span>Started ${fmt(e.t)}</span><span>Ends <b>${fmt(e.e) || "soon"}</b></span></div></div>`).join("")}</section>`;
+    else if (nx) live = `<section class="nowband next"><span class="caps"><i></i>Up next for guests</span><div class="now"><span><h2>${esc(nx.title)}</h2><span class="caps">${esc(nx.venue)}</span></span><div class="ends solo"><span>Starts ${fmt(nx.t)}</span><span>In <b>${TC.dur(mins(nx.t) - m)}</b></span></div></div></section>`; }
+  return `<div class="cw-days"><nav class="days" role="tablist" aria-label="Days"><div class="track" style="--n:${N};--i:${dsel}">${draft.days.map((x,i) => `<button class="day" role="tab" aria-selected="${i===dsel}" data-c="dsel" data-i="${i}"><span class="caps">${dateStr(i,{weekday:"short"})}</span><span class="n">${TC.dateFor(draft,i).getDate()}</span><span class="p">${esc(x.port) || "No port yet"}</span></button>`).join("")}<i class="ind"></i></div></nav>
       <button class="cw-addday" data-c="addday"><span class="caps">Add a day</span><b>+</b></button></div>
     <div class="dayGrid cw-grid">
       <div class="g-t"><div class="title pad"><span class="caps">Day ${dsel+1} of ${N}, ${dateStr(dsel,{weekday:"long",month:"long",day:"numeric"})}</span>
@@ -171,7 +171,7 @@ function settingsHTML(){
 function teamHTML(){
   const y = '<td>Yes</td>', n = '<td class="n">No</td>', v = '<td>View only</td>';
   return `<div class="pg"><span class="caps">Who sees what</span><h1>Team <em>access</em></h1><p class="rp-lede">Three levels. Each person gets the one that fits the job, and sees only what that level allows.</p>
-    <table class="mx"><thead><tr><th></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
+    <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
       <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
       ${LIVE() ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
       <tr><th>KPIs and guest feedback</th>${y}${y}${v}${y}</tr>
@@ -259,7 +259,8 @@ function kpiHTML(){
     ${sail ? `<section><h2 class="h2">Sailing by <em>sailing</em></h2><table class="mx sail"><thead><tr><th>Sailing</th><th>Ratings</th><th>Average</th><th>Satisfaction</th><th>Recommend</th></tr></thead><tbody>${sail.map(x => `<tr><th>${esc(x.title || x.sid)}<small>${x.start ? new Date(x.start + "T12:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}) : ""}</small></th><td>${x.n}</td><td>${x.n ? x.avg.toFixed(1) : "n/a"}</td><td>${x.n ? Math.round(x.happy / x.n * 100) + "%" : "n/a"}</td><td>${x.rn ? signed(Math.round((x.promoters - x.detractors) / x.rn * 100)) : "n/a"}</td></tr>`).join("")}</tbody></table>${sail.length < 2 ? `<p class="cw-hint">Every sailing adds a line here. The trend starts with your second sailing.</p>` : ""}</section>` : ""}</div>`;
 }
 function fbCsv(){
-  const d = fbData(), all = d.all || [], cell = v => `"${String(v ?? "").replace(/"/g, '""').replace(/[\r\n]+/g, " ")}"`;
+  const d = fbData(), all = d.all || [], /* Guests write the comments. A comment that starts like a spreadsheet formula (= + - @) gets a leading apostrophe, so Excel shows it as text and never runs it. */
+    cell = v => { let s = String(v ?? "").replace(/[\r\n\t]+/g, " "); if (typeof v !== "number" && /^\s*[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   return ["Day,Port,Question,Score,Department,Comment,When,Handled by,Handled note", ...all.map(f => [f.day, f.port, f.kind === "recommend" ? "Recommend 0 to 10" : "Stars 1 to 5", f.rating, f.topic, f.text, when(f.ts), f.handledBy, f.handledNote].map(cell).join(","))].join("\r\n");
 }
 
@@ -447,6 +448,17 @@ async function pushDraft(){
   catch(e){ if (e.status === 409){ try { await loadWorkspace(false, true); renderMain(); } catch(x){} } else if (e.status === 401) return signedOut(); else toast("The draft could not be saved. Check the connection."); }
   saving = false; if (saveAgain){ saveAgain = false; pushDraft(); } else renderHead();
 }
+/* Closing the tab or switching away within a second of the last keystroke: the change is sent right then, in a way the browser finishes even while the page goes away. */
+function flushDraft(){
+  if (!saveT || !LIVE() || saving || !draft || !document.body.classList.contains("crewmode")) return;
+  clearTimeout(saveT); saveT = null; const body = JSON.stringify({draft: dirty() ? draft : null, ver:S.draftVer});
+  if (body.length > 60000){ pushDraft(); return; }      /* too large for that way of sending: the normal save runs instead */
+  saving = true;
+  fetch("/api/draft", {method:"PUT", credentials:"same-origin", keepalive:true, headers:{"content-type":"application/json", "x-tc":"1"}, body})
+    .then(r => r.ok ? r.json() : null).then(r => { if (r && r.ver){ S.draftVer = r.ver; S.draftBy = dirty() ? who() : ""; S.draftAt = dirty() ? Date.now() : null; } }).catch(() => {})
+    .then(() => { saving = false; if (saveAgain){ saveAgain = false; pushDraft(); } else if (document.body.classList.contains("crewmode")) renderHead(); });
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushDraft(); }); addEventListener("pagehide", flushDraft);
 function signedOut(){ saving = false; toast("You were signed out. Please sign in again."); TC.exit(); location.hash = "#crew"; }
 async function loadFeedback(){
   try { const [f, s] = await Promise.all([TC.api("GET", "feedback?sid=" + encodeURIComponent(TC.sidOf(TC.program))), TC.api("GET", "sailings")]); S.fb = f.feedback; S.sailings = s.sailings; }
@@ -557,7 +569,7 @@ function codeSheet(name, email, code, fresh){
 function peopleHTML(){
   if (!S.users){ loadUsers(); return `<p class="cw-hint">Loading the team</p>`; }
   const mine = TC.store.user && TC.store.user.id, iAmAdmin = TC.role === "admin", opt = r => Object.entries(ROLES).filter(([k]) => k !== "admin" || iAmAdmin || r === "admin").map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v.label}</option>`).join("");
-  return `<table class="mx people"><thead><tr><th>Person</th><th>Access level</th><th>Status</th><th></th></tr></thead><tbody>${S.users.map(u => `<tr data-id="${esc(u.id)}" class="${u.active ? "" : "off"}">
+  return `<table class="mx people"><thead><tr><th>Person</th><th>Access level</th><th>Status</th><th><span class="vh">Actions</span></th></tr></thead><tbody>${S.users.map(u => `<tr data-id="${esc(u.id)}" class="${u.active ? "" : "off"}">
       <th>${esc(u.name)}${u.id === mine ? " (you)" : ""}<small>${esc(u.email)}</small></th>
       <td><select class="in" data-u="role" aria-label="Access level for ${esc(u.name)}" ${u.id === mine || !u.active || (u.role === "admin" && !iAmAdmin) ? "disabled" : ""}>${opt(u.role)}</select></td>
       <td>${!u.active ? "Access removed" : u.mustChange ? "Has a code, not signed in yet" : u.lastLogin ? "Last sign in " + esc(dayClock(u.lastLogin)) : "Active"}</td>

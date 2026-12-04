@@ -163,7 +163,7 @@ html[data-big] .facts div+div{padding-left:0;border-left:0;border-top:1px solid 
 .now{display:grid;grid-template-columns:1fr 14px;column-gap:14px;align-items:center;width:100%;padding:18px 24px 24px;transition:background .25s}
 .now:active{background:rgba(255,255,255,.08);transition-delay:.06s}
 .now+.now{border-top:1px solid rgba(255,255,255,.2)}
-.now h3{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.12}
+.now h2,.now h3{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.12}
 .now .caps{color:rgba(255,255,255,.86);margin-top:6px;display:block}
 .now .chev{color:#fff;opacity:.8}
 .prog{grid-column:1/-1;height:2px;background:rgba(255,255,255,.3);margin:20px 0 10px;position:relative}
@@ -222,10 +222,10 @@ li:last-child>.stop{border-bottom:1px solid var(--line)}
 .stop .pic img{width:100%;height:100%;object-fit:cover}
 .stop .caps{color:var(--grey);display:block;font-size:12px}
 .stop .caps b{font-weight:600;color:var(--ink);background:var(--butter);padding:2px 7px 1px;margin-left:8px}
-.stop h3{font-family:var(--display);font-weight:400;font-size:29px;line-height:1.15;margin:3px 0 2px}
+.stop h2{font-family:var(--display);font-weight:400;font-size:29px;line-height:1.15;margin:3px 0 2px}
 .stop p{font-size:15px;color:var(--grey);font-variant-numeric:tabular-nums;line-height:1.35}
 .stop.gone img{filter:grayscale(1);opacity:.7}
-@media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h3{font-size:25px}}
+@media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h2{font-size:25px}}
 .empty{padding:6px 24px 30px}
 .empty p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:24px}
 
@@ -376,7 +376,7 @@ body.inst #view{padding-bottom:170px}
   .btn:hover{opacity:.9}
   .foot{padding:36px 24px 40px;display:flex;justify-content:center;gap:28px;align-items:baseline}
   .foot .caps{display:inline;margin:0}
-  .crewlink{display:inline;color:#8A8D92;font-size:13px;text-decoration:underline;text-underline-offset:4px}
+  .crewlink{display:inline;color:#6B6E73;font-size:13px;text-decoration:underline;text-underline-offset:4px}
   .routewrap{max-width:1200px;margin:0 auto;padding:40px 40px 0}
   .routewrap .title{padding:24px 0 40px;text-align:center}
   .routewrap h1{font-size:60px}
@@ -385,9 +385,9 @@ body.inst #view{padding-bottom:170px}
   li:last-child>.stop{border:0}
   .stop .pic{width:100%;margin-bottom:16px}
   .stop .chev{display:none}
-  .stop h3{font-size:32px}
+  .stop h2{font-size:32px}
   .stop:hover{background:none}
-  .stop:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+  .stop:hover h2{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
   #p-feedback>*{max-width:640px;margin-left:auto;margin-right:auto}
   #p-feedback .title{padding-top:64px}
   #p-feedback h1{font-size:60px}
@@ -419,8 +419,6 @@ body.inst #view{padding-bottom:170px}
 <label id="hx" class="vh" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 <div id="crew"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
-<!-- Netlify Forms reads this hidden form at deploy time so guest feedback lands in the Netlify dashboard -->
-<form name="feedback" data-netlify="true" netlify-honeypot="bot-field" hidden><input name="bot-field"><input name="rating"><input name="topic"><textarea name="comments"></textarea><input name="port"><input name="day"></form>
 
 <script src="program.js"></script>
 <script>
@@ -563,9 +561,12 @@ let pulled = Promise.resolve();
 async function pull(){
   try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; seen(r.build);
     if (r.program && Array.isArray(r.program.days) && r.program.days.length && revOf(r.program) > revOf(program) && !document.body.classList.contains("crewmode")) setProgram(r.program, r.ver);
-  } catch(e){ if (store.api === null) store.api = false; }
+    if (!opened){ opened = true; track("open"); }
+    drain();
+  } catch(e){ if (store.api !== true) store.api = false; }   /* not reached this time. The app asks again: every 90 seconds, when it comes back to the front, when the phone is online again */
   notify("sync");
 }
+let opened = false;
 /* A light tap under the finger. Android phones vibrate. iPhones do not let web pages vibrate, so a hidden switch is flipped, which iOS answers with its own tick. */
 const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function buzz(p){ try { if (navigator.vibrate) navigator.vibrate(p); else if (IOS) document.getElementById("hx").click(); } catch(e){} }
@@ -642,7 +643,8 @@ const fontsOf = l => document.fonts && document.fonts.load ? Promise.all(l.map(f
 const PICS = new Map();
 const pic = key => { let p = PICS.get(key); if (!p){ const im = new Image(), loaded = new Promise(r => { im.onload = im.onerror = r; }); im.src = "img/" + key + ".jpg";
     /* ready when the browser has unpacked it. A tab in the background may never report that, so a loaded photo counts as ready a moment later. */
-    p = Promise.race([im.decode ? im.decode().catch(() => {}) : loaded, loaded.then(() => wait(200))]).then(() => im); PICS.set(key, p); } return p; };
+    /* a photo that did not arrive (weak Wi-Fi) is forgotten, so it is fetched again the next time it is needed. The caller gets nothing and shows the brand image */
+    p = Promise.race([im.decode ? im.decode().catch(() => {}) : loaded, loaded.then(() => wait(200))]).then(() => { if (im.naturalWidth) return im; PICS.delete(key); return null; }); PICS.set(key, p); } return p; };
 const mins = t => { const [h,m] = String(t).split(":").map(Number); return h*60+(m||0); };
 const fmt = t => { if(!t) return ""; const [h,m] = t.split(":").map(Number); return ((h%12)||12) + ":" + String(m).padStart(2,"0") + (h<12?" AM":" PM"); };
 const dur = m => m >= 60 ? Math.floor(m/60) + (m >= 120 ? " hours" : " hour") + (m%60 ? " " + (m%60) + " min" : "") : m + " min";
@@ -677,7 +679,10 @@ const endOf = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); retu
 const sorted = d => [...d.events].sort((a,b) => mins(a.t) - mins(b.t));
 const find = id => { for (const [i,d] of program.days.entries()) { const e = d.events.find(x => x.id === id); if (e) return [e,i]; } return [null,-1]; };
 const slug = v => String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = slug(d.port); return IMGS.includes(k) ? k : null; };
+/* A port may be typed the English way or without the umlaut. It is still the same port, with the same photo and the same city page. */
+const SAME = {nuremberg:"nurnberg", nuernberg:"nurnberg", wuerzburg:"wurzburg", koln:"cologne", koeln:"cologne", strassburg:"strasbourg", "frankfurt-am-main":"frankfurt"};
+const portKey = name => { const k = slug(name); return SAME[k] || k; };
+const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = portKey(d.port); return IMGS.includes(k) ? k : null; };
 
 let T = todayIdx(), R = rawIdx(), sel = T >= 0 ? T : visible()[0], tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
 
@@ -710,11 +715,11 @@ function bodyHTML(){
   const tk = isToday ? ticker(d) : "";
   let h = tk ? `<div class="ticker">${tk}</div>` : "", first = false;
   if (isToday && now.length) h += `<section class="nowband"><span class="caps"><i></i>Happening now</span>${now.map(e => { const s = mins(e.t), en = endOf(e), p = Math.min(100, Math.max(2, (m-s)/(en-s)*100));
-      return `<button class="now" data-act="open" data-id="${esc(e.id)}"><span><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span></span>${CHEV}<div class="prog"><i style="width:${p.toFixed(1)}%"></i></div><div class="ends"><span>Started ${fmt(e.t)}</span><span>Ends in <b>${dur(en-m)}</b></span></div></button>`; }).join("")}</section>`;
+      return `<button class="now" data-act="open" data-id="${esc(e.id)}"><span><h2>${esc(e.title)}</h2><span class="caps">${esc(e.venue)}</span></span>${CHEV}<div class="prog"><i style="width:${p.toFixed(1)}%"></i></div><div class="ends"><span>Started ${fmt(e.t)}</span><span>Ends in <b>${dur(en-m)}</b></span></div></button>`; }).join("")}</section>`;
   else if (isToday && rest.length){ const e = rest.shift();
-    h += `<section class="nowband next"><span class="caps"><i></i>Up next</span><button class="now" data-act="open" data-id="${esc(e.id)}"><span><h3>${esc(e.title)}</h3><span class="caps">${esc(e.venue)}</span></span>${CHEV}<div class="ends solo"><span>Starts ${fmt(e.t)}</span><span>In <b>${dur(mins(e.t)-m)}</b></span></div></button></section>`; }
+    h += `<section class="nowband next"><span class="caps"><i></i>Up next</span><button class="now" data-act="open" data-id="${esc(e.id)}"><span><h2>${esc(e.title)}</h2><span class="caps">${esc(e.venue)}</span></span>${CHEV}<div class="ends solo"><span>Starts ${fmt(e.t)}</span><span>In <b>${dur(mins(e.t)-m)}</b></span></div></button></section>`; }
   else if (isToday && all.length){ const nx = program.days[sel+1];
-    h += `<section class="nowband next"><span class="caps"><i></i>Today</span><div class="now"><span><h3>That is today's program</h3><span class="caps">${nx ? "Tomorrow: " + esc(nx.port) : "Thank you for sailing with us"}</span></span></div></section>`; }
+    h += `<section class="nowband next"><span class="caps"><i></i>Today</span><div class="now"><span><h2>That is today's program</h2><span class="caps">${nx ? "Tomorrow: " + esc(nx.port) : "Thank you for sailing with us"}</span></span></div></section>`; }
   if (!all.length) return h + `<h2 class="h2">The <em>program</em></h2><div class="empty"><p>Your onboard team is putting this day together.</p></div>`;
   const periods = [["morning",0,720],["afternoon",720,1080],["evening",1080,1441]];
   first = isToday && now.length > 0;
@@ -735,8 +740,11 @@ function setPhoto(d, animate){
     el.classList.remove("new");
     if (still || (!animate && (st.children.length || document.documentElement.classList.contains("boot")))){ st.replaceChildren(el); return; }
     void el.offsetWidth; el.classList.add("new"); st.appendChild(el); setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 650); };
-  if (!key){ const el = document.createElement("div"); el.className = "brand"; put(el); return; }
-  pic(key).then(im => { im.alt = d.port; put(im); });   /* the very picture that was unpacked is the one put on screen */
+  const brand = () => { const el = document.createElement("div"); el.className = "brand"; return el; };
+  if (!key){ put(brand()); return; }
+  pic(key).then(im => { if (shownImg !== key) return;
+    if (!im){ put(brand()); shownImg = null; return; }    /* the photo did not arrive: the brand image stands in, and the photo is tried again with the next look at the clock */
+    im.alt = d.port; put(im); });   /* the very picture that was unpacked is the one put on screen */
 }
 /* Changing day: the date strip answers at once. The old day leaves, and the new day arrives together with its photo.
    A redraw of the same day (the clock moving on, a newer program) touches only the lines that changed. */
@@ -755,18 +763,18 @@ function fillDay(dir){
 function programShell(){
   const vis = visible();
   return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = program.days[i], rel = relDay(i);
-      return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" aria-label="${rel ? rel + ", " : ""}${dstr(i,{weekday:"long",month:"long",day:"numeric"})}, ${esc(x.port)}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>
+      return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
     <section class="band"><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="tab" data-t="feedback">Share feedback<small>Rate your experience in a few taps</small></button></section>
     <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 function feedbackView(){
-  if (fbDone) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p>Your onboard team has it now.</p>${recoAsked() ? "" : `<div class="reco" id="reco"><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
+  if (fbDone) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>${recoAsked() ? "" : `<div class="reco" id="reco"><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
   pick = {topic:null, rating:0};
   return `<div class="title pad"><span class="caps">Your onboard team reads every one</span><h1>How are we <em>doing?</em></h1></div>
     <div class="form">
-    <div><span class="caps lg">1. Tap your rating</span><div class="stars" role="group" aria-label="Rating from 1 to 5 stars">${[1,2,3,4,5].map(v=>`<button data-act="rate" data-v="${v}" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word"></p><p class="err in" id="e-rating" role="alert"></p></div>
+    <div><span class="caps lg">1. Tap your rating</span><div class="stars" role="group" aria-label="Rating from 1 to 5 stars">${[1,2,3,4,5].map(v=>`<button data-act="rate" data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
     <div><span class="caps lg">2. What is it about?</span><div class="opts">${TOPICS.map(t=>`<button aria-pressed="false" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
     <div class="field"><label class="caps" for="fbText">3. Tell us more, if you like</label><textarea id="fbText" placeholder="Type here"></textarea></div>
     <button class="btn" data-act="sendfb">Send feedback</button></div>`;
@@ -797,9 +805,9 @@ const recoKey = () => KEY + "-reco-" + sidOf(program);
 const recoAsked = () => { try { return localStorage.getItem(recoKey()) === "1"; } catch(e){ return false; } };
 function routeView(){
   const days = program.days;
-  return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days.at(-1).port)}</span><h1>Your <em>itinerary</em></h1></div>
+  return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days[days.length - 1].port)}</span><h1>Your <em>itinerary</em></h1></div>
     <ol class="stops" style="--cols:${days.length <= 5 ? days.length : days.length <= 8 ? 4 : 5}">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d);
-      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="city" data-i="${i}" aria-label="About ${esc(d.port)}"><span class="pic">${k?`<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:1000px) 220px, 92px" alt="" decoding="sync" fetchpriority="low">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h3>${esc(d.port)}</h3><p>${esc(d.country)}${tm?"<br>"+tm:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
+      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="city" data-i="${i}"><span class="pic">${k?`<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:1000px) 220px, 92px" alt="" decoding="sync" fetchpriority="low">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h2>${esc(d.port)}</h2><p>${esc(d.country)}${tm?"<br>"+tm:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
     <div class="foot"><span>Choose a port to read about it.</span></div>`;
 }
 /* The city page of a port: what it is, what is good to know, what is worth seeing. The texts live in ports.js,
@@ -808,13 +816,14 @@ let portsLoad = null;
 const ports = () => portsLoad || (portsLoad = new Promise(ok => { if (window.TC_PORTS) return ok(); const s = document.createElement("script"); s.src = "ports.js"; s.onload = ok; s.onerror = () => { portsLoad = null; ok(); }; document.head.appendChild(s); }));
 function citySheet(i){
   const d = program.days[i]; if (!d) return;
-  const k = imgOf(d), c = (window.TC_PORTS || {})[slug(d.port)], times = [["Arrive", d.arrive], ["Depart", d.depart]].filter(f => f[1]);
+  const k = imgOf(d), c = (window.TC_PORTS || {})[portKey(d.port)], times = [["Arrive", d.arrive], ["Depart", d.depart]].filter(f => f[1]);
   open(dstr(i,{weekday:"long",month:"long",day:"numeric"}), `${k ? `<div class="cityimg"><img src="img/${k}.jpg" alt="${esc(d.port)}"></div>` : ""}
     <div><span class="caps">${esc(d.country)}${relDay(i) ? " &middot; " + relDay(i) : ""}</span><h2 id="dlgTitle">${esc(d.port)}</h2>${c ? `<p class="lede">${esc(c.lead)}</p>` : ""}</div>
     ${times.length ? `<dl class="facts in">${times.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : ""}
     ${c && c.know && c.know.length ? `<div><h3 class="h3s">Good to <em>know</em></h3><ul class="know">${c.know.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
     ${c && c.see && c.see.length ? `<div><h3 class="h3s">Worth <em>seeing</em></h3><ul class="feat one">${c.see.map(x => `<li><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p></li>`).join("")}</ul></div>` : ""}
     <button class="btn out" data-act="close">Close</button>`);
+  const im = dlg.querySelector(".cityimg img"); if (im) im.onerror = () => im.parentElement.remove();
 }
 function chrome(){
   const t = $("#tabs"); t.style.setProperty("--i", TABS.indexOf(tab));
@@ -873,8 +882,9 @@ const PW = `<p class="hint">At least 8 characters. Something only you know.</p>`
 const unveil = () => { if (!built) buildAll(); document.documentElement.classList.remove("boot-team"); };
 async function pinSheet(){
   /* "Who is signed in" is asked while the program is still loading, so the workspace opens without a detour. */
-  const early = CAN_API && store.api !== false ? api("GET", "me").then(r => r, e => ({err:e})) : null;
-  if (store.api === null) await pulled;
+  if (CAN_API && store.api === false) pulled = pull();     /* the last try failed: the connection may be back by now */
+  const early = CAN_API ? api("GET", "me").then(r => r, e => ({err:e})) : null;
+  if (CAN_API && store.api !== true) await pulled;
   if (store.api){
     const r = early ? await early : null; if (r && r.user) return enterCrew(r.user.role, r.user);
     if (r && r.err && r.err.body && r.err.body.mustChange){ unveil(); return passwordSheet(true); }
@@ -907,12 +917,13 @@ function passwordSheet(first, current){
     <div class="field"><label class="caps" for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password">${PW}</div>
     <div class="field"><label class="caps" for="pwNew2">New password again</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
     <p class="err" id="err" role="alert"></p><button class="btn" data-act="setpass">Save my password</button>`);
-  dlg.dataset.first = first ? "1" : ""; dlg.dataset.cur = current || ""; $(current ? "#pwNew" : "#pwOld").focus();
+  givenCode = current || ""; $(current ? "#pwNew" : "#pwOld").focus();
 }
+let givenCode = "";
 let busyAuth = false;
 const guard = async (btn, fn) => { if (busyAuth) return; busyAuth = true; const b = dlg.querySelector(`[data-act="${btn}"]`), t = b && b.textContent; if (b){ b.disabled = true; b.textContent = "One moment"; } try { await fn(); } catch(e){ fail(e.message || "Something went wrong. Please try again."); } finally { busyAuth = false; if (b && b.isConnected){ b.disabled = false; b.textContent = t; } } };
 const login = () => guard("login", async () => { const email = $("#liEmail").value.trim(), pw = $("#liPass").value; if (!email || !pw) throw new Error("Enter your email and your password."); const r = await api("POST", "login", {email, password:pw}); buzz(12); if (r.user.mustChange) return passwordSheet(true, pw); close(); enterCrew(r.user.role, r.user); });
-const setPassword = () => guard("setpass", async () => { const cur = dlg.dataset.cur || $("#pwOld").value, a = $("#pwNew").value, b2 = $("#pwNew2").value; if (a !== b2) throw new Error("The two new passwords are not the same."); const r = await api("POST", "password", {current:cur, next:a}); buzz(12); close(); if (document.body.classList.contains("crewmode")){ store.user = r.user; notify("account"); } else enterCrew(r.user.role, r.user); });
+const setPassword = () => guard("setpass", async () => { const cur = givenCode || $("#pwOld").value, a = $("#pwNew").value, b2 = $("#pwNew2").value; if (a !== b2) throw new Error("The two new passwords are not the same."); const r = await api("POST", "password", {current:cur, next:a}); givenCode = ""; buzz(12); close(); if (document.body.classList.contains("crewmode")){ store.user = r.user; notify("account"); } else enterCrew(r.user.role, r.user); });
 const setup = () => guard("setup", async () => { const r = await api("POST", "setup", {name:$("#suName").value.trim(), email:$("#suEmail").value.trim(), password:$("#suPass").value, code:$("#suCode").value.trim()}); if (location.hash === "#setup") history.replaceState(null, "", location.pathname + "#crew"); close(); enterCrew(r.user.role, r.user); });
 
 /* ---------- Crew workspace: loaded only after sign in, guests never download it ---------- */
@@ -926,7 +937,7 @@ async function enterCrew(role, user){
     const [ok] = await Promise.all([window.TC.crewStart(), Promise.race([fontsOf(FONTS.concat(LATER)), wait(900)])]);
     if (ok === false){ unveil(); return; }
     swap(() => { document.body.classList.add("crewmode"); document.documentElement.classList.remove("boot", "boot-team"); hideInstall(true); scrollTo(0,0); }, $("#crew"), true);
-  } catch(e){ crewLoad = null; unveil(); }
+  } catch(e){ crewLoad = null; unveil(); open("Team", `<div><h2 id="dlgTitle">No <em>connection</em></h2><p class="lede">The team workspace could not be loaded. Check the internet connection and try again.</p></div><button class="btn out" data-act="close">Close</button>`); }
 }
 /* Used by the workspace after the server confirms a publish, and when a newer program arrives. */
 function setProgram(p, ver){ program = clone(p); if (ver !== undefined) store.ver = ver; cache(); if (!document.body.classList.contains("crewmode")) refresh(); notify("program"); }
@@ -952,7 +963,7 @@ document.addEventListener("click", ev => {
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); }
   else if (a==="close") close();
   else if (a==="open") eventSheet(b.dataset.id);
-  else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => s.classList.toggle("on", i < pick.rating)); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr(); }
+  else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => { s.classList.toggle("on", i < pick.rating); s.setAttribute("aria-pressed", i === pick.rating - 1); }); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr(); }
   else if (a==="pick"){ pick[b.dataset.g] = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o===b)); clearErr(); }
   else if (a==="sendfb"){
     if (!pick.rating) return fail("Please tap a star to rate.", "e-rating");
@@ -975,18 +986,33 @@ document.addEventListener("click", ev => {
 });
 dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest(".sh")){ const go = dlg.querySelector(".sh > .btn[data-act]"); if (go){ e.preventDefault(); go.click(); } } });
 
-/* Feedback goes to the shared store when there is one, and to Netlify Forms on the live site. */
+/* A rating is never lost to weak Wi-Fi. It is written down on the phone first and stays there until the server confirms it.
+   It is sent at once, and again whenever the app reaches the server: every 90 seconds, when the app comes back to the front,
+   when the phone is online again, and the next time the app is opened. Each rating carries a random number, so the server
+   stores it once even if it arrives twice. */
 const LIVE = location.protocol === "https:" && !/claude|anthropic/.test(location.hostname);
+const OUT = KEY + "-outbox", HELD = "Saved on your phone. It sends itself as soon as the connection is back.", SENT = "Your onboard team has it now.";
+let outbox = []; try { const o = JSON.parse(localStorage.getItem(OUT)); if (Array.isArray(o)) outbox = o.filter(f => f && f.cid && Date.now() - (+f.ts || 0) < 14 * 864e5).slice(-50); } catch(e){}
+const saveOut = () => { try { localStorage.setItem(OUT, JSON.stringify(outbox)); } catch(e){} };
+const newId = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch(e){} return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12); };
+const fbState = () => { const el = $("#fbState"); if (el) el.textContent = outbox.length ? HELD : SENT; };
+let draining = false;
+async function drain(){
+  if (draining || !outbox.length || !CAN_API) return; draining = true;
+  try { for (const f of [...outbox]){
+      let gone = false;
+      try { await api("POST", "feedback", f); gone = true; }
+      catch(e){ if (!e.status) break;                      /* no connection: everything waits for the next try */
+        gone = e.status === 400 || e.status === 413; }     /* a rating the server will never accept is not sent again. Anything else is tried again later */
+      if (gone){ outbox = outbox.filter(x => x.cid !== f.cid); saveOut(); notify("feedback"); } }
+  } finally { draining = false; fbState(); }
+}
 function sendFeedback(f){
-  f.sid = sidOf(program); track("feedback", f.kind === "recommend" ? "recommend" : "sent");
-  if (store.api){ api("POST", "feedback", f).then(() => notify("feedback"), () => formPost(f)); return; }
+  f.sid = sidOf(program); f.cid = newId(); track("feedback", f.kind === "recommend" ? "recommend" : "sent");
+  if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
+  /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
   else { feedback.push(f); cache(); notify("feedback"); }
-  if (LIVE) formPost(f);
-}
-/* Safety net: if the server cannot be reached, the rating still lands in Netlify Forms. */
-function formPost(f){
-  if (LIVE && f.kind !== "recommend") try { fetch("/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams({"form-name":"feedback", rating:String(f.rating), topic:f.topic, comments:f.text, port:f.port, day:String(f.day)}).toString()}).catch(() => {}); } catch(e){}
 }
 /* ---------- Add to home screen. Shown on every visit until the app is on the phone, and never again after that.
    "Not now" hides it until the next visit.
@@ -1022,13 +1048,16 @@ async function install(){
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
 addEventListener("appinstalled", () => { track("install", "installed"); setInstalled(); hideInstall(true); });
 if (LIVE || DBG || location.hostname === "localhost") setTimeout(showInstall, 1600);
-if (CAN_API){ setInterval(() => { if (!document.hidden && store.api) pull(); }, 90000); document.addEventListener("visibilitychange", () => { if (!document.hidden && store.api) pull(); }); addEventListener("online", () => { if (store.api) pull(); }); }
+if (CAN_API){ const again = () => { if (!document.hidden) pulled = pull(); }; setInterval(again, 90000); document.addEventListener("visibilitychange", again); addEventListener("online", again); }
 
 /* A newer version of the app. A phone keeps an open app in memory for days, and a laptop keeps a tab open, so they
    would go on running the old version. The server says which version is live. When that changes, the app reloads
    itself at a quiet moment: nothing is open, nobody is typing, no rating is half written. Once per version. */
 let BUILD = null, stale = false;
-function seen(b){ if (!b || typeof b !== "string") return; if (BUILD === null){ BUILD = b; return; } if (b !== BUILD) stale = b; renew(); }
+const builds = () => { try { return (sessionStorage.getItem("tc-builds") || "").split(",").filter(Boolean); } catch(e){ return []; } };
+const noteBuild = b => { try { const l = builds(); if (!l.includes(b)) sessionStorage.setItem("tc-builds", l.concat(b).slice(-12).join(",")); } catch(e){} };
+/* Right after a release two answers can disagree for a minute or two about which version is live. Only a version this tab has never run counts as new. */
+function seen(b){ if (!b || typeof b !== "string") return; if (BUILD === null){ BUILD = b; noteBuild(b); return; } if (b !== BUILD && !builds().includes(b)) stale = b; renew(); }
 function renew(){
   if (!stale) return;
   const el = document.activeElement, typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -1046,7 +1075,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rene
     if (JSON.stringify(d) === JSON.stringify(program)) return; program = clone(d); cache(); if (!document.body.classList.contains("crewmode")) refresh(); notify("program"); }, () => {});
   db.collection("feedback").orderBy("ts","desc").limit(800).onSnapshot(q => { feedback = q.docs.map(x => Object.assign({id:x.id}, x.data())); notify("feedback"); }, () => {});
 } catch(e){} })();
-try { if (LIVE && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e){}
+const helper = () => { try { if (LIVE && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e){} };
 
 /* Swipe left or right on the program to change day */
 let sw = null;
@@ -1064,7 +1093,7 @@ try { history.scrollRestoration = "manual"; } catch(e){}
 if (AS){ const c = document.createElement("div"); c.className = "aschip"; c.textContent = "Preview: " + new Date(AS.y, AS.mo-1, AS.d).toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"}) + ", " + fmt(String(AS.h).padStart(2,"0") + ":" + String(AS.mi).padStart(2,"0")); c.title = "Tap to hide"; c.addEventListener("click", () => c.remove()); document.body.appendChild(c); }
 const teamBoot = document.documentElement.classList.contains("boot-team");   /* the team link: the guest app is not built or loaded until it is needed */
 if (!teamBoot) buildAll();
-if (CAN_API){ store.api = null; pulled = pull(); pulled.then(() => track("open")); }
+if (CAN_API){ store.api = null; pulled = pull(); }
 if (location.hash === "#crew" || location.hash === "#setup"){ if (teamDevice()) loadCrew().catch(() => { crewLoad = null; }); pinSheet(); }
 /* Launch: the page waits for the fonts of its first screen and then appears in one move, so no text changes shape
    after it is shown. One second at most, even on the slowest connection. The first photo fades in if it is later than that.
@@ -1072,7 +1101,7 @@ if (location.hash === "#crew" || location.hash === "#setup"){ if (teamDevice()) 
 const fontsIn = fontsOf(FONTS), firstPhoto = teamBoot ? null : imgOf(program.days[sel]);
 const warm = () => { if (!built || document.body.classList.contains("crewmode")) return; const k0 = imgOf(program.days[sel]);
   Promise.race([k0 ? pic(k0) : 0, wait(2500)]).then(() => (window.requestIdleCallback || setTimeout)(() => { if (document.body.classList.contains("crewmode")) return; buildLate(); for (const d of program.days){ const k = imgOf(d); if (k) pic(k); } })); };
-Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => { document.documentElement.classList.remove("boot"); fontsOf(LATER); warm(); });
+Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => { document.documentElement.classList.remove("boot"); fontsOf(LATER); warm(); setTimeout(helper, 1200); });
 /* The clock moves on: countdowns and "happening now" are brought up to date. Only the lines that changed are touched. */
 const clockMoved = () => { if (built && !drag && !document.body.classList.contains("crewmode")){ if (rawIdx() !== R) refresh(); else if (sel === T) fillDay(null); } };
 setInterval(clockMoved, 30000);

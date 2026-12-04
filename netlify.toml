@@ -30,6 +30,10 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Strict-Transport-Security = "max-age=31536000"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    # The app may only load its own files and only talk to its own server. If a line of harmful code ever got into a page,
+    # it could not pull in more code from elsewhere or send anything to another site.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 # Old links and printed QR codes that carry a path: Netlify answers any address that does not exist with site/404.html,
 # and that page sends the guest to the daily program. No rule is needed here for it.
