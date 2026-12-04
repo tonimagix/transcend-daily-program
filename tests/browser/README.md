@@ -1,0 +1,29 @@
+# Browser checks
+
+These open the real app in a real browser and use it the way guests and the team do.
+The server tests are in `server/test/` and run with `npm test`.
+
+| File | What it checks |
+|---|---|
+| `flows.py` | Every flow end to end: guest pages, ratings, sign in, every access level, edit, publish, team, share. |
+| `steady.py` | Nothing blinks or jumps. Three-day view, city pages, install pop-up, ship time, new version. |
+| `review.py` | Weak Wi-Fi: dead spot at launch, ratings without a connection, photos that fail, the offline helper. Export and saving on close. |
+| `old_links.py` | Old links and printed QR codes open the daily program. |
+| `sizes.py` | Eight screen sizes, normal and larger text: nothing runs off the screen. |
+| `access.py` | Accessibility on every screen (axe-core), tap sizes, and loading on a slow phone connection. |
+| `offline_helper.test.mjs` | What `site/sw.js` answers when the network is fast, hanging or gone. |
+
+## Run them
+
+```
+pip install playwright pillow
+playwright install chromium
+npm install --no-save axe-core
+sh tests/browser/run.sh
+```
+
+Each file starts from a fresh local database, so start `node server/dev.mjs` again before running one by hand.
+Screenshots and downloads land in a temporary folder. Set `TC_SHOTS` to choose another one.
+
+The app sends a content security policy that forbids `eval`. Playwright's `wait_for_function` with a text condition uses it,
+so the checks ask in a loop instead (`until` in `review.py`).

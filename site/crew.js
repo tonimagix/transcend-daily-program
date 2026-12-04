@@ -126,7 +126,7 @@ function programHTML(){
   const sched = groups.map(([a,b,f]) => { const rows = evs.filter(f); return rows.length ? `<h2 class="h2">${a} <em>${b}</em></h2><ol class="cw-rows">${rows.map(evRow).join("")}</ol>` : ""; }).join("");
   /* what guests see at this moment, when the day being edited is today */
   let live = ""; const pub = TC.program.days[dsel];
-  if (dsel === TC.today() && pub){ const m = new Date().getHours()*60 + new Date().getMinutes(), all = [...pub.events].filter(e => normTime(e.t)).sort((a,b) => mins(a.t) - mins(b.t)), end = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };
+  if (dsel === TC.today() && pub){ const now = TC.ship(), m = now.h*60 + now.mi, all = [...pub.events].filter(e => normTime(e.t)).sort((a,b) => mins(a.t) - mins(b.t)), end = e => { if (!e.e) return mins(e.t) + 45; const en = mins(e.e); return en <= mins(e.t) ? en + 1440 : en; };
     const on = all.filter(e => mins(e.t) <= m && end(e) > m), nx = all.find(e => mins(e.t) > m);
     if (on.length) live = `<section class="nowband"><span class="caps"><i></i>Guests see now</span>${on.map(e => `<div class="now"><span><h2>${esc(e.title)}</h2><span class="caps">${esc(e.venue)}</span></span><div class="ends solo"><span>Started ${fmt(e.t)}</span><span>Ends <b>${fmt(e.e) || "soon"}</b></span></div></div>`).join("")}</section>`;
     else if (nx) live = `<section class="nowband next"><span class="caps"><i></i>Up next for guests</span><div class="now"><span><h2>${esc(nx.title)}</h2><span class="caps">${esc(nx.venue)}</span></span><div class="ends solo"><span>Starts ${fmt(nx.t)}</span><span>In <b>${TC.dur(mins(nx.t) - m)}</b></span></div></div></section>`; }
@@ -476,7 +476,7 @@ setInterval(async () => {
 
 /* ---------- checks before publishing, and what changed ---------- */
 function checks(p){
-  const out = [], today = new Date(); today.setHours(0,0,0,0);
+  const out = [], sh = TC.ship(), today = new Date(sh.y, sh.mo-1, sh.d);
   if (!p.start) out.push({t:"No first day is set, so the app runs in demo mode.", s:"settings"});
   else if (TC.dateFor(p, p.days.length - 1) < today) out.push({t:"This sailing has already ended. Time to load the next one?", s:"settings"});
   p.days.forEach((d, i) => { const L = `Day ${i+1}, ${d.port || "no port"}`, seen = new Set();
