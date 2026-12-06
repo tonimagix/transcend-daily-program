@@ -243,7 +243,7 @@ window.TC_PROGRAM = {
    "port": "Wertheim",
    "country": "Germany",
    "img": "",
-   "arrive": "04:00",
+   "arrive": "13:45",
    "aboard": "",
    "depart": "16:00",
    "note": "Wertheim Old Town and Marktplatz. Explore on your own. There is no Christmas market on Mondays.",
@@ -831,6 +831,15 @@ window.TC_PROGRAM = {
      "venue": "Main Lounge",
      "cat": "show",
      "note": "With local inspired canapés."
+    },
+    {
+     "id": "umxbzftaub6mn",
+     "t": "18:00",
+     "e": "",
+     "title": "Arrival in Nürnberg",
+     "venue": "",
+     "cat": "ship",
+     "note": ""
     },
     {
      "id": "d7e84",
