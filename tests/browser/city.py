@@ -36,7 +36,8 @@ with sync_playwright() as p:
         if at: pg.clock.install(time=at)
         return c, pg
     # ---------- the workspace: one button ----------
-    c, pg = page(1366, 900, at=None)
+    # The workspace opens on today. This browser stands on the day before the cruise, so that is the first day, whatever the date really is.
+    c, pg = page(1366, 900, at="2026-12-04T12:00:00Z")
     if pg.request.get(B + "/api/setup").json().get("needed"): pg.request.post(B + "/api/setup", headers=H, data=json.dumps({"name": "Probe Admin", "email": EMAIL, "password": PW, "code": "LOCAL-SETUP"}))
     else: pg.request.post(B + "/api/login", headers=H, data=json.dumps({"email": EMAIL, "password": PW}))
     pg.goto(B + "/#crew"); pg.wait_for_selector("body.crewmode", timeout=9000); pg.wait_for_timeout(900)

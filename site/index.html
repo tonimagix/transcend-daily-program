@@ -167,6 +167,25 @@ html[data-big] .facts{grid-auto-flow:row}
 html[data-big] .facts div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}
 html[data-big] .facts div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
 .ticker{background:var(--butter);padding:15px 24px;font-family:var(--display);font-style:italic;font-size:21px;line-height:1.3;text-align:center;font-variant-numeric:lining-nums}
+/* The weather of the day. It uses the row of times above it, so it reads as one more row of facts: Fahrenheit first, Celsius
+   beside it in the small type. Then one plain sentence on what to wear. The line under it names where the forecast comes from. */
+.facts dd small{display:block;font-family:var(--sans);font-size:15px;font-weight:500;color:var(--grey);margin-top:3px;letter-spacing:.01em}
+.wx{margin:0 24px;border-bottom:1px solid var(--line)}
+.wx .facts{margin:0}
+.wx .facts div{display:flex;flex-direction:column;justify-content:space-between}      /* a label that wraps on a narrow phone does not push its number out of line */
+html[data-big] .wx .facts div{flex-direction:row}
+.facts+.wx .facts{border-top:0}
+.wx-say{font-size:16px;line-height:1.5;padding-top:15px}
+.wx-say b{font-weight:600}
+.wx-sun{font-size:15px;line-height:1.5;color:var(--grey);margin-top:3px}
+.wx-by{font-size:12px;line-height:1.4;color:var(--grey);margin-top:9px;padding-bottom:15px}
+.wx.in{margin:0}
+/* A forecast that arrives after the page is on screen (the very first visit) opens gently, so the lines below glide down and do not jump. */
+.wx.late{display:grid;animation:wxin .55s var(--ease)}
+.wx.late>div{min-height:0;overflow:hidden}
+@keyframes wxin{from{grid-template-rows:0fr;opacity:0}to{grid-template-rows:1fr;opacity:1}}
+.stop .wxl{display:block;color:var(--ink);margin-top:3px}
+html[data-big] .facts dd small{display:inline;margin:0 0 0 9px}
 .note{padding-top:26px;padding-bottom:30px}
 .note p{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.45}
 .note .caps{color:var(--grey);margin-top:12px;display:block}
@@ -421,6 +440,8 @@ body.inst #view{padding-bottom:170px}
   .dayGrid .pad{padding-left:0;padding-right:0}
   .dayGrid .title{padding:0 0 40px}
   .dayGrid .facts{margin:0;border-top:0}
+  .dayGrid .wx{margin:0}
+  .dayGrid .facts dd small{display:inline;margin:0 0 0 9px}
   .dayGrid h1{font-size:68px;margin-top:12px}
   #dayBody .ticker{margin-bottom:0}
   .dayGrid .offday{padding:0 0 60px}
@@ -646,6 +667,22 @@ function offer(p, sid, ver, opens){
   if (closed || sidOf(next) !== mine){ closed = false; opensAt = then; R = NaN; setProgram(next, next === got ? ver : 0); warm(); }      /* another cruise, or the first one after the welcome page: the page opens on its today, and its photos are fetched for later */
   else { opensAt = then; if (revOf(next) > revOf(program)) setProgram(next, next === got ? ver : undefined); }
 }
+/* ---------- The weather of each day in its port. The server works it out from the forecast of the weather service
+   (server/weather.mjs) and the phone keeps the last answer, so it is there on weak Wi-Fi too. A forecast older than
+   18 hours is no longer shown: no weather is better than old weather. The phone asks every 20 minutes at most. ---------- */
+let WX = null; try { const w = JSON.parse(localStorage.getItem(KEY + "-wx")); if (w && w.days && typeof w.days === "object") WX = w; } catch(e){}
+let wxAsked = 0, wxNew = 0;      /* wxNew: when a forecast last arrived on a page that was already on screen */
+async function pullWx(){
+  if (!CAN_API || closed || document.body.classList.contains("crewmode")) return;
+  if (WX && WX.sid === sidOf(program) && Date.now() - wxAsked < 20 * 60000) return;
+  wxAsked = Date.now();
+  try { const r = await api("GET", "weather"); if (!r || !r.days || typeof r.days !== "object") return;
+    const next = {sid:String(r.sid || ""), got:Date.now(), days:r.days, credit:String(r.credit || "")}, same = WX && JSON.stringify([WX.sid, WX.days, WX.credit]) === JSON.stringify([next.sid, next.days, next.credit]) && wxFresh();
+    WX = next; try { localStorage.setItem(KEY + "-wx", JSON.stringify(WX)); } catch(e){}
+    if (!same){ wxNew = built ? Date.now() : 0; refresh(); }
+  } catch(e){ wxAsked = Date.now() - 15 * 60000; }      /* not reached: the next try is in five minutes */
+}
+const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.got < 18 * 3600e3;
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
 let pulled = Promise.resolve();
 async function pull(){
@@ -653,7 +690,7 @@ async function pull(){
     /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
     if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
     if (!opened && !closed){ opened = true; track("open"); }
-    drain();
+    drain(); pullWx();
   } catch(e){ if (store.api !== true) store.api = false; }   /* not reached this time. The app asks again: every 90 seconds, when it comes back to the front, when the phone is online again */
   notify("sync");
 }
@@ -874,10 +911,22 @@ function titleHTML(){
   const d = program.days[sel], lead = (relDay(sel) || dstr(sel,{weekday:"long"})) + " in";
   return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${lead} <em>${esc(d.port)}</em></h1></div>`;
 }
+/* The weather of day i, or nothing: only for today and the days ahead, only for the cruise and the port the forecast was made for. */
+const isoDay = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const wxOf = i => { const d = program.days[i]; if (!d || !wxFresh() || WX.sid !== sidOf(program) || i < rawIdx()) return null;
+  const w = WX.days[isoDay(dateOf(i))]; return w && w.p === d.port && [w.hi, w.lo, w.feel].every(Number.isFinite) && w.say ? w : null; };
+const degF = c => Math.round(c * 9 / 5 + 32), degC = c => Math.round(c) || 0;      /* minus zero is zero */
+const deg = c => `${degF(c)}&deg;F<small>${degC(c)}&deg;C</small>`;
+function wxHTML(i, inSheet){
+  const w = wxOf(i); if (!w) return "";
+  return `<div class="wx${inSheet ? " in" : Date.now() - wxNew < 700 ? " late" : ""}"><div><dl class="facts${inSheet ? " in" : ""}" aria-label="Weather forecast"><div><dt class="caps">High</dt><dd>${deg(w.hi)}</dd></div><div><dt class="caps">Low</dt><dd>${deg(w.lo)}</dd></div><div><dt class="caps">Feels like</dt><dd>${deg(w.feel)}</dd></div></dl>
+    <p class="wx-say"><b>${esc(w.say)}.</b> ${esc(w.tip || "")}</p>${TIMEOK.test(w.rise || "") && TIMEOK.test(w.set || "") ? `<p class="wx-sun">Sunrise ${fmt(w.rise)}, sunset ${fmt(w.set)}.</p>` : ""}${WX.credit ? `<p class="wx-by">${esc(WX.credit)}</p>` : ""}</div></div>`;
+}
+const TIMEOK = /^([01]\d|2[0-3]):[0-5]\d$/;
 function glanceHTML(){
   if (!dayAt(sel)) return "";
   const d = program.days[sel], facts = [["Arrive",d.arrive],["All aboard",d.aboard],["Depart",d.depart]].filter(f => f[1]);
-  return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "")
+  return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "") + wxHTML(sel)
     + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "");
 }
 function bodyHTML(){
@@ -981,8 +1030,8 @@ const recoAsked = () => { try { return localStorage.getItem(recoKey()) === "1"; 
 function routeView(){
   const days = program.days;
   return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days[days.length - 1].port)}</span><h1>Your <em>itinerary</em></h1></div>
-    <ol class="stops" style="--cols:${days.length <= 5 ? days.length : days.length <= 8 ? 4 : 5}">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d);
-      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="city" data-i="${i}"><span class="pic">${k?`<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:1000px) 220px, 92px" alt="" decoding="sync" fetchpriority="low">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h2>${esc(d.port)}</h2><p>${esc(d.country)}${tm?"<br>"+tm:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
+    <ol class="stops" style="--cols:${days.length <= 5 ? days.length : days.length <= 8 ? 4 : 5}">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d), wx = wxOf(i);
+      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="city" data-i="${i}"><span class="pic">${k?`<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:1000px) 220px, 92px" alt="" decoding="sync" fetchpriority="low">`:""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h2>${esc(d.port)}</h2><p>${esc(d.country)}${tm?"<br>"+tm:""}${wx?`<span class="wxl">${degF(wx.hi)}&deg;F / ${degC(wx.hi)}&deg;C, ${esc(wx.say.toLowerCase())}</span>`:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
     <div class="foot"><span>Choose a port to read about it.</span></div>`;
 }
 /* The city page of a port: what it is, what is good to know, what is worth seeing. The texts live in ports.js,
@@ -1021,7 +1070,7 @@ function citySheet(i){
   const gal = shots.length ? `<div class="cityimg${many ? " gal" : ""}"${under}><div class="gal-track" id="galTrack">${shots.map((s, n) => `<figure><img src="${esc(s.src)}" alt="${esc(d.port)}${many ? ", photo " + (n + 1) + " of " + shots.length : ""}" referrerpolicy="no-referrer"${n ? ' loading="lazy"' : ""}>${s.by || s.lic ? `<figcaption>Photo: ${esc([s.by, s.lic].filter(Boolean).join(", "))}</figcaption>` : ""}</figure>`).join("")}</div>${many ? `<button class="gal-b prev" data-act="gal" data-d="-1" aria-label="Previous photo">${CHEV}</button><button class="gal-b next" data-act="gal" data-d="1" aria-label="Next photo">${CHEV}</button><span class="gal-n" id="galN">1 / ${shots.length}</span>` : ""}</div>` : "";
   open(dstr(i,{weekday:"long",month:"long",day:"numeric"}), `${gal}
     <div><span class="caps">${esc(d.country)}${relDay(i) ? " &middot; " + relDay(i) : ""}</span><h2 id="dlgTitle">${esc(d.port)}</h2>${c ? `<p class="lede">${esc(c.lead)}</p>` : ""}</div>
-    ${times.length ? `<dl class="facts in">${times.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : ""}
+    ${times.length ? `<dl class="facts in">${times.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : ""}${wxHTML(i, true)}
     ${c && c.know && c.know.length ? `<div><h3 class="h3s">Good to <em>know</em></h3><ul class="know">${c.know.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
     ${c && c.see && c.see.length ? `<div><h3 class="h3s">Worth <em>seeing</em></h3><ul class="feat one">${c.see.map(x => `<li><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p><a class="btn out go" href="${esc(mapLink(d, x))}" target="_blank" rel="noopener noreferrer" data-act="map" data-n="${esc(x[0])}" data-p="${esc(d.port)}" aria-label="${esc(x[0])}: open in Google Maps">${PIN}Open in Google Maps</a></li>`).join("")}</ul></div>` : ""}
     <button class="btn out" data-act="close">Close</button>`);

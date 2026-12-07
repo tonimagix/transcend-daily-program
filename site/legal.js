@@ -8,7 +8,7 @@
    {email} and {keep} in the texts. A word in curly brackets whose value is empty shows as a marked gap, and the
    release check fails (tests/browser/legal.py), so a gap can never reach guests by accident. */
 window.TC_LEGAL = {
-  updated: "December 4, 2026",
+  updated: "December 8, 2026",
   who: {
     company: "",     // the legal name of the company behind the app (not used in the general version)
     address: "",     // its postal address
@@ -71,6 +71,9 @@ window.TC_LEGAL = {
       { h: "Places ashore", p: [
         "Descriptions, opening times and photos of places are general information. Things ashore change without notice, so please check locally before you rely on them.",
         "A photo can show a place in another season or from another year."] },
+      { h: "The weather", p: [
+        "The weather shown for a day is a forecast for that port. It is renewed several times a day, and the real weather can still turn out differently. Please take the words on what to wear as a friendly hint.",
+        "Data basis: Deutscher Wetterdienst, the national weather service of Germany. The app sums up its hourly values for the day and adds the words on what to wear. Sunrise and sunset are worked out from the calendar."] },
       { h: "Maps and other services", p: ["Open in Google Maps and the partner buttons open services that are run by others. We do not control them and we are not responsible for their content, their routes or whether they are available."] },
       { h: "Your health", p: ["The Health page presents a partner service. Nothing in this app is medical advice. If you feel unwell, please speak to the crew or to a doctor."] },
       { h: "Your safety", p: ["Please look where you walk when you use the app ashore. Safety instructions from the crew always come before anything written here."] },
