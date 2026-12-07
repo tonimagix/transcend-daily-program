@@ -29,7 +29,7 @@ with sync_playwright() as p:
             ok(f"{w} {k}: the page opens with its title and sections", pg.inner_text("#dlg h2").replace("\n", " ") == title and all(m in heads for m in must), [pg.inner_text("#dlg h2"), heads])
             ok(f"{w} {k}: nothing runs off the page", pg.evaluate("(() => { const d = document.getElementById('dlg'); return d.scrollWidth <= d.clientWidth; })()"))
             ok(f"{w} {k}: no dashes, and no names of the tools the app is built with", not re.search(r"[–—]", text) and not re.search(r"netlify|lovable|claude|anthropic|github|supabase", text, re.I), re.findall(r"[–—]|netlify|lovable|claude|anthropic|github|supabase", text, re.I)[:5])
-            ok(f"{w} {k}: it says when it was last updated", "Last updated: December 4, 2026" in text)
+            ok(f"{w} {k}: it says when it was last updated", "Last updated: December 8, 2026" in text)
             ok(f"{w} {k}: the general version names no company", not re.search(r"transcend", text, re.I), re.findall(r".{20}transcend.{20}", text, re.I)[:3])
             gaps = pg.evaluate("[...document.querySelectorAll('#dlg mark')].map(m => m.textContent)")
             if os.environ.get("TC_ALLOW_GAPS"): print(f"NOTE  {w} {k}: {len(gaps)} gaps still open: {sorted(set(gaps))}")

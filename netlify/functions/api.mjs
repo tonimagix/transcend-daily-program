@@ -15,6 +15,7 @@ import * as A from "../../server/auth.mjs";
 import { createHash } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
 import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, builtin } from "../../server/cruises.mjs";
+import { weatherOf, CREDIT as WX_CREDIT } from "../../server/weather.mjs";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -309,6 +310,17 @@ export default async (req, context) => {
       // rule 2: a cruise shows only between its start and its end. A phone follows the answer only when it carries this number.
       return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
+    }
+    if (path === "weather" && m === "GET") {
+      // The weather of the cruise guests see right now, from today on (server/weather.mjs). Like the program it comes from the
+      // shelf and never wakes the database. The weather service is asked every three hours at most, and the answer is kept at
+      // the edge for five minutes on top. Setting TC_WEATHER to "off" in Netlify takes the weather out of the app at once.
+      const quiet = { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=300, stale-while-revalidate=600" };
+      if (String(process.env.TC_WEATHER || "").trim().toLowerCase() === "off") return json({ sid: "", at: 0, days: {} }, 200, quiet);
+      const cur = await current(bx), p = cur.sid ? cur.program || builtin() : null;
+      if (!p) return json({ sid: "", at: 0, days: {} }, 200, quiet);
+      const w = await weatherOf(bx, cur.sid, p, clock(), shipNow().slice(0, 10));
+      return json({ sid: cur.sid, at: w.at, days: w.days, credit: WX_CREDIT }, 200, quiet);
     }
     // An open workspace asks this every 45 seconds: has the team changed something, is a rating waiting, is one of them low?
     // It never wakes the database.

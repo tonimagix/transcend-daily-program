@@ -18,6 +18,26 @@ if (process.env.TC_TIME === "now") delete process.env.TC_TIME; else process.env.
 const api = (await import("../netlify/functions/api.mjs")).default;
 const { asked } = await import("./db.mjs");
 const { setClock, shipNow } = await import("./cruises.mjs");
+// The local copy cannot reach the weather service, and tests must see the same weather every time. So it gets a stand-in
+// that answers the way the service does: every day of the calendar has its own weather, one of six kinds, from deep
+// winter to a hot summer day. /__wx?mode=down makes the service unreachable, mode=none makes it answer with nothing.
+const { setProvider } = await import("./weather.mjs");
+const WX_KINDS = [
+  { t: [-4, 0], wind: 9, gust: 18, cloud: 100, cond: h => (h >= 10 ? (h % 3 ? "sleet" : "snow") : "dry"), rain: 0.1, pop: 50 },      // light snow and sleet
+  { t: [1, 5], wind: 14, gust: 30, cloud: 95, cond: () => "rain", rain: 0.6, pop: 80 },                                              // a rainy day
+  { t: [-2, 3], wind: 6, gust: 12, cloud: 10, cond: () => "dry", rain: 0, pop: 2 },                                                  // cold and sunny
+  { t: [6, 11], wind: 34, gust: 60, cloud: 55, cond: h => (h === 15 || h === 16 ? "rain" : "dry"), rain: 0.4, pop: 45 },             // windy, a shower
+  { t: [14, 22], wind: 8, gust: 15, cloud: 40, cond: () => "dry", rain: 0, pop: 5 },                                                 // a mild day
+  { t: [24, 33], wind: 5, gust: 10, cloud: 5, cond: () => "dry", rain: 0, pop: 0, dew: 24 }];                                        // a hot day
+let wxMode = "on";
+setProvider(async (lat, lon, date) => {
+  if (wxMode === "down") throw new Error("weather service not reachable (stand-in)");
+  if (wxMode === "none") return { weather: [] };
+  const [y, m, d] = date.split("-").map(Number), k = WX_KINDS[(d + m + Math.round(lat)) % WX_KINDS.length], pad = n => String(n).padStart(2, "0");
+  return { weather: Array.from({ length: 24 }, (_, h) => { const warm = Math.max(0, Math.sin((h - 6) / 18 * Math.PI)), c = k.cond(h);
+    return { timestamp: `${y}-${pad(m)}-${pad(d)}T${pad(h)}:00:00+01:00`, temperature: Math.round((k.t[0] + (k.t[1] - k.t[0]) * warm) * 10) / 10, wind_speed: k.wind, wind_gust_speed: k.gust,
+      cloud_cover: k.cloud, condition: c, precipitation: c === "dry" ? 0 : k.rain, precipitation_probability: c === "dry" ? Math.min(k.pop, 20) : k.pop, dew_point: k.dew ?? k.t[0] - 1 }; }) };
+});
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const port = +process.env.PORT || 8765;
 // The same protection headers the live site sends, read from netlify.toml, so the tests run under the same rules.
@@ -30,6 +50,8 @@ http.createServer(async (rq, rs) => {
     // Only on this local server, for the tests: how many questions the database has been asked so far.
     if (url.pathname === "/__asked") { rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ n: asked.n })); return; }
     // Only on this local server, for the tests: move the server's clock, so the server and a test phone stand at the same moment.
+    // Only on this local server, for the tests: what the stand-in for the weather service does (on, down, none).
+    if (url.pathname === "/__wx") { const mode = url.searchParams.get("mode"); if (["on", "down", "none"].includes(mode)) wxMode = mode; rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ mode: wxMode })); return; }
     if (url.pathname === "/__clock") { const at = url.searchParams.get("at"); if (at && Number.isFinite(Date.parse(at))) setClock(at); rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ now: shipNow() })); return; }
     if (url.pathname.startsWith("/api/")) {
       const chunks = []; for await (const c of rq) chunks.push(c);

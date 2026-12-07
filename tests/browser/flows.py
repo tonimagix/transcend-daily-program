@@ -13,10 +13,13 @@ async def main():
         b = await p.chromium.launch(); errs=[]
         async def ctx(w,h,touch=False):
             c = await b.new_context(viewport={"width":w,"height":h}, has_touch=touch, accept_downloads=True)
-            pg = await c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append("console: "+m.text) if m.type=="error" and "401" not in m.text and "403" not in m.text and "409" not in m.text and "429" not in m.text and "400" not in m.text else None); return pg
+            pg = await c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append("console: "+m.text) if m.type=="error" and "401" not in m.text and "403" not in m.text and "409" not in m.text and "429" not in m.text and "400" not in m.text else None)
+            # Every browser in this test stands on the first day of the cruise, whatever the date really is. Without this the
+            # workspace opened on the real "today", and during the real cruise the edits below landed on another day.
+            await pg.clock.install(time="2026-12-05T13:00:00Z"); return pg
         toast = lambda pg: pg.inner_text("#cwToast")
         # ---------- guest on a phone
-        g = await ctx(390,844,True); await g.clock.install(time="2026-12-05T13:00:00Z"); await g.goto(B+"/?install=ios"); await g.wait_for_timeout(2600)
+        g = await ctx(390,844,True); await g.goto(B+"/?install=ios"); await g.wait_for_timeout(2600)
         ok("guest: program from the sailing file", "Frankfurt" in await g.inner_text("#dayTitle h1"))
         ok("guest: install pop-up shows", await g.locator("#install.on").count()==1); await g.screenshot(path=S+"g_install.png")
         await g.click("[data-act=install]"); await g.wait_for_timeout(700); ok("guest: iPhone steps open", "Add to Home Screen" in await g.inner_text("#dlg")); await g.screenshot(path=S+"g_install_ios.png")

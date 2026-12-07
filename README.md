@@ -15,7 +15,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
 | `sailings/` | Every sailing file kept by date. Not published. |
 | `netlify/functions/api.mjs` | The server. Everything under `/api/`. |
-| `server/` | Sign in and database helpers, the shelf beside the database (`box.mjs`), which cruise shows when (`cruises.mjs`), the official reports as PDF (`report.mjs`), the local test server, and the server tests. |
+| `server/` | Sign in and database helpers, the shelf beside the database (`box.mjs`), which cruise shows when (`cruises.mjs`), the weather of each port (`weather.mjs`), the official reports as PDF (`report.mjs`), the local test server, and the server tests. |
 | `netlify/database/migrations/` | Database tables. Netlify applies them on deploy. |
 | `tests/browser/` | The app used in a real browser, the way guests and the team use it. Not published. |
 
@@ -93,6 +93,26 @@ A small "Preview" label says so, tap it to hide it. Nothing is counted in Insigh
 - On a device where a team member has signed in, any moment works.
 - On every other device only the moments listed under `demo` in the sailing file (`site/program.js`) work. Those are links to send to someone, to show the app in the middle of the sailing. The Magic sailing lists one: December 7 at 2:30 PM.
 - Guests who do not have such a link see the real day, as always.
+
+### The weather
+
+Every day from today on shows the weather of its port: the high and the low in Fahrenheit and Celsius, how it feels,
+the day in a few words, what to wear, sunrise and sunset. It stands under the times of the port on the day page, as a
+short line under each port in the itinerary, and on the city page.
+
+- **Where it comes from.** The open forecast of Germany's national weather service (Deutscher Wetterdienst), read
+  through Bright Sky (brightsky.dev). No account, no key, free for a company. The license asks that the source is
+  named: the app names it under every forecast and in the disclaimer. It reaches about nine days ahead and covers the
+  ports of the neighboring countries too.
+- **What the app adds.** One summary per day and the words on what to wear, by fixed rules (`server/weather.mjs`).
+  No AI writes them. Sunrise and sunset are worked out from the calendar and the place.
+- **Never wrong on screen.** A day that is over, a port the app does not know, a forecast for another port or older
+  than 18 hours: no weather is shown. When the weather service is away the last forecast stays for half a day.
+- **Cost.** None. The server asks the weather service every three hours at most, whatever the number of guests, and
+  never wakes the database for it.
+- **A port without weather.** Its place is missing in the list `PLACES` in `server/weather.mjs`. One line adds it.
+- **Switch it off.** Set `TC_WEATHER` to `off` in Netlify (Project configuration, Environment variables) and
+  deploy. The weather is gone from the app, nothing else changes.
 
 ### Add to home screen
 
