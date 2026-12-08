@@ -58,7 +58,8 @@ with sync_playwright() as p:
     ok("five faces, each with its word, from Not at all on the left to Very much on the right", [f[:3] for f in faces] == [[str(i + 1), WORDS[i], True] for i in range(5)] and [f[5] for f in faces] == sorted(f[5] for f in faces), faces)
     ok("every face is easy to hit with a thumb", all(f[3] >= 56 and f[4] >= 100 for f in faces), faces)
     ok("the words under the faces are large enough for older eyes", pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#dlg .faces span')).fontSize)") >= 15)
-    ok("there is a way out that needs no answer", pg.locator("#dlg .btn[data-act=close]").inner_text().strip().lower() == "no, thank you" and pg.locator("#dlg .sh-top [data-act=close]").count() == 1)
+    ok("one way out, the Close button at the top: no second button for the same thing", pg.locator("#dlg .sh-top [data-act=close]").count() == 1 and pg.locator("#dlg .sh [data-act=close]").count() == 0 and "no, thank you" not in pg.evaluate(SHEET).lower())
+    ok("no handle that invites a swipe", pg.evaluate("getComputedStyle(document.querySelector('#dlg .sh-top'), '::before').display") == "none")
     ok("nothing of it runs off the screen", not pg.evaluate(FITS), pg.evaluate(FITS))
     foc = pg.evaluate("(() => { const a = document.activeElement; return [a && a.id, getComputedStyle(a).outlineStyle, getComputedStyle(document.querySelector('#dlg .sh-top [data-act=close]')).outlineStyle]; })()")
     ok("the question has the focus, and no keyboard frame stands around Close", foc == ["dlgTitle", "none", "none"], foc)
@@ -116,15 +117,35 @@ with sync_playwright() as p:
     ok("a low answer whose sheet was lost is sent the next time the app opens, without asking again", sent(pg) == [("pulse", 2, "")] and state(pg) == '{"done":1}' and not pg.evaluate(ASKED), [sent(pg), state(pg)])
     c.close()
 
-    # ---------- no answer is an answer too ----------
-    for how, sel in (("No, thank you", "#dlg .btn[data-act=close]"), ("Close in the corner", "#dlg .sh-top [data-act=close]")):
-        c, pg = page(); comes(pg); pg.wait_for_timeout(600); pg.tap(sel); pg.wait_for_timeout(800)
-        ok(f"{how}: nothing is sent, and the phone remembers", pg.posts == [] and state(pg) == '{"closed":1}', [sent(pg), state(pg)])
-        pg.reload(); pg.wait_for_timeout(1300); ok(f"{how}: the question does not come back", never(pg) and pg.posts == [])
-        c.close()
-    c, pg = page(); comes(pg); pg.wait_for_timeout(600); pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
-    ok("the Escape key (a laptop, a keyboard) counts as closed as well", pg.posts == [] and state(pg) == '{"closed":1}' and not pg.evaluate("document.getElementById('dlg').open"), [sent(pg), state(pg)])
+    # ---------- it closes only with its Close button ----------
+    c, pg = page(); comes(pg); pg.wait_for_timeout(600)
+    bar = pg.locator("#dlg .sh-top > span.caps").bounding_box(); x, y = bar["x"] + 20, bar["y"] + bar["height"] / 2
+    pg.mouse.move(x, y); pg.mouse.down(); [pg.mouse.move(x, y + k * 40) for k in range(1, 9)]; pg.mouse.up(); pg.wait_for_timeout(800)
+    ok("a swipe down does not close it, and it stays where it was", pg.evaluate(ASKED) and pg.evaluate("document.getElementById('dlg').style.transform") in ("", "none") and state(pg) is None, pg.evaluate("document.getElementById('dlg').style.transform"))
+    pg.mouse.click(195, 30); pg.wait_for_timeout(800)
+    ok("a tap beside it (on the page behind) does not close it", pg.evaluate(ASKED) and state(pg) is None)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
+    ok("the back gesture or the Escape key does not close it", pg.evaluate(ASKED) and state(pg) is None and pg.posts == [])
+    pg.tap("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(800)
+    ok("Close: nothing is sent, and the phone remembers", pg.posts == [] and state(pg) == '{"closed":2}' and not pg.evaluate("document.getElementById('dlg').open"), [sent(pg), state(pg)])
+    pg.reload(); pg.wait_for_timeout(1300); ok("after Close the question does not come back", never(pg) and pg.posts == [])
     c.close()
+    # every other sheet still closes with a swipe and a tap beside it, as before
+    c, pg = page(before=f"try {{ localStorage.setItem('{STATE}', '{{\"done\":1}}'); }} catch(e){{}}"); pg.tap("#dayBody .row"); pg.wait_for_timeout(900)
+    pg.mouse.click(195, 30); pg.wait_for_timeout(800); ok("other sheets: a tap beside them still closes them", not pg.evaluate("document.getElementById('dlg').open"))
+    pg.tap("#dayBody .row"); pg.wait_for_timeout(900); bar = pg.locator("#dlg .sh-top > span.caps").bounding_box(); x, y = bar["x"] + 20, bar["y"] + bar["height"] / 2
+    pg.mouse.move(x, y); pg.mouse.down(); [pg.mouse.move(x, y + k * 40) for k in range(1, 9)]; pg.mouse.up(); pg.wait_for_timeout(900)
+    ok("other sheets: a swipe down still closes them", not pg.evaluate("document.getElementById('dlg').open"))
+    c.close()
+    # a browser that closes it on its own (Android back, twice, without a tap): not again in this visit, but on the next one
+    c, pg = page(); comes(pg); pg.wait_for_timeout(600); pg.evaluate("document.getElementById('dlg').close()"); pg.wait_for_timeout(600)
+    ok("closed by the browser, not by the guest: nothing is saved", state(pg) is None and pg.posts == [])
+    pg.clock.fast_forward(61000); pg.wait_for_timeout(500); ok("closed by the browser: it does not jump back in the same visit", not pg.evaluate(ASKED))
+    pg.reload(); pg.wait_for_timeout(1300); ok("closed by the browser: it comes again on the next visit", comes(pg))
+    c.close()
+    # the first version also closed on a swipe: a phone that closed it then is asked once more. An answer stays an answer.
+    c, pg = page(before=f"try {{ if (!sessionStorage.getItem('x')) {{ sessionStorage.setItem('x', '1'); localStorage.setItem('{STATE}', '{{\"closed\":1}}'); }} }} catch(e){{}}")
+    ok("a phone that closed it with the first version is asked once more", comes(pg)); c.close()
 
     # ---------- which days ----------
     for at, day, want in (("2026-12-07T09:05:00Z", 3, False), ("2026-12-09T09:05:00Z", 5, True), ("2026-12-10T09:05:00Z", 6, False), ("2026-12-12T08:05:00Z", 8, False)):

@@ -313,6 +313,8 @@ dialog.closing::backdrop{opacity:0}
 @keyframes out{to{opacity:0;transform:translateY(10px)}}
 .sh-top{position:sticky;top:0;z-index:2;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 24px;height:60px;touch-action:none;cursor:grab}
 .sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(0,23,61,.28)}
+#dlg.fixed .sh-top{cursor:default}
+#dlg.fixed .sh-top::before{display:none}
 .sh-top button{height:48px;padding:0 12px;display:flex;align-items:center;gap:9px;transition:transform .5s var(--bounce)}
 .sh-top button:active{transform:scale(.94);transition-duration:.1s}
 .sh-top button svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;fill:none}
@@ -1145,10 +1147,11 @@ function close(dy){
   closing = true; dlg.style.setProperty("--dy", (dy||0) + "px"); dlg.classList.add("closing");
   setTimeout(() => { dlg.close(); dlg.classList.remove("closing"); closing = false; }, 300);
 }
-dlg.addEventListener("cancel", e => { e.preventDefault(); close(); });
-dlg.addEventListener("click", e => { if (e.target === dlg) close(); });
+/* The mid-cruise question closes only with its Close button: the back gesture, the Escape key, a tap beside it and a swipe do nothing. */
+dlg.addEventListener("cancel", e => { e.preventDefault(); if (!pulseOn) close(); });
+dlg.addEventListener("click", e => { if (e.target === dlg && !pulseOn) close(); });
 let drag = null;
-dlg.addEventListener("pointerdown", e => { const top = e.target.closest(".sh-top"); if (!top || e.target.closest("button") || closing || innerWidth >= 1000) return; drag = {y:e.clientY, t:performance.now(), dy:0}; top.setPointerCapture(e.pointerId); dlg.style.transition = "none"; });
+dlg.addEventListener("pointerdown", e => { const top = e.target.closest(".sh-top"); if (!top || e.target.closest("button") || closing || pulseOn || innerWidth >= 1000) return; drag = {y:e.clientY, t:performance.now(), dy:0}; top.setPointerCapture(e.pointerId); dlg.style.transition = "none"; });
 dlg.addEventListener("pointermove", e => { if (!drag) return; drag.dy = Math.max(0, e.clientY - drag.y); dlg.style.transform = `translateY(${drag.dy}px)`; });
 const endDrag = () => { if (!drag) return; const dy = drag.dy, v = dy / Math.max(1, performance.now() - drag.t), far = dy > 120 || (dy > 40 && v > .5); drag = null;
   if (far) close(dy); else { dlg.style.transition = "transform .45s cubic-bezier(.32,.72,0,1)"; dlg.style.transform = ""; } };
@@ -1249,7 +1252,7 @@ document.addEventListener("click", ev => {
   else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
-  else if (a==="close") close();
+  else if (a==="close"){ if (pulseOn) pulseBtn = true; close(); }
   else if (a==="open") eventSheet(b.dataset.id);
   else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => { s.classList.toggle("on", i < pick.rating); s.setAttribute("aria-pressed", i === pick.rating - 1); }); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
     b.parentElement.querySelectorAll("button.on svg").forEach((s,i) => pop(s, .5, i * 40)); }
@@ -1339,7 +1342,8 @@ async function install(){
 }
 /* ---------- The mid-cruise question. Once on every phone, on the middle day of the cruise: "Are you enjoying your
    cruise?", five faces, one tap. A phone that was not opened that day is asked the day after (never on the last day).
-   A low answer may add one line. It never shows twice: not after an answer, not after it was closed. It waits while
+   A low answer may add one line. It never shows twice: not after an answer, not after its Close button. Nothing else
+   closes it: no swipe, no tap beside it, no back gesture. If the browser closes it anyway, it comes back on the next visit. It waits while
    another sheet is open or the guest is typing, and it comes instead of the "get the app" bar, never on top of it.
    The team sets the day per cruise, or switches the question off (pulse in the program: not set is the middle day, 0 is off).
    The answer carries no name and no stateroom. It is sent the way ratings are: kept on the phone until the server has it. ---------- */
@@ -1349,7 +1353,8 @@ const pulseDay = p => { const n = p.days.length, d = Number.isInteger(p.pulse) ?
 const pulseKey = () => KEY + "-pulse-" + sidOf(program);
 /* What this phone already did with the question. A browser that keeps nothing (private mode) still remembers it until the page is closed. */
 const pulseMem = {};
-const pulseState = () => { try { const v = JSON.parse(localStorage.getItem(pulseKey()) || "null"); if (v) return v; } catch(e){} return pulseMem[pulseKey()] || null; };
+/* {closed:1} was written by the first version, which also closed on a swipe or a tap beside it. It does not count: those phones are asked once more. */
+const pulseState = () => { try { const v = JSON.parse(localStorage.getItem(pulseKey()) || "null"); if (v && v.closed !== 1) return v; } catch(e){} return pulseMem[pulseKey()] || null; };
 const pulseSet = v => { pulseMem[pulseKey()] = v; try { localStorage.setItem(pulseKey(), JSON.stringify(v)); } catch(e){} };
 function pulseDue(){
   /* Only once the server has answered in this visit: its answer can switch the question off for every phone at once. */
@@ -1357,16 +1362,15 @@ function pulseDue(){
   const d = pulseDay(program), t = rawIdx() + 1; if (!d || !(t === d || (t === d + 1 && t < program.days.length))) return false;
   return !pulseState();
 }
-let pulseOn = false;
+let pulseOn = false, pulseBtn = false, pulseLater = false;
 function pulseFinish(rating, text){ const di = nearDay(); pulseSet({done:1}); sendFeedback({kind:"pulse", rating, topic:"", text:String(text || "").trim().slice(0, 2000), port:program.days[di].port, day:di+1, ts:Date.now()}); }
 function maybePulse(){
   const st = pulseState();
   if (st && st.p && !pulseOn && !closed){ pulseFinish(st.p, ""); return; }      /* a low answer whose sheet was lost (the app was closed in between): it is sent as it is */
-  if (pulseOn || !built || !pulseDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
-  hideInstall(true); pulseOn = true; track("feedback", "pulse shown");
+  if (pulseOn || pulseLater || !built || !pulseDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
+  hideInstall(true); pulseOn = true; pulseBtn = false; dlg.classList.add("fixed"); track("feedback", "pulse shown");
   open("One question", `<div><h2 id="dlgTitle">Are you enjoying your <em>cruise?</em></h2><p class="lede">One tap is all it takes. Your answer carries no name.</p></div>
-    <div class="faces" role="group" aria-labelledby="dlgTitle">${[1,2,3,4,5].map(v => `<button data-act="pulse" data-v="${v}">${FACE(v)}<span>${PULSE_WORDS[v]}</span></button>`).join("")}</div>
-    <button class="btn out" data-act="close">No, thank you</button>`);
+    <div class="faces" role="group" aria-labelledby="dlgTitle">${[1,2,3,4,5].map(v => `<button data-act="pulse" data-v="${v}">${FACE(v)}<span>${PULSE_WORDS[v]}</span></button>`).join("")}</div>`);
   /* The sheet opened by itself, so the browser would put a keyboard frame around "Close". The question takes the focus instead: a screen reader reads it first. */
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
 }
@@ -1382,10 +1386,11 @@ function pulseTap(b){
     <div><button class="btn" data-act="pulsesend">Send</button><button class="btn out" data-act="close">Skip</button></div>`);
 }
 function pulseSend(){ const st = pulseState(), el = $("#pulseText"); if (!st || !st.p) return close(); pulseFinish(st.p, el ? el.value : ""); pulseThanks(st.p); }
-/* The sheet is gone, whatever way: closed by its button, swiped down, or the Escape key. */
-dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; const st = pulseState();
+/* The sheet is gone. Usually by its Close button. A browser may still close it on its own (a back gesture without a tap before it). */
+dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; dlg.classList.remove("fixed"); const st = pulseState();
   if (st && st.p) pulseFinish(st.p, "");                                   /* a low answer, no line added */
-  else if (!st){ pulseSet({closed:1}); track("feedback", "pulse closed"); }      /* closed without an answer: it is not asked again */
+  else if (!st && pulseBtn){ pulseSet({closed:2}); track("feedback", "pulse closed"); }      /* closed with its button, without an answer: it is not asked again */
+  else if (!st) pulseLater = true;                                         /* closed by the browser: not again in this visit, but on the next one */
   setTimeout(showInstall, 1500); });
 setTimeout(maybePulse, 2600); setInterval(maybePulse, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybePulse, 900); });

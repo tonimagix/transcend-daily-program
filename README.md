@@ -121,8 +121,9 @@ from Not at all to Very much. One tap answers it.
 
 - **When.** On the middle day of the cruise: day 4 of 7 or 8, day 5 of 10. A phone that was not opened that day is
   asked the day after. Never on the last day, and never on a cruise of fewer than four days.
-- **Once.** Each phone is asked once per cruise. After an answer, after "No, thank you" or after Close it does not
-  come back. It waits while another sheet is open or the guest is typing, and it comes instead of the "get the app"
+- **Once.** Each phone is asked once per cruise. After an answer or after its Close button it does not come back.
+- **Only its Close button closes it.** A swipe, a tap beside it, the back gesture or the Escape key do nothing, so it
+  is never closed by accident. If a browser still closes it on its own, it comes back on the next visit. It waits while another sheet is open or the guest is typing, and it comes instead of the "get the app"
   bar, never on top of it. It does not show on a team device, on the demo link or on the welcome page.
 - **A low answer.** Not at all, Not really and It is okay open one optional line: what can we do better. Not at all
   and Not really count as open follow ups, like a rating of 1 or 2 stars, and the team marks them as handled.
