@@ -27,11 +27,12 @@ window.TC_LEGAL = {
         "Cookies. The guest app sets none."] },
       { h: "What we do collect", l: [
         "Ratings you choose to send: the stars, the topic, your comment, and the day and port. They carry no name. The ship's team reads them to make your cruise better. If you write personal details into a comment, we will see them.",
+        "Your answer, if you give one, when the app asks once in the middle of the cruise whether you are enjoying it: the answer you tap, a comment if you add one, and the day and port. It carries no name. You can close the question without answering.",
         "Counts of how the app is used: which sections, days, events and city pages are opened, taps on the map and partner buttons, the text size, and whether the app was added to a home screen, with the date, the hour, and whether it is a phone or a laptop. Each phone makes up a random number once, so it is counted once. The number says nothing about who you are.",
         "A shortened code made from the network address a rating or a count came from. We keep it only to stop misuse.",
         "The technical record every website keeps for a short time: the network address, time and browser type of each request."],
         p: ["If your browser is set to Do Not Track or sends a Global Privacy Control signal, nothing is counted."] },
-      { h: "What stays on your phone", p: ["So the app works on weak Wi-Fi and remembers your choices, it keeps a few things on your phone: the program, your text size, ratings that are waiting to be sent, whether you added the app to your home screen, and the random number used for counting. Clearing the website data in your browser settings removes all of it."] },
+      { h: "What stays on your phone", p: ["So the app works on weak Wi-Fi and remembers your choices, it keeps a few things on your phone: the program, your text size, ratings that are waiting to be sent, whether the mid-cruise question was already shown to you, whether you added the app to your home screen, and the random number used for counting. Clearing the website data in your browser settings removes all of it."] },
       { h: "When you leave the app", l: [
         "Open in Google Maps opens Google Maps with the name of the place. From there, Google's own terms and privacy policy apply.",
         "Photos on some city pages are loaded from Wikimedia Commons, a public media library. Its servers see your network address when a photo loads, as any website does.",

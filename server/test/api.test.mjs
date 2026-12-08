@@ -585,6 +585,54 @@ test("official reports: a number, two fingerprints, a register, and a check", as
   setClock("2026-12-05T12:00:00+01:00");
 });
 
+test("the mid-cruise question: its own kind of answer, its own numbers, low answers followed up", async () => {
+  const { memoryBox } = await import("../box.mjs"), sid = "2026-12-02-pulse";
+  const days = n => Array.from({ length: n }, (_, i) => ({ port: "Port " + (i + 1), country: "Germany", img: "", arrive: "", aboard: "", depart: "", note: "", events: [{ id: "e" + i, t: "09:00", e: "", title: "Breakfast", venue: "", cat: "dining", note: "" }] }));
+  let base = 0;   // a new cruise starts its own chain of versions at 0
+  const pub = async extra => { const r = await boss("PUT", "program", { program: { sid, title: "Pulse cruise", start: "2026-12-02", guests: 40, days: days(7), ...extra }, base, summary: "test" }); if (r.status === 200) base = r.body.ver; return r; };
+  const live = async () => (await boss("GET", "workspace?cruise=" + sid)).body.program;
+  // ---- the day of the question travels with the program: a whole number, 0 means off, anything else is not kept
+  assert.equal((await pub({})).status, 200); assert.equal("pulse" in (await live()), false, "not set: the app takes the middle day");
+  assert.equal((await pub({ pulse: 5 })).status, 200); assert.equal((await live()).pulse, 5);
+  assert.equal((await pub({ pulse: 0 })).status, 200); assert.equal((await live()).pulse, 0);
+  for (const bad of ["3", 2.5, -1, 41, null, true]) { assert.equal((await pub({ pulse: bad })).status, 200); assert.equal("pulse" in (await live()), false, String(bad)); }
+  const v = (await boss("GET", "workspace?cruise=" + sid)).body;
+  const dv = (v.draft && v.draft.ver) || 0, saved = await boss("PUT", "draft", { sid, ver: dv, draft: { ...v.program, pulse: 2 } }); assert.equal(saved.status, 200);
+  assert.equal((await boss("GET", "workspace?cruise=" + sid)).body.draft.draft.pulse, 2, "the draft keeps it too");
+  // ---- one switch for every phone: TC_MIDCRUISE=off in Netlify, and the answer to every phone says so
+  assert.equal("ask" in (await guest("GET", "program")).body, false);
+  process.env.TC_MIDCRUISE = " Off "; assert.equal((await guest("GET", "program")).body.ask, 0); assert.equal((await guest("GET", "program")).body.rule, 2);
+  delete process.env.TC_MIDCRUISE; assert.equal("ask" in (await guest("GET", "program")).body, false);
+  // ---- answers: 1 to 5, nothing else
+  for (const bad of [0, 6, 10, "x"]) assert.equal((await guest("POST", "feedback", { kind: "pulse", rating: bad, sid })).status, 400, String(bad));
+  const send = (rating, text, cid) => guest("POST", "feedback", { kind: "pulse", rating, text, topic: "Typed by someone", day: 4, port: "Port 4", sid, cid });
+  assert.equal((await send(5, "", "pulse-test-0001")).status, 201); assert.equal((await send(4, "Lovely crew", "pulse-test-0002")).status, 201);
+  assert.equal((await send(2, "The room is cold", "pulse-test-0003")).status, 201);
+  // a low answer waits on the shelf under a name that says so: an open workspace shows the alert without the database
+  assert.ok([...memoryBox()._m.keys()].includes("in/fb/low.pulse-test-0003")); assert.ok([...memoryBox()._m.keys()].includes("in/fb/ok.pulse-test-0001"));
+  assert.equal((await send(1, "", "pulse-test-0004")).status, 201); assert.equal((await send(1, "", "pulse-test-0004")).status, 201);        // weak Wi-Fi: sent twice, kept once
+  assert.equal((await guest("POST", "feedback", { rating: 5, topic: "Food and dining", day: 4, sid, cid: "pulse-test-star" })).status, 201);     // a star rating beside them
+  const rows = (await exec("GET", "feedback?sid=" + sid)).body.feedback, pulses = rows.filter(f => f.kind === "pulse");
+  assert.equal(rows.length, 5); assert.equal(pulses.length, 4);
+  assert.ok(pulses.every(f => f.topic === "Mid-cruise question"), "the name of the question is set by the server, not by what a phone sends");
+  assert.equal(pulses.find(f => f.rating === 2).text, "The room is cold"); assert.equal(pulses.find(f => f.rating === 2).day, 4);
+  // ---- the numbers of the cruise: the question has its own, and the star ratings are not touched by it
+  const x = (await exec("GET", "sailings")).body.sailings.find(s => s.sid === sid);
+  assert.deepEqual([x.pn, x.pavg, x.phappy, x.plow], [4, 3, 2, 2]); assert.deepEqual([x.n, x.avg, x.happy, x.low], [1, 5, 1, 0]);
+  const other = (await exec("GET", "sailings")).body.sailings.find(s => s.sid === "c-second"); assert.deepEqual([other.pn, other.pavg, other.phappy, other.plow], [0, null, 0, 0]);
+  // ---- a low answer is followed up like a low rating
+  const low = pulses.find(f => f.rating === 2);
+  assert.equal((await exec("PATCH", "feedback/" + low.id, { note: "x" })).status, 403);
+  const desk = browser(), u = await boss("POST", "users", { name: "Front desk", email: "desk@hq.co", role: "ship" });
+  await desk("POST", "login", { email: "desk@hq.co", password: u.body.code }); await desk("POST", "password", { current: u.body.code, next: "desk-password-77" });
+  const done = await desk("PATCH", "feedback/" + low.id, { note: "Heating repaired, guest is happy" }); assert.equal(done.status, 200); assert.ok(done.body.feedback.handledAt); assert.equal(done.body.feedback.kind, "pulse");
+  assert.ok((await boss("GET", "workspace")).body.activity.some(a => a.kind === "followup" && /Mid-cruise question, 2 of 5/.test(a.detail)));
+  // ---- the official report carries the question, and counts its answers apart from the ratings
+  const made = await exec("POST", "reports", { sid, kind: "feedback" }); assert.equal(made.status, 201); assert.ok(made.body.report.bytes > 20000);
+  assert.equal((await send(3, "", "pulse-test-0005")).status, 201);                                        // one more answer: the data of the report is not the same any more
+  const next = await exec("POST", "reports", { sid, kind: "feedback" }); assert.equal(next.status, 201); assert.notEqual(next.body.report.dataHash, made.body.report.dataHash);
+});
+
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);
 });

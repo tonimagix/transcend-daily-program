@@ -319,6 +319,18 @@ dialog.closing::backdrop{opacity:0}
 .sh{padding:30px 24px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:26px}
 .sh h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08}
 .sh .lede{font-size:17px;color:var(--grey);margin-top:8px}
+/* The mid-cruise question: five faces, one tap. Drawn in the brand's own line, no colours that judge. */
+.faces{display:flex;gap:6px}
+.faces button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 1px 11px;min-height:112px;box-shadow:inset 0 0 0 1px var(--line);transition:background .2s,transform .5s var(--bounce)}
+.faces button:active,.faces button.on{background:var(--butter);transform:scale(.96);transition-duration:.1s}
+.faces svg{width:44px;height:44px;flex:none;fill:none;stroke:var(--navy);stroke-width:1.4;stroke-linecap:round}
+.faces svg .eye{fill:var(--navy);stroke:none}
+.faces span{font-size:15px;line-height:1.2;font-weight:500;text-align:center}
+#dlgTitle:focus{outline:none}
+@media (max-width:359px){.faces{flex-direction:column-reverse}.faces button{flex:none;flex-direction:row;justify-content:flex-start;min-height:60px;padding:8px 16px;gap:16px}.faces span{font-size:17px}}
+html[data-big] .faces{flex-direction:column-reverse}
+html[data-big] .faces button{flex:none;flex-direction:row;justify-content:flex-start;min-height:60px;padding:8px 16px;gap:16px}
+html[data-big] .faces span{font-size:17px}
 .field{display:flex;flex-direction:column;gap:6px}
 .field label,.lg{color:var(--ink)}
 .field input,.field select,.field textarea{border:0;border-bottom:1.5px solid var(--ink);padding:10px 0 11px;background:none;width:100%;font-size:19px;min-height:50px;-webkit-appearance:none;appearance:none;transition:border-color .2s}
@@ -686,7 +698,7 @@ const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.go
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
 let pulled = Promise.resolve();
 async function pull(){
-  try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; seen(r.build);
+  try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; seen(r.build);
     /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
     if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
     if (!opened && !closed){ opened = true; track("open"); }
@@ -1219,7 +1231,7 @@ function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgra
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
+window.TC = { role:"ship", pulseDay: p => pulseDay(p), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
   morph, hard, swap, pic, seen, renew, ship, portKey, ports,
   on: f => listeners.push(f),
@@ -1250,6 +1262,8 @@ document.addEventListener("click", ev => {
     fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(140);
   }
   else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); $("#reco").innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop($("#reco"), .96); }
+  else if (a==="pulse") pulseTap(b);
+  else if (a==="pulsesend") pulseSend();
   else if (a==="install") install();
   else if (a==="later") hideInstall();
   else if (a==="instdone"){ setInstalled(); track("install", "done"); hideInstall(true); close(); }
@@ -1285,7 +1299,7 @@ async function drain(){
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = sidOf(program); f.cid = newId(); track("feedback", f.kind === "recommend" ? "recommend" : "sent");
+  f.sid = sidOf(program); f.cid = newId(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -1306,6 +1320,7 @@ if (standalone()) setInstalled();
 const ANDROID = /android/i.test(navigator.userAgent), DBG = new URLSearchParams(location.search).get("install");
 let installEvt = null;
 function showInstall(){
+  if (pulseOn || pulseDue()) return;      /* the mid-cruise question comes first. The bar follows when it is answered or closed */
   const el = $("#install"); if (!el || standalone() || (installed() && !DBG) || document.body.classList.contains("crewmode") || innerWidth >= 1000) return;
   try { if (sessionStorage.getItem(KEY + "-later")) return; } catch(e){}
   if (!(installEvt || IOS || ANDROID || DBG)) return;
@@ -1322,6 +1337,58 @@ async function install(){
     ? `<div><h2 id="dlgTitle">Add Transcend to your <em>iPhone</em></h2><p class="lede">Three taps. No App Store, no password.</p></div><ol class="howto"><li><span>Tap the Share button ${share} at the bottom of the screen.</span></li><li><span>Scroll down and tap <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>. The Transcend icon is now on your phone.</span></li></ol><p class="hint c">If you do not see it, open this page in Safari first.</p><button class="btn" data-act="instdone">Done, it is on my phone</button><button class="btn out" data-act="close">Not yet</button>`
     : `<div><h2 id="dlgTitle">Add Transcend to your <em>phone</em></h2><p class="lede">Two taps. No store, no password.</p></div><ol class="howto"><li><span>Open your browser menu. It is the three dots at the top or bottom of the screen.</span></li><li><span>Tap <b>Install app</b> or <b>Add to Home screen</b>.</span></li></ol><button class="btn" data-act="instdone">Done, it is on my phone</button><button class="btn out" data-act="close">Not yet</button>`);
 }
+/* ---------- The mid-cruise question. Once on every phone, on the middle day of the cruise: "Are you enjoying your
+   cruise?", five faces, one tap. A phone that was not opened that day is asked the day after (never on the last day).
+   A low answer may add one line. It never shows twice: not after an answer, not after it was closed. It waits while
+   another sheet is open or the guest is typing, and it comes instead of the "get the app" bar, never on top of it.
+   The team sets the day per cruise, or switches the question off (pulse in the program: not set is the middle day, 0 is off).
+   The answer carries no name and no stateroom. It is sent the way ratings are: kept on the phone until the server has it. ---------- */
+const PULSE_WORDS = ["", "Not at all", "Not really", "It is okay", "Yes", "Very much"];
+const FACE = v => `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="eye" cx="9" cy="10" r="1.1"/><circle class="eye" cx="15" cy="10" r="1.1"/><path d="${["", "M8.2 17c1.9-2.8 5.7-2.8 7.6 0", "M8.6 16.4c1.8-1.5 5-1.5 6.8 0", "M8.5 15.6h7", "M8.6 14.6c1.8 1.6 5 1.6 6.8 0", "M7.9 14c2 3.4 6.2 3.4 8.2 0"][v]}"/></svg>`;
+const pulseDay = p => { const n = p.days.length, d = Number.isInteger(p.pulse) ? p.pulse : (n >= 4 ? Math.ceil(n / 2) : 0); return d >= 1 && d <= n ? d : 0; };
+const pulseKey = () => KEY + "-pulse-" + sidOf(program);
+/* What this phone already did with the question. A browser that keeps nothing (private mode) still remembers it until the page is closed. */
+const pulseMem = {};
+const pulseState = () => { try { const v = JSON.parse(localStorage.getItem(pulseKey()) || "null"); if (v) return v; } catch(e){} return pulseMem[pulseKey()] || null; };
+const pulseSet = v => { pulseMem[pulseKey()] = v; try { localStorage.setItem(pulseKey(), JSON.stringify(v)); } catch(e){} };
+function pulseDue(){
+  /* Only once the server has answered in this visit: its answer can switch the question off for every phone at once. */
+  if (AS || closed || !CAN_API || store.api !== true || store.ask === false || teamDevice() || document.body.classList.contains("crewmode")) return false;
+  const d = pulseDay(program), t = rawIdx() + 1; if (!d || !(t === d || (t === d + 1 && t < program.days.length))) return false;
+  return !pulseState();
+}
+let pulseOn = false;
+function pulseFinish(rating, text){ const di = nearDay(); pulseSet({done:1}); sendFeedback({kind:"pulse", rating, topic:"", text:String(text || "").trim().slice(0, 2000), port:program.days[di].port, day:di+1, ts:Date.now()}); }
+function maybePulse(){
+  const st = pulseState();
+  if (st && st.p && !pulseOn && !closed){ pulseFinish(st.p, ""); return; }      /* a low answer whose sheet was lost (the app was closed in between): it is sent as it is */
+  if (pulseOn || !built || !pulseDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
+  hideInstall(true); pulseOn = true; track("feedback", "pulse shown");
+  open("One question", `<div><h2 id="dlgTitle">Are you enjoying your <em>cruise?</em></h2><p class="lede">One tap is all it takes. Your answer carries no name.</p></div>
+    <div class="faces" role="group" aria-labelledby="dlgTitle">${[1,2,3,4,5].map(v => `<button data-act="pulse" data-v="${v}">${FACE(v)}<span>${PULSE_WORDS[v]}</span></button>`).join("")}</div>
+    <button class="btn out" data-act="close">No, thank you</button>`);
+  /* The sheet opened by itself, so the browser would put a keyboard frame around "Close". The question takes the focus instead: a screen reader reads it first. */
+  const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
+}
+function pulseThanks(v){
+  open("Thank you", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" aria-live="polite">${v >= 4 ? "We are glad you are enjoying your cruise." : (outbox.length && navigator.onLine === false ? HELD : SENT) + " The front desk is glad to help at any time."}</p></div><button class="btn out" data-act="close">Close</button>`);
+}
+function pulseTap(b){
+  const v = +b.dataset.v; if (!(v >= 1 && v <= 5)) return; b.classList.add("on"); buzz(12);
+  if (v >= 4){ pulseFinish(v, ""); pulseThanks(v); return; }
+  pulseSet({p:v, ts:Date.now()});      /* the answer counts from this tap. The line below is optional. */
+  open("One question", `<div><h2 id="dlgTitle">${v <= 2 ? "We are sorry to <em>hear that</em>" : "Thank you for <em>telling us</em>"}</h2><p class="lede">What can we do better? A few words help us put it right while you are on board.</p></div>
+    <div class="field"><label class="caps" for="pulseText">Tell us more, if you like</label><textarea id="pulseText" placeholder="Type here" maxlength="2000"></textarea></div>
+    <div><button class="btn" data-act="pulsesend">Send</button><button class="btn out" data-act="close">Skip</button></div>`);
+}
+function pulseSend(){ const st = pulseState(), el = $("#pulseText"); if (!st || !st.p) return close(); pulseFinish(st.p, el ? el.value : ""); pulseThanks(st.p); }
+/* The sheet is gone, whatever way: closed by its button, swiped down, or the Escape key. */
+dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; const st = pulseState();
+  if (st && st.p) pulseFinish(st.p, "");                                   /* a low answer, no line added */
+  else if (!st){ pulseSet({closed:1}); track("feedback", "pulse closed"); }      /* closed without an answer: it is not asked again */
+  setTimeout(showInstall, 1500); });
+setTimeout(maybePulse, 2600); setInterval(maybePulse, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybePulse, 900); });
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
 addEventListener("appinstalled", () => { track("install", "installed"); setInstalled(); hideInstall(true); });
 if (LIVE || DBG || location.hostname === "localhost") setTimeout(showInstall, 1600);

@@ -114,6 +114,30 @@ short line under each port in the itinerary, and on the city page.
 - **Switch it off.** Set `TC_WEATHER` to `off` in Netlify (Project configuration, Environment variables) and
   deploy. The weather is gone from the app, nothing else changes.
 
+### The mid-cruise question
+
+Once per cruise the app asks every guest one thing: "Are you enjoying your cruise?" Five faces, each with its word,
+from Not at all to Very much. One tap answers it.
+
+- **When.** On the middle day of the cruise: day 4 of 7 or 8, day 5 of 10. A phone that was not opened that day is
+  asked the day after. Never on the last day, and never on a cruise of fewer than four days.
+- **Once.** Each phone is asked once per cruise. After an answer, after "No, thank you" or after Close it does not
+  come back. It waits while another sheet is open or the guest is typing, and it comes instead of the "get the app"
+  bar, never on top of it. It does not show on a team device, on the demo link or on the welcome page.
+- **A low answer.** Not at all, Not really and It is okay open one optional line: what can we do better. Not at all
+  and Not really count as open follow ups, like a rating of 1 or 2 stars, and the team marks them as handled.
+- **No name.** The answer carries the day and the port, no name and no stateroom.
+- **Where the numbers are.** On the KPIs page in a block of its own: the average answer, the share of Yes or Very
+  much, how many guests answered, and how they answered. In Cruise by cruise as the column Mid-cruise. In the official
+  report as its own section. The answers are kept apart from the star ratings: they are not part of the average
+  rating or of satisfaction.
+- **Move the day or switch it off.** Cruises, This cruise, Mid-cruise question: the middle day, a day you choose, or
+  Do not ask. It is part of the draft, so publish.
+- **Switch it off everywhere at once.** Set `TC_MIDCRUISE` to `off` in Netlify (Project configuration, Environment
+  variables) and deploy. Every phone stops asking within a few minutes, on every cruise. For one cruise the setting
+  above is quicker: it needs no deploy.
+- In the code and in the database the answers have the kind `pulse`.
+
 ### Add to home screen
 
 The pop-up never shows inside the installed app. It also stays away once the phone reports the install, once the app has been opened from its icon (`?app=1`), or once the guest answers "Done, it is on my phone".
