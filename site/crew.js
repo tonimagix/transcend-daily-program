@@ -275,7 +275,9 @@ function settingsHTML(){
       <div class="field"><label class="caps" for="sfStart">First day</label><input id="sfStart" type="date" data-sf="start" value="${esc(draft.start||"")}"><small>The date of day 1. Empty means demo mode: today is always day 3.</small></div>
       <div class="field"><label class="caps" for="sfGuests">Guests on board</label><input id="sfGuests" type="number" min="0" max="400" data-sf="guests" value="${esc(draft.guests ?? "")}"></div>
       <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. Guests see this cruise from this moment, and its numbers count from here. The standard is 12:00 PM.</small></div>
-      <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div></div>
+      <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div>
+      <div class="field wide"><label class="caps" for="sfPulse">Mid-cruise question</label><select id="sfPulse" data-sf="pulse">${(() => { const n = draft.days.length, mid = n >= 4 ? Math.ceil(n / 2) : 0, cur = Number.isInteger(draft.pulse) ? draft.pulse : "";
+          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A phone that was not opened that day is asked the day after. The answers are on the KPIs page.</small></div></div>
     ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
     <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change the draft of this cruise. Nothing reaches guests until you publish.</p>
@@ -331,7 +333,7 @@ const TIPS = {
   avg:"All star ratings added up and divided by how many there are. 5 is the best.",
   nps:"Guests answer one question: how likely are you to recommend us, from 0 to 10. The score is the share who answer 9 or 10, minus the share who answer 0 to 6. It runs from -100 to +100. Also called NPS.",
   n:"How many star ratings guests have sent. More ratings make every other number here more reliable.",
-  open:"Ratings of 1 or 2 stars that nobody on the team has marked as handled yet. Reaching the guest while still on board is what turns these around."};
+  open:"Ratings of 1 or 2 stars, and low answers to the mid-cruise question, that nobody on the team has marked as handled yet. Reaching the guest while still on board is what turns these around."};
 function fbData(){
   if (LIVE()){ if (!S.fb) return {loading:true}; return S.fb.length || !S.example ? {all:S.fb, demo:false} : {all:demoFeedback(), demo:true}; }
   return TC.feedback.length ? {all:TC.feedback, demo:false} : {all:demoFeedback(), demo:true};
@@ -344,60 +346,78 @@ const signed = v => (v > 0 ? "+" : "") + v;
 /* A sailing nobody has published from the workspace yet is known to the server by its short name only. The one on screen has its real name in the program. */
 const mineSail = x => x.sid === SID() && (!x.title || x.title === x.sid);
 const sailName = x => mineSail(x) ? P().title || x.sid : x.title || x.sid, sailStart = x => x.start || (mineSail(x) ? P().start : "") || "";
+/* The mid-cruise question on the KPIs page: the average answer, how many guests answered, and how they answered. */
+const PULSE_WORDS = ["", "Not at all", "Not really", "It is okay", "Yes", "Very much"];
+function pulseHTML(pl, isDemo, bar){
+  const day = TC.pulseDay(P()), n = pl.length, days = P().days, g = P().guests; if (isDemo || (!n && (!day || fbDay !== "all"))) return "";
+  const dist = [0,0,0,0,0,0]; let sum = 0; for (const f of pl){ const r = Math.min(5, Math.max(1, Math.round(+f.rating || 0))); dist[r]++; sum += r; }
+  const mx = Math.max(1, ...dist.slice(1)), when = day ? `day ${day}${days[day-1] && days[day-1].port ? ", " + esc(days[day-1].port) : ""}` : "";
+  return `<div class="rp-cols rp-pulse"><section><h2 class="h2">Mid-cruise <em>question</em></h2>
+      <p class="cw-hint">"Are you enjoying your cruise?"${day ? ` Asked once on every guest phone on ${when}.` : ""}</p>
+      ${n ? `<dl class="facts"><div><dt class="caps">Average answer</dt><dd>${(sum / n).toFixed(1)}<small>of 5</small></dd></div><div><dt class="caps">Yes or very much</dt><dd>${Math.round((dist[4] + dist[5]) / n * 100)}%</dd></div><div><dt class="caps">Answers</dt><dd>${n}${g && fbDay === "all" ? `<small>of ${esc(g)} guests</small>` : ""}</dd></div></dl>` : `<p class="body">No answers yet.</p>`}</section>
+    <section><h2 class="h2">How guests <em>answered</em></h2>${n ? [5,4,3,2,1].map(r => bar(PULSE_WORDS[r], dist[r], mx, `${dist[r]}<small>${Math.round(dist[r] / n * 100)}%</small>`, `${dist[r]} answered ${PULSE_WORDS[r]}`)).join("") : `<p class="cw-hint">The answers appear here the moment a guest taps a face.</p>`}</section></div>`;
+}
 function kpiHTML(){
   const data = fbData(); if (data.loading){ loadFeedback(); return `<div class="rp"><p class="cw-hint">Loading guest feedback</p></div>`; }
   const isDemo = data.demo, inDay = f => fbDay === "all" || String(f.day) === fbDay, days = P().days, g = P().guests;
-  const list = data.all.filter(f => f.kind !== "recommend" && inDay(f)), rl = data.all.filter(f => f.kind === "recommend" && inDay(f)), st = stats(list), nps = npsOf(rl);
-  const canHandle = LIVE() && me().edit && !isDemo, lows = list.filter(f => +f.rating <= 2), open = lows.filter(f => !f.handledAt), handled = lows.filter(f => f.handledAt);
+  /* Three kinds of answers: star ratings, the recommend question, and the mid-cruise question (pulse). The mid-cruise answers
+     have their own block and are not part of the star numbers. A low one (1 or 2) is followed up like a low rating. */
+  const isStar = f => f.kind !== "recommend" && f.kind !== "pulse";
+  const list = data.all.filter(f => isStar(f) && inDay(f)), rl = data.all.filter(f => f.kind === "recommend" && inDay(f)), pl = data.all.filter(f => f.kind === "pulse" && inDay(f)), st = stats(list), nps = npsOf(rl);
+  const canHandle = LIVE() && me().edit && !isDemo, lows = data.all.filter(f => f.kind !== "recommend" && inDay(f) && +f.rating <= 2), open = lows.filter(f => !f.handledAt), handled = lows.filter(f => f.handledAt);
   const bar = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip)}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
   const topics = Object.entries(st.byTopic).sort((a,b) => b[1].s/b[1].n - a[1].s/a[1].n), maxDist = Math.max(1, ...st.dist.slice(1));
   const dn = Object.keys(st.byDay).map(Number).filter(Boolean).sort((a,b) => a - b), dAvg = n => st.byDay[n].s / st.byDay[n].n;
   const delta = fbDay === "all" && dn.length > 1 ? dAvg(dn.at(-1)) - dAvg(dn.at(-2)) : null;
   const trend = delta === null ? "" : Math.abs(delta) < .05 ? ` Day ${dn.at(-1)} is level with day ${dn.at(-2)}.` : ` Day ${dn.at(-1)} is ${delta > 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} on day ${dn.at(-2)}.`;
-  const head = f => `<span class="caps"><span><b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>&nbsp; ${esc(f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}`;
+  const head = f => `<span class="caps"><span>${f.kind === "pulse" ? `<b>${Math.round(+f.rating)||0} of 5</b>` : `<b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>`}&nbsp; ${esc(f.kind === "pulse" ? "Mid-cruise question, " + (PULSE_WORDS[Math.round(+f.rating)] || "") : f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}`;
+  /* what is waiting, in words: star ratings, answers to the mid-cruise question, or both */
+  const lowWord = L => { const p = L.filter(f => f.kind === "pulse").length, one = L.length === 1; return !p ? (one ? "low rating" : "low ratings") : p === L.length ? (one ? "low answer" : "low answers") : "low ratings and answers"; };
   const q = f => `<div class="q">${head(f)}</div>`;
   const fu = f => `<div class="q" data-id="${esc(f.id||"")}">${head(f)}${f.handledAt ? `<small class="ok">Handled by ${esc(f.handledBy || "the team")}, ${esc(dayClock(f.handledAt))}${f.handledNote ? ". " + esc(f.handledNote) : ""}${canHandle ? ` <button class="cw-link" data-c="fbreopen">Reopen</button>` : ""}</small>` : canHandle ? `<button class="cw-link" data-c="fbdone">Mark as handled</button>` : ""}</div>`;
-  const latest = list.filter(f => f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this cruise" : "day " + fbDay;
+  const latest = data.all.filter(f => f.kind !== "recommend" && inDay(f) && f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this cruise" : "day " + fbDay;
   const sail = LIVE() && !isDemo && S.sailings && S.sailings.length ? S.sailings : null;
   const top = `<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
       <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
         <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
-  if (!st.n && !rl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
+  if (!st.n && !rl.length && !pl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
     ${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
   return `<div class="rp">${top}
     <h1>${st.n ? `Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em>` : `Guests on <em>${scope}</em>`}</h1>
-    <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${st.n ? Math.round(st.happy*100) + "% gave 4 or 5 stars." : ""}${trend} ${open.length ? open.length + (open.length===1 ? " low rating is" : " low ratings are") + " waiting for follow up." : lows.length ? "Every low rating has been handled." : "No low ratings."}</p>
+    <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${st.n ? Math.round(st.happy*100) + "% gave 4 or 5 stars." : ""}${trend} ${open.length ? open.length + " " + lowWord(open) + (open.length===1 ? " is" : " are") + " waiting for follow up." : lows.length ? (lows.some(f => f.kind === "pulse") ? "Every low rating and answer has been handled." : "Every low rating has been handled.") : "No low ratings."}</p>
     ${isDemo ? `<p class="rp-flag"><b>Example numbers.</b> These are not from guests. Real ratings replace them with the first one.${LIVE() ? ` <button class="cw-link" data-c="fbexample">Hide the example</button>` : ""}</p>` : ""}
     <dl class="facts five"><div><dt class="caps">Satisfaction ${TIP(TIPS.sat)}</dt><dd>${st.n ? Math.round(st.happy*100) + "%" : "n/a"}<small>4 or 5 stars</small></dd></div>
       <div><dt class="caps">Average rating ${TIP(TIPS.avg)}</dt><dd>${st.n ? st.avg.toFixed(1) : "n/a"}<small>of 5</small></dd></div>
       <div><dt class="caps">Recommend score ${TIP(TIPS.nps)}</dt><dd>${nps === null ? "n/a" : signed(nps)}<small>${rl.length} ${rl.length===1?"answer":"answers"}</small></dd></div>
       <div><dt class="caps">Ratings received ${TIP(TIPS.n)}</dt><dd>${st.n}${g && fbDay === "all" ? `<small>${(st.n / g).toFixed(1)} per guest</small>` : ""}</dd></div>
       <div class="${open.length?"warn":""}"><dt class="caps">Open follow ups ${TIP(TIPS.open)}</dt><dd>${open.length}<small>${handled.length} handled</small></dd></div></dl>
+    ${pulseHTML(pl, isDemo, bar)}
     <div class="rp-cols">
       <section><h2 class="h2">By <em>department</em></h2>${topics.map(([t,v]) => bar(t, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${v.n}</small>`, `${t}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`)).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
       <section><h2 class="h2">How guests <em>rated</em></h2>${st.n ? [5,4,3,2,1].map(r => bar(r + (r===1?" star":" stars"), st.dist[r], maxDist, `${st.dist[r]}<small>${Math.round(st.dist[r]/st.n*100)}%</small>`, `${st.dist[r]} ratings of ${r}`)).join("") : `<p class="cw-hint">No star ratings yet.</p>`}</section>
       <section><h2 class="h2">Day by <em>day</em></h2>${dn.map((n, k) => { const v = st.byDay[n], d = days[n-1], dl = k ? dAvg(n) - dAvg(dn[k-1]) : 0; return bar(`Day ${n}${d ? ", " + d.port : ""}`, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${k && Math.abs(dl) >= .05 ? (dl > 0 ? "up " : "down ") + Math.abs(dl).toFixed(1) : v.n}</small>`, `Day ${n}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`); }).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
-      <section><h2 class="h2">Follow <em>up</em></h2>${lows.length ? open.map(fu).join("") + handled.map(fu).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars.</p>`}</section></div>
+      <section><h2 class="h2">Follow <em>up</em></h2>${lows.length ? open.map(fu).join("") + handled.map(fu).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars${pl.length ? ", and no low answers to the mid-cruise question" : ""}.</p>`}</section></div>
     <section><h2 class="h2">Latest <em>comments</em></h2>${latest.length ? `<div class="rp-quotes"><div>${latest.slice(0,half).map(q).join("")}</div><div>${latest.slice(half).map(q).join("")}</div></div>` : `<p class="cw-hint">No written comments yet.</p>`}</section>
     ${sail ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;
 }
 /* Cruise by cruise: every cruise on one line, in the order they sailed, each with its change against the cruise before.
    The open cruise is marked. A click on another line opens that cruise. */
 function compareHTML(all){
-  const list = all.filter(x => x.kind !== "unknown" || x.n || x.rn); if (!list.length) return "";
-  const usage = list.some(x => x.devices !== undefined), nps = x => (x.rn ? Math.round((x.promoters - x.detractors) / x.rn * 100) : null), sat = x => (x.n ? Math.round(x.happy / x.n * 100) : null), avg = x => (x.n ? x.avg : null);
+  const list = all.filter(x => x.kind !== "unknown" || x.n || x.rn || x.pn); if (!list.length) return "";
+  const usage = list.some(x => x.devices !== undefined), nps = x => (x.rn ? Math.round((x.promoters - x.detractors) / x.rn * 100) : null), sat = x => (x.n ? Math.round(x.happy / x.n * 100) : null), avg = x => (x.n ? x.avg : null), mid = x => (x.pn ? x.pavg : null);
   const step = (v, pv, digits, unit) => (v === null || pv === null || pv === undefined || Math.abs(v - pv) < (digits ? .05 : .5) ? "" : `<small class="${v > pv ? "up" : "dn"}">${v > pv ? "up" : "down"} ${Math.abs(v - pv).toFixed(digits)}${unit}</small>`);
   let prev = null;
-  const rows = list.map(x => { const p = prev, name = x.sid === SID() && !x.title ? P().title : x.name || x.title || x.sid, sub = x.name && x.title ? x.title + ", " : ""; if (x.n || x.rn) prev = x;
+  const rows = list.map(x => { const p = prev, name = x.sid === SID() && !x.title ? P().title : x.name || x.title || x.sid, sub = x.name && x.title ? x.title + ", " : ""; if (x.n || x.rn || x.pn) prev = x;
     return `<tr class="${x.sid === SID() ? "cur" : ""}"><th>${x.sid === SID() || x.kind === "unknown" ? esc(name) : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">${esc(name)}</button>`}<small>${esc(sub)}${esc(x.a ? rangeText(x) : "")}${x.sid === S.live ? ", guests see it now" : ""}</small></th>
       <td data-l="Ratings">${x.n}${x.guests && x.n ? `<small>${(x.n / x.guests).toFixed(1)} per guest</small>` : ""}</td>
       <td data-l="Average">${x.n ? x.avg.toFixed(1) : "n/a"}${step(avg(x), p && avg(p), 1, "")}</td>
       <td data-l="Satisfied">${x.n ? sat(x) + "%" : "n/a"}${step(sat(x), p && sat(p), 0, " points")}</td>
+      <td data-l="Mid-cruise">${x.pn ? x.pavg.toFixed(1) : "n/a"}${step(mid(x), p && mid(p), 1, "")}</td>
       <td data-l="Recommend">${x.rn ? signed(nps(x)) : "n/a"}${step(nps(x), p && nps(p), 0, " points")}</td>
       <td data-l="Low ratings">${x.low}${x.low ? `<small>${x.handled} handled</small>` : ""}</td>
       ${usage ? `<td data-l="Devices">${x.devices ?? 0}${x.guests && x.devices ? `<small>${((x.devices || 0) / x.guests).toFixed(1)} per guest</small>` : ""}</td><td data-l="Opens">${x.opens ?? 0}</td>` : ""}</tr>`; }).join("");
-  return `<section><h2 class="h2">Cruise by <em>cruise</em></h2><table class="mx sail ${usage ? "wide" : ""}"><thead><tr><th>Cruise</th><th>Ratings</th><th>Average</th><th>Satisfied</th><th>Recommend</th><th>Low ratings</th>${usage ? "<th>Devices</th><th>Opens</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
-    ${list.length < 2 ? `<p class="cw-hint">Every cruise adds a line here. The comparison starts with your second cruise.</p>` : `<p class="cw-hint">Up and down compare each cruise with the one before it. A cruise counts from its start.</p>`}</section>`;
+  return `<section><h2 class="h2">Cruise by <em>cruise</em></h2><table class="mx sail ${usage ? "wide" : ""}"><thead><tr><th>Cruise</th><th>Ratings</th><th>Average</th><th>Satisfied</th><th>Mid-cruise</th><th>Recommend</th><th>Low ratings</th>${usage ? "<th>Devices</th><th>Opens</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
+    ${list.length < 2 ? `<p class="cw-hint">Every cruise adds a line here. The comparison starts with your second cruise.</p>` : `<p class="cw-hint">Up and down compare each cruise with the one before it. A cruise counts from its start. Mid-cruise is the average answer to "Are you enjoying your cruise?", from 1 to 5.</p>`}</section>`;
 }
 /* ---------- Official reports. The server makes the PDF, gives it a number and takes two fingerprints (SHA-256): one of the
    data and one of the file. Both go into the register. A file that was changed afterwards no longer matches. ---------- */
@@ -444,7 +464,7 @@ async function repCheck(file){
 function fbCsv(){
   const d = fbData(), all = d.all || [], /* Guests write the comments. A comment that starts like a spreadsheet formula (= + - @) gets a leading apostrophe, so Excel shows it as text and never runs it. */
     cell = v => { let s = String(v ?? "").replace(/[\r\n\t]+/g, " "); if (typeof v !== "number" && /^\s*[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  return ["Day,Port,Question,Score,Department,Comment,When,Handled by,Handled note", ...all.map(f => [f.day, f.port, f.kind === "recommend" ? "Recommend 0 to 10" : "Stars 1 to 5", f.rating, f.topic, f.text, when(f.ts), f.handledBy, f.handledNote].map(cell).join(","))].join("\r\n");
+  return ["Day,Port,Question,Score,Department,Comment,When,Handled by,Handled note", ...all.map(f => [f.day, f.port, f.kind === "recommend" ? "Recommend 0 to 10" : f.kind === "pulse" ? "Enjoying the cruise 1 to 5" : "Stars 1 to 5", f.rating, f.topic, f.text, when(f.ts), f.handledBy, f.handledNote].map(cell).join(","))].join("\r\n");
 }
 
 /* ---------- assistant ---------- */
@@ -607,7 +627,7 @@ const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
 /* The same program with its fields always in the same order, so "is anything different" never trips over formatting. */
-const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", early:p.early === true, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
+const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", early:p.early === true, pulse:Number.isInteger(p.pulse) ? p.pulse : null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
   events:(d.events||[]).map(e => ({id:e.id, t:e.t||"", e:e.e||"", title:e.title||"", venue:e.venue||"", cat:e.cat||"ship", note:e.note||""}))}))});
 
 /* From when to when a cruise runs, as text that compares the way the moments do (the same rule as server/cruises.mjs). */
@@ -856,6 +876,7 @@ function changes(a, b){
   if ((a.until||"") !== (b.until||"")) out.push(`The cruise now ends at ${b.until ? fmt(b.until) : "the end of its last day"}`);
   if ((a.early === true) !== (b.early === true)) out.push(b.early === true ? "Guests can see the cruise before it starts" : "Guests see the cruise only from its start");
   if ((a.name||"") !== (b.name||"")) out.push("Internal name changed (guests never see it)");
+  if (TC.pulseDay(a) !== TC.pulseDay(b)) out.push(TC.pulseDay(b) ? `The mid-cruise question is asked on day ${TC.pulseDay(b)}` : "The mid-cruise question is switched off");
   for (let i = 0; i < n; i++){ const x = a.days[i], y = b.days[i], L = `Day ${i+1}`;
     if (!x){ out.push(`${L} added: ${y.port || "no port"}, ${y.events.length} events`); continue; }
     if (!y){ out.push(`${L} removed: ${x.port}`); continue; }
@@ -909,7 +930,7 @@ function alerts(){
   const out = [], ed = me().edit;
   if (ed && dirty()) out.push({t:"There are changes guests cannot see yet.", sub:(S.draftBy ? `Last change by ${S.draftBy}, ${dayClock(S.draftAt)}. ` : "") + "Publish when the draft is right.", c:"publish", go:"Review and publish"});
   if (ed) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
-  const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open KPIs"});
+  const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open KPIs"});
   return out;
 }
 const ACT = {ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
@@ -1150,6 +1171,7 @@ function onInput(ev){
     else own.see = el.value.split("\n").map(x => { const i = x.indexOf(":"); return i > 0 ? [str(x.slice(0, i), 80), str(x.slice(i + 1), 320)] : [str(x, 80), ""]; }).filter(x => x[0]).slice(0, 6);
     changed(false); }
   else if (el.dataset.f){ const r = el.closest(".er"), e = r && draft.days[dsel].events.find(x => x.id === r.dataset.id); if (e){ e[el.dataset.f] = valOf(el); changed(false); } }
+  else if (el.dataset.sf === "pulse"){ if (el.value === "") delete draft.pulse; else draft.pulse = Math.max(0, Math.round(+el.value) || 0); changed(false); }
   else if (el.dataset.sf){ const k = el.dataset.sf; draft[k] = k === "guests" ? (el.value === "" ? null : Math.max(0, Math.round(+el.value) || 0)) : k === "start" ? (ISO.test(el.value) ? el.value : null) : k === "from" || k === "until" ? normTime(el.value) : el.value; changed(false); }
 }
 /* where the keyboard is going next, so a redraw can put it back */
@@ -1163,7 +1185,7 @@ function openSailing(file){
   const r = new FileReader();
   r.onload = () => { try { let t = String(r.result).replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "").replace(/^\s*window\.TC_PROGRAM\s*=\s*/, "").replace(/;\s*$/, ""); const p = JSON.parse(t);
       if (!p || !Array.isArray(p.days) || !p.days.length) throw 0;
-      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), ...(draft.early === true ? {early:true} : {}), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
+      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), ...(draft.early === true ? {early:true} : {}), ...(Number.isInteger(draft.pulse) ? {pulse:draft.pulse} : {}), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
       dsel = 0; section = "program"; changed(true, null, true); toast(`Cruise file opened in your draft: ${draft.days.length} days. Publish when it is right.`);
     } catch(e){ toast("That file is not a cruise file."); } };
   r.readAsText(file);

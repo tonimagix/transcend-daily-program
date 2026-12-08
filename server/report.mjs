@@ -82,9 +82,11 @@ function facts(d, list) {
 function compare(d, list, cols, sid) {
   if (!list.length) return;
   d.h2("Cruise by", "cruise");
-  const x0 = M + 168, cw = (CW - 168) / cols.length;
-  d.need(22); cols.forEach((c, i) => d.right(c[0].toUpperCase(), x0 + (i + 1) * cw, d.y - 13, "m600", 6.4, GREY, 0.7)); d.caps("Cruise", M, d.y - 13, GREY, 6.4); d.y -= 20; d.rule(d.y, INK, M, W - M, 0.7);
-  for (const c of list) { const name = d.wrap(c.name || c.title || c.sid, "m500", 9.5, 160), sub = c.a ? `${dayText(c.a)} to ${dayText(c.b)}` : ""; d.need(18 + name.length * 12.5);
+  const nw = cols.length > 6 ? 126 : 168, x0 = M + nw, cw = (CW - nw) / cols.length;      // seven columns of numbers: the name gets a little less room
+  // A column name that is wider than its column goes on two lines, broken at its hyphen ("MID-" over "CRUISE").
+  const hs = cols.length > 6 ? 6 : 6.4, heads = cols.map(c => { const t = c[0].toUpperCase(), k = t.indexOf("-"); return d.width(t, "m600", hs, 0.7) > cw - 8 && k > 0 ? [t.slice(0, k + 1), t.slice(k + 1)] : [t]; }), two = heads.some(h => h.length > 1) ? 8 : 0;
+  d.need(22 + two); d.y -= two; heads.forEach((h, i) => h.forEach((ln, k) => d.right(ln, x0 + (i + 1) * cw, d.y - 13 + (h.length - 1 - k) * 8, "m600", hs, GREY, 0.7))); d.caps("Cruise", M, d.y - 13, GREY, 6.4); d.y -= 20; d.rule(d.y, INK, M, W - M, 0.7);
+  for (const c of list) { const name = d.wrap(c.name || c.title || c.sid, "m500", 9.5, nw - 8), sub = c.a ? `${dayText(c.a)} to ${dayText(c.b)}` : ""; d.need(18 + name.length * 12.5);
     if (c.sid === sid) d.page.drawRectangle({ x: M - 7, y: d.y - (14 + name.length * 12.5), width: 2, height: 10 + name.length * 12.5, color: NAVY });
     name.forEach((ln, i) => d.put(ln, M, d.y - 14 - i * 12.5, "m500", 9.5)); if (sub) d.put(sub, M, d.y - 14 - name.length * 12.5 + 1.5, "m400", 7.5, GREY);
     cols.forEach((col, i) => d.right(col[1](c), x0 + (i + 1) * cw, d.y - 15, "p400", 11.5, NAVY));
@@ -114,12 +116,15 @@ async function save(d, title) {
 }
 
 /* ---------- Guest feedback: how the cruise was rated, every low rating and what was done, every comment ---------- */
+const WORDS = { 5: "Very much", 4: "Yes", 3: "It is okay", 2: "Not really", 1: "Not at all" };   // the five answers to "Are you enjoying your cruise?"
 export async function feedbackReport(meta, c, rows, all) {
-  const d = await open(meta), rat = rows.filter(f => f.kind !== "recommend"), rec = rows.filter(f => f.kind === "recommend"), n = rat.length;
+  // Three kinds of answers: star ratings, the recommend question, and the mid-cruise question ("Are you enjoying your cruise?", 1 to 5).
+  const d = await open(meta), rat = rows.filter(f => f.kind !== "recommend" && f.kind !== "pulse"), rec = rows.filter(f => f.kind === "recommend"), pul = rows.filter(f => f.kind === "pulse"), n = rat.length;
   const avg = n ? rat.reduce((s, f) => s + f.rating, 0) / n : 0, happy = rat.filter(f => f.rating >= 4).length, lows = rat.filter(f => f.rating <= 2), handled = lows.filter(f => f.handledAt);
   const nps = rec.length ? Math.round((rec.filter(f => f.rating >= 9).length - rec.filter(f => f.rating <= 6).length) / rec.length * 100) : null;
   head(d, "Guest feedback report", n ? "Guests rated this cruise" : "No ratings for", n ? avg.toFixed(1) + " of 5" : "this cruise", c);
   d.gap(14); d.para(n ? `${n} ${n === 1 ? "rating" : "ratings"}${c.guests ? " from " + c.guests + " guests on board" : ""}. ${Math.round(happy / n * 100)}% gave 4 or 5 stars. ${lows.length ? `${lows.length} low ${lows.length === 1 ? "rating" : "ratings"}, ${handled.length} handled.` : "No low ratings."}`
+    : pul.length ? "No guest sent a star rating between the start of this cruise and the moment this report was issued. The answers to the mid-cruise question are below."
     : "No guest sent a rating between the start of this cruise and the moment this report was issued.", { font: "p400i", size: 12.5, lh: 18, color: NAVY });
   facts(d, [["Satisfaction", n ? Math.round(happy / n * 100) + "%" : "n/a", "4 or 5 stars"], ["Average rating", n ? avg.toFixed(1) : "n/a", "of 5"], ["Recommend score", nps === null ? "n/a" : signed(nps), rec.length + (rec.length === 1 ? " answer" : " answers")],
     ["Ratings received", String(n), c.guests && n ? (n / c.guests).toFixed(1) + " per guest" : ""], ["Low ratings", String(lows.length), handled.length + " handled", lows.length > handled.length]]);
@@ -129,21 +134,31 @@ export async function feedbackReport(meta, c, rows, all) {
     d.h2("How guests", "rated"); const dist = [5, 4, 3, 2, 1].map(r => [r, rat.filter(f => f.rating === r).length]), mx = Math.max(1, ...dist.map(x => x[1])); dist.forEach(([r, k]) => d.bar(r + (r === 1 ? " star" : " stars"), k, mx, String(k), Math.round(k / n * 100) + "%"));
     d.h2("Day by", "day"); [...by(f => (Number.isInteger(f.day) && f.day > 0 ? f.day : null))].sort((a, b) => a[0] - b[0]).forEach(([day, v]) => d.bar(`Day ${day}${c.ports && c.ports[day - 1] ? ", " + c.ports[day - 1] : ""}`, v.s / v.n, 5, (v.s / v.n).toFixed(1), v.n + (v.n === 1 ? " rating" : " ratings")));
   }
+  if (pul.length) {
+    const pn = pul.length, pavg = pul.reduce((s, f) => s + f.rating, 0) / pn, ph = pul.filter(f => f.rating >= 4).length, pl = pul.filter(f => f.rating <= 2), words = WORDS;
+    d.h2("Mid-cruise", "question");
+    d.gap(8); d.para(`"Are you enjoying your cruise?" was asked once on every phone in the middle of the cruise. ${pn} ${pn === 1 ? "guest" : "guests"} answered${c.guests ? ", of " + c.guests + " on board" : ""}. The average is ${pavg.toFixed(1)} of 5, and ${Math.round(ph / pn * 100)}% answered Yes or Very much.${pl.length ? ` ${pl.length} low ${pl.length === 1 ? "answer" : "answers"}, ${pl.filter(f => f.handledAt).length} handled.` : ""}`, { size: 9.5, lh: 14 });
+    d.gap(4); const dist = [5, 4, 3, 2, 1].map(r => [r, pul.filter(f => f.rating === r).length]), mx = Math.max(1, ...dist.map(x => x[1])); dist.forEach(([r, k]) => d.bar(words[r], k, mx, String(k), Math.round(k / pn * 100) + "%"));
+  }
   const at = ts => whenText(meta.local(ts));
   const item = (f, follow) => { const text = d.wrap(f.text || "", "p400i", 10.8, CW), note = follow ? (f.handledAt ? `Handled by ${f.handledBy || "the team"}, ${at(f.handledAt)}${f.handledNote ? ". " + f.handledNote : ""}` : "Not handled when this report was issued.") : "", nl = note ? d.wrap(note, "m400", 8.2, CW) : [];
-    d.need(20 + text.length * 15 + nl.length * 12 + 8); const y = d.y - 15, x = d.stars(Math.round(f.rating), M, y);
-    d.caps(f.topic || "No department", x + 2, y + 1, INK, 6.8); d.right(d.clean("m400", `Day ${f.day || "?"}${f.port ? ", " + f.port : ""}, ${at(f.ts)}`), W - M, y + 1, "m400", 7.3, GREY); d.y -= 22;
+    d.need(20 + text.length * 15 + nl.length * 12 + 8); const y = d.y - 15, pulse = f.kind === "pulse", mark = `${Math.round(f.rating)} of 5`;
+    // a star rating shows its stars. An answer to the mid-cruise question is not a star rating: it shows its number and its word.
+    const x = pulse ? (d.caps(mark, M, y + 1, NAVY, 6.8), M + d.width(d.clean("m600", mark).toUpperCase(), "m600", 6.8, 0.9) + 8) : d.stars(Math.round(f.rating), M, y);
+    d.caps(pulse ? `Mid-cruise question, ${WORDS[Math.round(f.rating)] || ""}` : f.topic || "No department", x + 2, y + 1, INK, 6.8); d.right(d.clean("m400", `Day ${f.day || "?"}${f.port ? ", " + f.port : ""}, ${at(f.ts)}`), W - M, y + 1, "m400", 7.3, GREY); d.y -= 22;
     text.forEach(ln => { d.put(ln, M, d.y - 10.8, "p400i", 10.8, INK); d.y -= 15; });
     nl.forEach((ln, i) => { d.put(ln, M, d.y - 9, "m400", 8.2, f.handledAt ? GREEN : RED); d.y -= 12; });
     d.y -= 6; d.rule(d.y); };
-  if (lows.length) { d.h2("Follow up on", "low ratings"); [...lows].sort((a, b) => a.ts - b.ts).forEach(f => item(f, true)); }
-  const said = rat.filter(f => f.text && f.rating > 2).sort((a, b) => a.ts - b.ts);
+  const follow = [...lows, ...pul.filter(f => f.rating <= 2)];       // a low answer to the mid-cruise question is followed up like a low rating
+  if (follow.length) { d.h2("Follow up on", "low ratings"); follow.sort((a, b) => a.ts - b.ts).forEach(f => item(f, true)); }
+  const said = [...rat, ...pul].filter(f => f.text && f.rating > 2).sort((a, b) => a.ts - b.ts);
   if (said.length) { d.h2("Every other", "comment"); said.forEach(f => item(f, false)); }
-  compare(d, all.filter(x => x.n || x.rn || x.sid === c.sid), [["Ratings", x => String(x.n)], ["Average", x => (x.n ? x.avg.toFixed(1) : "n/a")], ["Satisfied", x => (x.n ? Math.round(x.happy / x.n * 100) + "%" : "n/a")],
-    ["Recommend", x => (x.rn ? signed(Math.round((x.promoters - x.detractors) / x.rn * 100)) : "n/a")], ["Low", x => String(x.low)], ["Handled", x => String(x.handled)]], c.sid);
+  compare(d, all.filter(x => x.n || x.rn || x.pn || x.sid === c.sid), [["Ratings", x => String(x.n)], ["Average", x => (x.n ? x.avg.toFixed(1) : "n/a")], ["Satisfied", x => (x.n ? Math.round(x.happy / x.n * 100) + "%" : "n/a")],
+    ["Mid-cruise", x => (x.pn ? x.pavg.toFixed(1) : "n/a")], ["Recommend", x => (x.rn ? signed(Math.round((x.promoters - x.detractors) / x.rn * 100)) : "n/a")], ["Low", x => String(x.low)], ["Handled", x => String(x.handled)]], c.sid);
   closing(d, [
     "This report was made by the server from the ratings in the database at the moment it was issued. Nobody typed or changed a number by hand.",
     "A cruise counts from its start. Ratings sent before that moment are kept in the database but are not part of this report.",
+    "The mid-cruise question is kept apart from the star ratings: its answers are not part of the average rating or of satisfaction.",
     "Satisfaction is the share of ratings with 4 or 5 stars. The recommend score comes from one question, how likely guests are to recommend us from 0 to 10: the share who answer 9 or 10, minus the share who answer 0 to 6. It runs from -100 to +100.",
     "Ratings carry no guest name and no stateroom. Comments are printed as guests wrote them. Characters the typefaces of this report do not have, such as emoji, are left out. The full text is in the spreadsheet download."]);
   finish(d, "Guest feedback");

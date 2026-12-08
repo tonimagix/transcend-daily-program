@@ -50,6 +50,11 @@ function cleanCity(c) {
   return out.lead || out.know.length || out.see.length || out.photos.length ? out : null;
 }
 const cityOf = d => { const c = cleanCity(d && d.city); return c ? { city: c } : {}; };
+// The day of the mid-cruise question, when the team has set one: a whole number from 0 (off) to 40.
+const pulseOf = p => (Number.isInteger(p && p.pulse) && p.pulse >= 0 && p.pulse <= 40 ? { pulse: p.pulse } : {});
+// The three kinds of answers guests send: a star rating (1 to 5), the recommend question (0 to 10), the mid-cruise question (1 to 5).
+const KIND = k => (k === "recommend" || k === "pulse" ? k : "rating");
+const PULSE_TOPIC = "Mid-cruise question";
 // Only what the app understands is kept. Anything else in the request is dropped.
 function cleanProgram(p) {
   if (!p || !Array.isArray(p.days) || !p.days.length || p.days.length > 40) return null;
@@ -66,8 +71,9 @@ function cleanProgram(p) {
   // name: what the team calls this cruise among themselves, never shown to guests. from and until: the time it starts on
   // its first day and the time it ends on its last day (ship time). Empty means the whole first and the whole last day.
   // early: guests may see this cruise before it starts, while no other cruise is running (server/cruises.mjs).
+  // pulse: the day guests are asked the mid-cruise question. Not set: the middle day. 0: the question is switched off.
   return { sid: slug(p.sid) || slug((start || "sailing") + "-" + title) || "sailing", title, ...(str(p.name, 80) ? { name: str(p.name, 80) } : {}), start,
-    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}),
+    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}), ...pulseOf(p),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), rev: Date.now(), days };
 }
 /* ---------- The AI that writes a city page. It runs through Netlify's AI Gateway, which gives this function its access by itself:
@@ -260,7 +266,7 @@ async function moveRatings(bx) {
                SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000)
                WHERE (SELECT count(*) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour') < 300
                ON CONFLICT (cid) WHERE cid IS NOT NULL DO NOTHING`,
-        [slug(f.sid), f.kind === "recommend" ? "recommend" : "rating", Math.round(+f.rating), str(f.topic, 60), str(f.text, 2000), Number.isInteger(f.day) ? f.day : null, str(f.port, 60), str(f.src, 16), str(f.cid, 64), Number(f.at) || Date.now()]);
+        [slug(f.sid), KIND(f.kind), Math.round(+f.rating), str(f.topic, 60), str(f.text, 2000), Number.isInteger(f.day) ? f.day : null, str(f.port, 60), str(f.src, 16), str(f.cid, 64), Number(f.at) || Date.now()]);
       await bx.delete(key).catch(e => console.error("shelf delete", e && e.message)); n++;
     } catch (e) { if (badData(e)) await aside(bx, key, f, e.message); else throw e; }
   }
@@ -308,7 +314,9 @@ export default async (req, context) => {
       // Guests' phones ask often. The answer comes from the shelf, so the database sleeps, and it is kept at the edge for 30 seconds on top.
       const cur = await current(bx);
       // rule 2: a cruise shows only between its start and its end. A phone follows the answer only when it carries this number.
-      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build }, 200,
+      // Setting TC_MIDCRUISE to "off" in Netlify stops the mid-cruise question on every phone, on every cruise, with no change to the code.
+      const ask = String(process.env.TC_MIDCRUISE || "").trim().toLowerCase() === "off" ? { ask: 0 } : {};
+      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build, ...ask }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
     }
     if (path === "weather" && m === "GET") {
@@ -329,13 +337,14 @@ export default async (req, context) => {
       return json({ s: s || "", n: keys.length, low: keys.filter(k => k.startsWith("in/fb/low.")).length });
     }
     if (path === "feedback" && m === "POST") {
-      const b = await body(req), kind = b.kind === "recommend" ? "recommend" : "rating", rating = Math.round(+b.rating);
-      if (!Number.isFinite(rating) || rating < (kind === "rating" ? 1 : 0) || rating > (kind === "rating" ? 5 : 10)) return fail(400, "That rating is not valid.");
+      const b = await body(req), kind = KIND(b.kind), rating = Math.round(+b.rating);
+      if (!Number.isFinite(rating) || rating < (kind === "recommend" ? 0 : 1) || rating > (kind === "recommend" ? 10 : 5)) return fail(400, "That rating is not valid.");
       // The rating waits on the shelf and is moved into the database when the team next looks. The database is not woken for it.
       // A phone on weak Wi-Fi may send the same rating twice. The number it carries makes sure it is kept once.
       const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
-      await bx.setJSON("in/fb/" + (kind === "rating" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock() }, { onlyIfNew: true });
+      // A low answer to the mid-cruise question is a low rating too: the team is told the same way.
+      await bx.setJSON("in/fb/" + (kind !== "recommend" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock() }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
 
@@ -436,7 +445,7 @@ export default async (req, context) => {
       const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
       const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
       // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
-      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
+      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind IN ('rating', 'pulse') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
       // The address guests are given on the Share page. On the live site it is the main address of the site,
       // whichever address the team happens to be working on. A preview or a local copy keeps its own address.
@@ -585,7 +594,9 @@ export default async (req, context) => {
           count(*) FILTER (WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NOT NULL)::int AS handled,
           count(*) FILTER (WHERE kind = 'rating' AND comment <> '')::int AS comments,
           count(*) FILTER (WHERE kind = 'recommend')::int AS rn, count(*) FILTER (WHERE kind = 'recommend' AND rating >= 9)::int AS promoters,
-          count(*) FILTER (WHERE kind = 'recommend' AND rating <= 6)::int AS detractors
+          count(*) FILTER (WHERE kind = 'recommend' AND rating <= 6)::int AS detractors,
+          count(*) FILTER (WHERE kind = 'pulse')::int AS pn, (avg(rating) FILTER (WHERE kind = 'pulse'))::float AS pavg,
+          count(*) FILTER (WHERE kind = 'pulse' AND rating >= 4)::int AS phappy, count(*) FILTER (WHERE kind = 'pulse' AND rating <= 2)::int AS plow
           FROM feedback f LEFT JOIN unnest($1::text[], $2::float8[]) AS w(sid, since) ON w.sid = f.sid
           WHERE f.created_at >= to_timestamp(COALESCE(w.since, 0) / 1000) GROUP BY f.sid`, [sids, froms]);
       // What guests opened is part of Insights, so only the people who see Insights get it here.
@@ -596,7 +607,7 @@ export default async (req, context) => {
           FROM events e LEFT JOIN unnest($1::text[], $2::float8[]) AS w(sid, since) ON w.sid = e.sid
           WHERE e.at >= to_timestamp(COALESCE(w.since, 0) / 1000) GROUP BY e.sid`, [sids, froms]);
       }
-      const zero = { n: 0, avg: null, happy: 0, low: 0, handled: 0, comments: 0, rn: 0, promoters: 0, detractors: 0 }, removed = new Set((await q(`SELECT sid FROM cruises_removed`)).map(r => r.sid));
+      const zero = { n: 0, avg: null, happy: 0, low: 0, handled: 0, comments: 0, rn: 0, promoters: 0, detractors: 0, pn: 0, pavg: null, phappy: 0, plow: 0 }, removed = new Set((await q(`SELECT sid FROM cruises_removed`)).map(r => r.sid));
       const out = C.list.filter(c => c.kind !== "draft").map(({ since: _s, draft: _d, ...c }) => ({ ...c, ...zero, ...(agg.find(x => x.sid === c.sid) || {}), ...(usage ? { opens: 0, devices: 0, installed: 0, ...(use.find(x => x.sid === c.sid) || {}) } : {}) }));
       // Ratings that belong to a cruise the server has no program for (an old test, say) are still listed, under their short name.
       for (const x of agg) if (!out.some(c => c.sid === x.sid) && !removed.has(x.sid) && !C.list.some(c => c.sid === x.sid)) out.push({ sid: x.sid, name: "", title: x.sid, start: null, from: "", until: "", guests: null, ports: [], ver: 0, kind: "unknown", a: "", b: "", state: "ended", ...zero, ...x });
@@ -660,7 +671,7 @@ export default async (req, context) => {
         const pdf = kind === "feedback" ? await R.feedbackReport(meta, c, rows, all) : await R.insightsReport(meta, c, ins, all);
         // The file is put on the shelf exactly as it is, and its fingerprint goes into the register.
         const fileHash = sha256(pdf); await bx.set("rep/" + pend.id, pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength));
-        const sum = kind === "feedback" ? { ratings: rows.filter(f => f.kind !== "recommend").length, answers: rows.filter(f => f.kind === "recommend").length } : { devices: ins.totals.devices, opens: ins.totals.opens };
+        const sum = kind === "feedback" ? { ratings: rows.filter(f => f.kind === "rating").length, answers: rows.filter(f => f.kind === "recommend").length, pulse: rows.filter(f => f.kind === "pulse").length } : { devices: ins.totals.devices, opens: ins.totals.opens };
         const row = await one(`UPDATE reports SET number = $1, file_hash = $2, bytes = $3, summary = $4 WHERE id = $5 RETURNING ${REP}`, [number, fileHash, pdf.byteLength, JSON.stringify(sum), pend.id]);
         await log(me.name, "report", `${number}, ${kind === "insights" ? "guest insights" : "guest feedback"}, ${str(cruise, 120)}`);
         return json({ report: repRow(row) }, 201);
@@ -741,7 +752,7 @@ function cleanDraft(p) {
   if (!p || !Array.isArray(p.days)) return null;
   const g = Math.round(+p.guests);
   return { sid: slug(p.sid), title: str(p.title, 120), ...(str(p.name, 80) ? { name: str(p.name, 80) } : {}), start: ISO.test(p.start || "") ? p.start : null,
-    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}),
+    ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}), ...pulseOf(p),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), ...(Number.isFinite(+p.rev) ? { rev: +p.rev } : {}),
     days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
       note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}), ...cityOf(d),
