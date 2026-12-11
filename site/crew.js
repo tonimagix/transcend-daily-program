@@ -293,7 +293,7 @@ function teamHTML(){
   return `<div class="pg"><span class="caps">Who sees what</span><h1>Team <em>access</em></h1><p class="rp-lede">Three levels. Each person gets the one that fits the job, and sees only what that level allows.</p>
     <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
       <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
-      ${LIVE() ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
+      ${LIVE() && !S.ai ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
       <tr><th>Guest feedback (KPI)</th>${y}${y}${v}${y}</tr>
       <tr><th>Mark low ratings as handled</th>${y}${y}${n}${y}</tr>
       <tr><th>Share the app with guests: code and link</th>${y}${y}${n}${y}</tr>
