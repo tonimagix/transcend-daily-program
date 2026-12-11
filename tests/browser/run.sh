@@ -8,10 +8,12 @@ fail=0
 node tests/browser/offline_helper.test.mjs | tail -1 || fail=1
 # The mid-cruise question opens by itself on the middle day of a cruise, which is the day most checks stand on. It has its
 # own check (pulse). For all the others the server switches it off, the way TC_MIDCRUISE=off does on the live site.
-for t in flows steady review city quiet legal twice cruises swap eo weather pulse voyage old_links sizes access; do
+# The review reminder opens by itself on the last evening and the last morning; it has its own check (nudge).
+for t in flows steady review city quiet legal twice cruises swap eo weather pulse nudge voyage old_links sizes access; do
   pkill -f "server/dev.mjs" 2>/dev/null; sleep 1
   [ "$t" = pulse ] && ask=on || ask=off
-  env -u ANTHROPIC_API_KEY -u TC_CLAUDE_KEY TC_MIDCRUISE=$ask node server/dev.mjs > /tmp/tc-dev.log 2>&1 &
+  [ "$t" = nudge ] && nudge=on || nudge=off
+  env -u ANTHROPIC_API_KEY -u TC_CLAUDE_KEY TC_MIDCRUISE=$ask TC_REVIEWNUDGE=$nudge node server/dev.mjs > /tmp/tc-dev.log 2>&1 &
   sleep 4
   echo "== $t"
   python3 tests/browser/$t.py > /tmp/tc-$t.log 2>&1 || fail=1

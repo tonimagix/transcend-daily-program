@@ -316,7 +316,9 @@ export default async (req, context) => {
       // rule 2: a cruise shows only between its start and its end. A phone follows the answer only when it carries this number.
       // Setting TC_MIDCRUISE to "off" in Netlify stops the mid-cruise question on every phone, on every cruise, with no change to the code.
       const ask = String(process.env.TC_MIDCRUISE || "").trim().toLowerCase() === "off" ? { ask: 0 } : {};
-      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build, ...ask }, 200,
+      // TC_REVIEWNUDGE set to "off" stops the reminder to leave a review on the last evening, on every phone.
+      const nudge = String(process.env.TC_REVIEWNUDGE || "").trim().toLowerCase() === "off" ? { nudge: 0 } : {};
+      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build, ...ask, ...nudge }, 200,
         { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
     }
     if (path === "weather" && m === "GET") {
