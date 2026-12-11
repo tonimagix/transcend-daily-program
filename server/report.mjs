@@ -100,7 +100,7 @@ function finish(d, kindLabel) {
 }
 function closing(d, notes) {
   // The last two sections stay together, so the report never ends on a page with three lines on it.
-  const check = "Open the team workspace, go to KPIs or Insights, choose Check a report and select this file. The workspace takes the fingerprint (SHA-256) of the file and looks it up in the register. If the file is the one that was issued, it says so and shows who issued it and when. If a single character was changed, it says the file is not in the register.";
+  const check = "Open the team workspace, go to KPI (Guest feedback for the ship team) or Insights, choose Check a report and select this file. The workspace takes the fingerprint (SHA-256) of the file and looks it up in the register. If the file is the one that was issued, it says so and shows who issued it and when. If a single character was changed, it says the file is not in the register.";
   const lh = 8.8 * 1.45, lines = t => d.wrap(t, "m400", 8.8, CW).length;
   d.need(2 * 58 + notes.reduce((h, t) => h + 7 + lines(t) * lh, 0) + 7 + lines(check) * lh + 5 + lh + 4);
   d.h2("About this", "report", 0);

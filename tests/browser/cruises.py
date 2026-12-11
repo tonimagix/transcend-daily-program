@@ -144,7 +144,7 @@ with sync_playwright() as p:
     ep.request.post(B + "/api/login", headers=H, data=json.dumps({"email": "kim@transcend.test", "password": code})); ep.request.post(B + "/api/password", headers=H, data=json.dumps({"current": code, "next": "kim-exec-pass-2026"}))
     ep.goto(B + "/#crew"); ep.wait_for_selector("body.crewmode", timeout=9000); until(ep, "!!document.querySelector('.mx.sail')")
     et = lambda sel: ep.inner_text(sel)
-    ok("executive: sees both cruises and can choose", ep.locator("#cwCruise select option").count() == 2 and "KPIS" in et("#cwNav").upper() and "CRUISES" not in et("#cwNav").upper(), et("#cwNav"))
+    ok("executive: sees both cruises and can choose", ep.locator("#cwCruise select option").count() == 2 and "KPI" in et("#cwNav").upper() and "KPIS" not in et("#cwNav").upper() and "CRUISES" not in et("#cwNav").upper(), et("#cwNav"))
     ok("executive: the comparison and the register are there", ep.locator(".mx.sail tbody tr").count() == 2 and "TC-2026-0001" in et(".mx.reg"))
     ok("executive on a phone: nothing runs off the side", ep.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0)
     ok("executive: no button that adds, changes or removes a cruise", ep.locator("[data-c=addcruise], [data-c=rmcruise], #sfTitle").count() == 0 and ep.locator("#cwPublish:visible").count() == 0)

@@ -23,7 +23,9 @@ const ROLES = {
   executive:  {label:"Executive",  sections:["feedback","insights"],                  edit:false},
   admin:      {label:"Admin",      sections:["program","feedback","insights","settings","team","share"], edit:true}
 };
-const TABS = {program:"Program", feedback:"KPIs", settings:"Cruises", team:"Team", share:"Share", insights:"Insights"};
+/* The ship team calls its ratings page Guest feedback. Everyone else calls the same page KPI. */
+const FB = role => (role || TC.role) === "ship" ? "Guest feedback" : "KPI";
+const TABS = {program:"Program", get feedback(){ return FB(); }, settings:"Cruises", team:"Team", share:"Share", insights:"Insights"};
 const me = () => { if (!ROLES[TC.role]){ try { if (!sessionStorage.getItem("tc-role-reload")){ sessionStorage.setItem("tc-role-reload", "1"); location.reload(); } } catch(e){} return ROLES.executive; } return ROLES[TC.role]; };
 
 let draft = null, section = "program", dsel = 0, mounted = false, aiOpen = false;
@@ -268,16 +270,16 @@ function settingsHTML(){
     <div class="acts"><button class="cw-btn" data-c="addcruise">Add a cruise</button></div>`;
   const off = live && c && c.kind === "published" && S.cur !== S.live;
   return `<div class="pg"><span class="caps">Cruises</span>${list}
-    ${live ? `<h2 class="h2">This <em>cruise</em></h2>` : `<h1>This <em>cruise</em></h1>`}<p class="${live ? "body" : "rp-lede"}">The basics guests and the KPIs rely on. They are part of the draft of this cruise, so publish when you are done.</p>
+    ${live ? `<h2 class="h2">This <em>cruise</em></h2>` : `<h1>This <em>cruise</em></h1>`}<p class="${live ? "body" : "rp-lede"}">The basics guests and the KPI page rely on. They are part of the draft of this cruise, so publish when you are done.</p>
     <div class="pg-form">
       <div class="field"><label class="caps" for="sfTitle">Cruise name</label><input id="sfTitle" data-sf="title" value="${esc(draft.title||"")}"><small>Guests see this name.</small></div>
-      <div class="field wide"><label class="caps" for="sfName">Internal name</label><input id="sfName" data-sf="name" maxlength="80" value="${esc(draft.name||"")}"><small>Only the team sees it: in this list, in the KPIs and on reports. For example the client or the group.</small></div>
+      <div class="field wide"><label class="caps" for="sfName">Internal name</label><input id="sfName" data-sf="name" maxlength="80" value="${esc(draft.name||"")}"><small>Only the team sees it: in this list, on the KPI page and on reports. For example the client or the group.</small></div>
       <div class="field"><label class="caps" for="sfStart">First day</label><input id="sfStart" type="date" data-sf="start" value="${esc(draft.start||"")}"><small>The date of day 1. Empty means demo mode: today is always day 3.</small></div>
       <div class="field"><label class="caps" for="sfGuests">Guests on board</label><input id="sfGuests" type="number" min="0" max="400" data-sf="guests" value="${esc(draft.guests ?? "")}"></div>
       <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. Guests see this cruise from this moment, and its numbers count from here. The standard is 12:00 PM.</small></div>
       <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div>
       <div class="field wide"><label class="caps" for="sfPulse">Mid-cruise question</label><select id="sfPulse" data-sf="pulse">${(() => { const n = draft.days.length, mid = n >= 4 ? Math.ceil(n / 2) : 0, cur = Number.isInteger(draft.pulse) ? draft.pulse : "";
-          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A phone that was not opened that day is asked the day after. The answers are on the KPIs page.</small></div></div>
+          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A phone that was not opened that day is asked the day after. The answers are on the ${FB()} page.</small></div></div>
     ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
     <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change the draft of this cruise. Nothing reaches guests until you publish.</p>
@@ -291,8 +293,8 @@ function teamHTML(){
   return `<div class="pg"><span class="caps">Who sees what</span><h1>Team <em>access</em></h1><p class="rp-lede">Three levels. Each person gets the one that fits the job, and sees only what that level allows.</p>
     <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
       <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
-      ${LIVE() ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
-      <tr><th>KPIs and guest feedback</th>${y}${y}${v}${y}</tr>
+      ${LIVE() && !S.ai ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
+      <tr><th>Guest feedback (KPI)</th>${y}${y}${v}${y}</tr>
       <tr><th>Mark low ratings as handled</th>${y}${y}${n}${y}</tr>
       <tr><th>Share the app with guests: code and link</th>${y}${y}${n}${y}</tr>
       <tr><th>Cruise settings</th>${n}${y}${n}${y}</tr>
@@ -948,7 +950,7 @@ function alerts(){
   const out = [], ed = me().edit;
   if (ed && dirty()) out.push({t:"There are changes guests cannot see yet.", sub:(S.draftBy ? `Last change by ${S.draftBy}, ${dayClock(S.draftAt)}. ` : "") + "Publish when the draft is right.", c:"publish", go:"Review and publish"});
   if (ed) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
-  const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open KPIs"});
+  const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open " + FB()});
   return out;
 }
 const ACT = {ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
@@ -1012,7 +1014,7 @@ function sure(b, label, el){
 function roleSheet(el){
   const tr = el.closest("tr"), id = tr && tr.dataset.id, u = id && (S.users || []).find(x => x.id === id), to = el.value; if (!u || !ROLES[to]) return;
   el.value = u.role; if (to === u.role) return;
-  const sees = ROLES[to].sections.map(k => TABS[k]).join(", ");
+  const sees = ROLES[to].sections.map(k => k === "feedback" ? FB(to) : TABS[k]).join(", ");
   TC.sheet("Access level", `<div><h2 id="dlgTitle">Change this <em>access level?</em></h2><p class="lede">${esc(u.name)} has ${esc(ROLES[u.role].label.toLowerCase())} access now. With ${esc(ROLES[to].label.toLowerCase())} access ${esc(u.name)} sees: ${esc(sees)}${ROLES[to].edit ? "" : ", view only"}.</p></div>
     <p class="err" id="err" role="alert"></p>
     <button class="btn" data-c="urolego" data-id="${esc(u.id)}" data-role="${esc(to)}">Yes, change to ${esc(ROLES[to].label.toLowerCase())}</button><button class="btn out" data-act="close">No, keep ${esc(ROLES[u.role].label.toLowerCase())}</button>`);
