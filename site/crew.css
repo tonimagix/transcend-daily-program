@@ -230,7 +230,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .cw-acct button:hover{text-decoration:underline}
 #cwBell b{display:inline-block;min-width:17px;height:17px;line-height:17px;margin-left:7px;padding:0 4px;background:var(--butter);color:var(--navy);font-size:11px;letter-spacing:0;text-align:center}
 #cwAcct{color:var(--butter)}
-#crew.live .ai{display:none}
+#crew.live:not(.aion) .ai{display:none}         /* on the live site the assistant shows once the site has an AI connection */
 
 /* Sheets opened from the workspace: publish review, alerts, codes. They use the same dialog as the guest app. */
 .cw-list{margin-top:10px;border-top:1px solid var(--line)}

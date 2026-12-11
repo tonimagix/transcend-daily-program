@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
 import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, builtin } from "../../server/cruises.mjs";
 import { weatherOf, CREDIT as WX_CREDIT } from "../../server/weather.mjs";
+import { assistRules, VIEW_ONLY, LIVE_NOTE } from "../../server/assist.mjs";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -26,9 +27,9 @@ const time = v => (TIME.test(String(v ?? "")) ? String(v) : "");
 const ROLES = ["ship", "management", "executive", "admin"], KINDS = ["open", "tab", "day", "event", "city", "map", "install", "yhc", "feedback", "text"], CATS = ["dining", "act", "show", "wellness", "ashore", "meet", "ship"];
 const slug = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
-async function body(req) {
+async function body(req, max = 600000) {
   const t = await req.text();
-  if (t.length > 600000) throw Object.assign(new Error("too large"), { status: 413 });
+  if (t.length > max) throw Object.assign(new Error("too large"), { status: 413 });
   try { const b = t ? JSON.parse(t) : {}; return b && typeof b === "object" && !Array.isArray(b) ? b : {}; } catch { return {}; }
 }
 // A photo is named by a short key from the app's own list. Nothing else can be stored there.
@@ -187,6 +188,40 @@ async function sortRows(rows, port, venues) {
       const missed = out.filter(x => !x).length;
       return { verdicts: out.map(x => x || { keep: true, cat: "ship", venue: "", note: "", missed: true }), country: plain(o.country, 60).replace(/[^\p{L} .'-]/gu, ""),
         check: [...(Array.isArray(o.check) ? o.check : []).map(x => plain(x, 240)).filter(Boolean).slice(0, 12), ...(missed ? [`The AI did not sort ${missed} ${missed === 1 ? "row" : "rows"} of this day. They were taken over as they are.`] : [])], via: door.name };
+    }
+  }
+  return {};
+}
+/* ---------- The assistant in the team workspace. The team writes what should change, and may attach the ship's daily
+   program for a day (Word, PDF, a photo). The browser reads the files; the text and the photos come here with the
+   conversation and the draft program. The answer is a short reply and a list of edits, which the browser applies to the
+   draft with an Undo button. Nothing reaches guests until the team publishes.
+   The strongest model answers first. One answer must fit in the time a request may take, so it gets most of that time and
+   the fast model the rest: the button always gives an answer. ---------- */
+const ASSIST_TRIES = [["claude-opus-5-5", 6000, { thinking: { type: "disabled" } }, 7000], ["claude-haiku-5-5", 6000, { thinking: { type: "disabled" } }, 0], ["claude-haiku-4-5", 6000, {}, 0]], ASSIST_DAY = 150;
+const ASSIST_IMG = /^image\/(jpeg|png|webp|gif)$/;
+async function askAssist(system, messages) {
+  const ways = doors(); if (!ways.length) return { off: true };
+  const until = Date.now() + 25000;   // one question never waits longer than this
+  for (const [n, door] of ways.entries()) {
+    const last = n === ways.length - 1;
+    tries: for (const [model, max_tokens, extra, keep] of ASSIST_TRIES) {
+      const left = until - Date.now() - keep; if (left < 3000) continue;      // not enough time left for this one: the faster one
+      let r; try {
+        r = await fetch(door.url + "/v1/messages", { method: "POST", signal: AbortSignal.timeout(left),
+          headers: { "content-type": "application/json", "x-api-key": door.key, "anthropic-version": "2023-06-01" },
+          body: JSON.stringify({ model, max_tokens, ...extra, system, messages }) });
+      } catch (e) { console.error("ai no answer", door.name, model, String(e && e.message).slice(0, 120)); if (model.includes("opus")) continue; break tries; }
+      if (!r.ok) {
+        const why = (await r.text()).slice(0, 300); console.error("ai refused", door.name, model, r.status, why);
+        if (r.status === 401 || r.status === 403 || /credit balance|billing/i.test(why)) { if (last) return {}; break tries; }
+        if (r.status === 429 || r.status >= 500 || r.status === 404 || r.status === 400) continue;      // busy, or this way of asking is not accepted: the next
+        return {};
+      }
+      const j = await r.json(), text = (Array.isArray(j.content) ? j.content : []).map(x => (x && x.type === "text" ? x.text : "")).join("");
+      let o = null; try { o = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { o = null; }
+      if (!o || typeof o !== "object" || (typeof o.reply !== "string" && !Array.isArray(o.ops))) { console.error("ai answer not usable", door.name, model, j.stop_reason, text.length); continue; }
+      return { reply: typeof o.reply === "string" ? o.reply : "", ops: Array.isArray(o.ops) ? o.ops : [], via: door.name, model };
     }
   }
   return {};
@@ -445,7 +480,7 @@ export default async (req, context) => {
       // Which cruise this person is working on: the one they ask for, or the one guests see now.
       const want = slug(url.searchParams.get("cruise")), sel = C.list.find(c => c.sid === want) || C.list.find(c => c.sid === C.near) || C.list[0] || null;
       const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
-      const activity = await q(`SELECT at, actor, kind, detail FROM activity ORDER BY id DESC LIMIT 40`);
+      const activity = await q(`SELECT at, actor, kind, detail FROM activity WHERE kind <> 'ai_assist' ORDER BY id DESC LIMIT 40`);     // questions to the assistant are only counted for the daily limit, not listed
       // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
       const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind IN ('rating', 'pulse') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
@@ -487,6 +522,28 @@ export default async (req, context) => {
       let r = {}; try { r = await sortRows(rows, str(b.port, 60), venues); } catch (e) { console.error("ai", e && e.message); }
       if (!r.verdicts) return fail(502, "The AI did not answer this time.");
       return json({ rows: r.verdicts, country: r.country, check: r.check, via: r.via });
+    }
+    if (path === "assist" && m === "POST") {
+      const b = await body(req, 4500000), list = Array.isArray(b.messages) ? b.messages.slice(-17) : [];
+      // The conversation: user and assistant take turns, the newest is the team member's. Plain text only, within limits.
+      const msgs = list.map(x => ({ role: x && x.role === "assistant" ? "assistant" : "user", content: String((x && x.content) ?? "").slice(0, 160000) })).filter(x => x.content.trim());
+      if (!msgs.length || msgs[msgs.length - 1].role !== "user") return fail(400, "Write what you need first.");
+      for (let i = 1; i < msgs.length; i++) if (msgs[i].role === msgs[i - 1].role) return fail(400, "The conversation is not in order. Start a new conversation.");
+      while (msgs[0].role !== "user") msgs.shift();
+      if (msgs.reduce((a, x) => a + x.content.length, 0) > 400000) return fail(413, "That is too much at once. Send a smaller file or one day at a time.");
+      const imgs = (Array.isArray(b.images) ? b.images : []).slice(0, 3).filter(x => x && ASSIST_IMG.test(x.type) && typeof x.data === "string" && /^[A-Za-z0-9+/=]+$/.test(x.data.slice(0, 200)) && x.data.length < 1400000);
+      if (!aiOn()) return fail(503, "The AI is not switched on for this site.", { off: true });
+      const today = (await one(`SELECT count(*)::int AS n FROM activity WHERE kind = 'ai_assist' AND at > now() - interval '1 day'`)).n;
+      if (today >= ASSIST_DAY) return fail(429, `The assistant has answered ${ASSIST_DAY} times in the last 24 hours. That is the daily limit. Try again tomorrow.`);
+      await log(me.name, "ai_assist", str(msgs[msgs.length - 1].content.split("REQUEST FROM THE TEAM:").pop(), 200));      // counted before the call, so a call that hangs still counts
+      const venues = (Array.isArray(b.venues) ? b.venues : []).slice(0, 40).map(v => str(v, 60)).filter(Boolean);
+      const lastMsg = msgs[msgs.length - 1];
+      if (imgs.length) lastMsg.content = [...imgs.map(x => ({ type: "image", source: { type: "base64", media_type: x.type, data: x.data } })), { type: "text", text: lastMsg.content }];
+      let r = {}; try { r = await askAssist(assistRules(venues) + (editor ? "" : VIEW_ONLY) + LIVE_NOTE, msgs); } catch (e) { console.error("ai", e && e.message); }
+      if (r.off) return fail(503, "The AI is not switched on for this site.", { off: true });
+      if (typeof r.reply !== "string") return fail(502, "The assistant did not answer this time. Please send it again.");
+      // Only people who may change the program get edits back. The browser applies them to the draft, never to what guests see.
+      return json({ reply: String(r.reply).replace(/\r/g, "").replace(/[ \t]*[\u2012-\u2015][ \t]*/g, ", ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000), ops: editor ? r.ops.slice(0, 400) : [], via: r.via });
     }
     if (path === "draft" && m === "PUT") {
       if (!editor) return fail(403, "Your access level cannot change the program.");
