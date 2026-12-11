@@ -139,6 +139,22 @@ from Not at all to Very much. One tap answers it.
   above is quicker: it needs no deploy.
 - In the code and in the database the answers have the kind `pulse`.
 
+### The assistant in the team workspace
+
+The bar at the bottom of the workspace. The team writes what should change in plain words, or attaches the ship's daily
+program for a day (Word, PDF or a photo). The assistant changes the draft, lists what it changed, and offers Undo.
+Nothing reaches guests until someone presses Publish.
+
+- **One day at a time.** It works on the day that is open in the editor, unless the message names another day. A whole
+  new cruise comes in through Cruises, Event Order.
+- **The file is the truth for that day.** Times, titles, venues and notes are changed to match it; what is missing is
+  listed in the reply, never invented.
+- **Where it runs.** The browser reads the file; the text and photos go to the server (`/api/assist`), which keeps the
+  rules (`server/assist.mjs`) and the AI key. The strongest model answers first and the fast one takes over if it is
+  slow, so the button always gives an answer. 150 questions per 24 hours at most.
+- **Who.** Everyone who signs in. People with view-only access get answers about feedback and the program, never edits.
+- It shows only when the site has an AI connection (`TC_CLAUDE_KEY`, or Netlify's AI gateway).
+
 ### The review reminder
 
 Every cruise, by itself, the app reminds guests to leave a review before they go.
