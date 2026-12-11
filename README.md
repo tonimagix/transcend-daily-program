@@ -9,7 +9,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 |---|---|
 | `site/` | The app guests and the team open. Plain files, no build step. |
 | `site/index.html` | Guest app: program, itinerary, feedback, add to home screen. Phone first, with its own laptop layout. |
-| `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPIs, team, share. Loaded only after sign in. |
+| `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPI, team, share. Loaded only after sign in. |
 | `site/eo.js` | Reads an Event Order (Excel) in the browser: the Itinerary tab and the Day tabs. Loaded only when the team chooses a file. |
 | `site/program.js` | The cruise that ships with the app. Guests see it until the team publishes from the workspace. |
 | `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
@@ -24,7 +24,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | | Ship team | Management | Executive | Admin |
 |---|---|---|---|---|
 | Edit the program and publish to guests | Yes | Yes | No | Yes |
-| KPIs and guest feedback | Yes | Yes | View only | Yes |
+| Guest feedback (KPI). The ship team sees this page as Guest feedback, everyone else as KPI | Yes | Yes | View only | Yes |
 | Mark low ratings as handled | Yes | Yes | No | Yes |
 | Share the app: code and link | Yes | Yes | No | Yes |
 | Add a cruise, set its dates, take it off the list | No | Yes | No | Yes |
@@ -128,7 +128,7 @@ from Not at all to Very much. One tap answers it.
 - **A low answer.** Not at all, Not really and It is okay open one optional line: what can we do better. Not at all
   and Not really count as open follow ups, like a rating of 1 or 2 stars, and the team marks them as handled.
 - **No name.** The answer carries the day and the port, no name and no stateroom.
-- **Where the numbers are.** On the KPIs page in a block of its own: the average answer, the share of Yes or Very
+- **Where the numbers are.** On the KPI page in a block of its own: the average answer, the share of Yes or Very
   much, how many guests answered, and how they answered. In Cruise by cruise as the column Mid-cruise. In the official
   report as its own section. The answers are kept apart from the star ratings: they are not part of the average
   rating or of satisfaction.
@@ -233,11 +233,11 @@ If it starts at 1:00 PM, guests see the welcome page between 12:00 PM and 1:00 P
 - The team adds a cruise on the **Cruises** tab (management and admin). It starts as a draft. Guests see nothing of it until it is published and its time has come.
 - **Change times** in the list of cruises opens two fields: starts at, ends at, and for a cruise that has not started the choice to open it before its start. Saving publishes only that, at once, and the draft of that cruise gets the same.
 - Every cruise has its own draft, its own versions, its own ratings, usage counts and reports. The bar under the tabs says which cruise is open and from when guests see it.
-- A cruise can have an **internal name** (the client or the group). The team sees it in the lists, the KPIs and on reports. It is never sent to a guest phone.
+- A cruise can have an **internal name** (the client or the group). The team sees it in the lists, the KPI page and on reports. It is never sent to a guest phone.
 - **A cruise counts from its start.** Ratings and usage counts sent before that moment (a test the day before, say) stay in the database but are not part of the numbers of that cruise.
 - The cruise that comes with the app (`site/program.js`) is in the list from the first minute, also before anyone has published.
 - Taking a cruise off the list (management and admin, two clicks) hides it from guests and from the lists. Its data stays. The cruise guests see right now cannot be taken off.
-- **Cruise by cruise** on the KPIs page puts every cruise on one line: ratings, average, satisfied, recommend score, low ratings, and for executives and the admin devices and opens. Up and down compare each cruise with the one before it.
+- **Cruise by cruise** on the KPI page puts every cruise on one line: ratings, average, satisfied, recommend score, low ratings, and for executives and the admin devices and opens. Up and down compare each cruise with the one before it.
 - A link with a shown moment (`?as=`, see "Show a moment of the sailing") follows its own clock, so it opens the cruise on any day.
 
 ## The Event Order
@@ -255,7 +255,7 @@ The team keeps every cruise in an Event Order, an Excel file with an Itinerary t
 
 ## Official reports
 
-On the KPIs page (guest feedback) and on the Insights page (what guests opened) the team makes an official report of the open cruise.
+On the KPI page (guest feedback) and on the Insights page (what guests opened) the team makes an official report of the open cruise.
 The server builds the PDF from the database at that moment, in the look of the site (`server/report.mjs`).
 
 - Every report gets a number (`TC-2026-0001`), the name of who issued it and when, and goes into the register (table `reports`).
@@ -297,7 +297,7 @@ tab from 320 px to a laptop and fails if anything runs off the screen.
 After sign in the screen says "Opening the team workspace" until the workspace is ready. The first request of the day wakes
 the database, which can take a second or two, and nobody should look at the guest app and wonder.
 
-A printed report (Print on the KPIs page) carries the line "Guest feedback report" with the date and time.
+A printed report (Print on the KPI page) carries the line "Guest feedback report" with the date and time.
 
 The Share page always gives guests the main address of the live site (the one set as primary in Netlify), also when the
 team works on another address of the same site. A preview or a local copy shows its own address.
@@ -316,9 +316,9 @@ So guests never reach the database. What they read and send lies on a shelf besi
 | Sends a rating | Waits on the shelf under its own number |
 | Usage counts | Wait on the shelf in batches |
 
-The database wakes only when the team works: sign in, workspace, publish, KPIs, Insights.
+The database wakes only when the team works: sign in, workspace, publish, KPI, Insights.
 
-- When the team opens the workspace, KPIs or Insights, waiting ratings are moved into the database. Each is stored once, with the minute the guest sent it.
+- When the team opens the workspace, KPI or Insights, waiting ratings are moved into the database. Each is stored once, with the minute the guest sent it.
 - Usage counts are moved in when the admin opens Insights.
 - An open workspace does not ask the database every 45 seconds. It asks a small question (`/api/pulse`): has the team changed something, is a rating waiting, is one of them low? A low rating is loaded at once and raises its alert within 45 seconds. Good ratings wait for the next news, for someone opening KPIs, or 15 minutes at the latest.
 - The team sign in asks whether a first account is still needed. Once one exists the answer is noted on the shelf.

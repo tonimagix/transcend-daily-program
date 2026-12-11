@@ -76,7 +76,7 @@ async def main():
         await s.fill("#liPass",code_ship); await s.click("[data-act=login]"); await s.wait_for_timeout(1200); ok("ship: must choose an own password first", "Choose your" in await s.inner_text("#dlgTitle")); await s.screenshot(path=S+"s_newpass.png")
         await s.fill("#pwNew","Ship-test-pass-1"); await s.fill("#pwNew2","different"); await s.click("[data-act=setpass]"); await s.wait_for_timeout(500); ok("ship: mismatch refused", "not the same" in await s.inner_text("#err"))
         await s.fill("#pwNew2","Ship-test-pass-1"); await s.click("[data-act=setpass]"); await s.wait_for_timeout(1800)
-        nav = await s.inner_text("#cwNav"); ok("ship: sees Program, KPIs, Share only", "PROGRAM" in nav and "SHARE" in nav and "TEAM" not in nav and "CRUISES" not in nav and "INSIGHTS" not in nav, nav)
+        nav = await s.inner_text("#cwNav"); ok("ship: sees Program, Guest feedback, Share only", "PROGRAM" in nav and "GUEST FEEDBACK" in nav and "KPI" not in nav and "SHARE" in nav and "TEAM" not in nav and "CRUISES" not in nav and "INSIGHTS" not in nav, nav)
         ok("ship: cannot read insights", (await s.evaluate("fetch('/api/insights',{headers:{'x-tc':'1'}}).then(r=>r.status)"))==403)
         ok("ship: cannot reach the team list", (await s.evaluate("fetch('/api/users',{headers:{'x-tc':'1'}}).then(r=>r.status)"))==403)
         await s.click("[data-c=nav][data-s=feedback]"); await s.wait_for_timeout(1300); t = await s.inner_text("#cwMain"); ok("ship KPIs: real ratings", "3 ratings" in t and "Example" not in t, t[:200]); ok("ship KPIs: recommend score from one answer", "+100" in t)
@@ -91,10 +91,20 @@ async def main():
         ok("conflict: ship is told a colleague published first", "Antonio published another version" in t, t[:300]); await s.screenshot(path=S+"s_conflict.png")
         await s.click("[data-c=publishgo]"); await s.wait_for_timeout(1800); ok("conflict: second try publishes", "Published" in await toast(s)); 
         v = await g.evaluate("fetch('/api/program').then(r=>r.json())"); ok("history: three versions published", v["ver"]==3 and v["program"]["days"][0]["events"][1]["title"]=="Welcome Lunch", v["ver"])
+        # the itinerary: the ship team changes a port and its times, publishes, and guests get it
+        set_df = "(a) => { const el = document.querySelector('[data-df=\"' + a[0] + '\"]'); if (el.tagName === 'INPUT') el.value = a[1]; else el.textContent = a[1]; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }"
+        before = (await g.evaluate("fetch('/api/program').then(r=>r.json())"))["program"]["days"][0]
+        for k, val in (("port", "Mainz"), ("arrive", "09:15"), ("aboard", "17:30"), ("depart", "18:00")): await s.evaluate(set_df, [k, val]); await s.wait_for_timeout(500)
+        await s.wait_for_timeout(1800); await s.click("#cwPublish"); await s.wait_for_timeout(600); t = await s.inner_text("#dlg"); ok("itinerary: the ship team is shown the port and time changes before publishing", "Mainz" in t and "9:15 AM" in t and "6:00 PM" in t, t[:400])
+        await s.click("[data-c=publishgo]"); await s.wait_for_timeout(2200); ok("itinerary: the ship team publishes it", "Published" in await toast(s))
+        d0 = (await g.evaluate("fetch('/api/program').then(r=>r.json())"))["program"]["days"][0]; ok("itinerary: guests get the new port, arrival, all aboard and departure", (d0["port"], d0["arrive"], d0["aboard"], d0["depart"]) == ("Mainz", "09:15", "17:30", "18:00"), d0)
+        for k in ("port", "arrive", "aboard", "depart"): await s.evaluate(set_df, [k, before[k]]); await s.wait_for_timeout(500)
+        await s.wait_for_timeout(1800); await s.click("#cwPublish"); await s.wait_for_timeout(600); await s.click("[data-c=publishgo]"); await s.wait_for_timeout(2200)
+        d0 = (await g.evaluate("fetch('/api/program').then(r=>r.json())"))["program"]["days"][0]; ok("itinerary: and changes it back", (d0["port"], d0["arrive"], d0["aboard"], d0["depart"]) == (before["port"], before["arrive"], before["aboard"], before["depart"]), d0)
         # ---------- executive
         e = await ctx(1440,900); await e.goto(B+"/#crew"); await e.wait_for_timeout(1200); await e.fill("#liEmail","kim@transcend.test"); await e.fill("#liPass",code_exec); await e.click("[data-act=login]"); await e.wait_for_timeout(1000)
         await e.fill("#pwNew","Exec-test-pass-1"); await e.fill("#pwNew2","Exec-test-pass-1"); await e.click("[data-act=setpass]"); await e.wait_for_timeout(2200)
-        nav = await e.inner_text("#cwNav"); ok("executive: KPIs and Insights, nothing to edit", nav.strip().startswith("KPIS") and "INSIGHTS" in nav and "PROGRAM" not in nav and "TEAM" not in nav, nav); ok("executive: no publish button", not await e.locator("#cwPublish").is_visible())
+        nav = await e.inner_text("#cwNav"); ok("executive: KPIs and Insights, nothing to edit", nav.strip().startswith("KPI") and "KPIS" not in nav and "INSIGHTS" in nav and "PROGRAM" not in nav and "TEAM" not in nav, nav); ok("executive: no publish button", not await e.locator("#cwPublish").is_visible())
         t = await e.inner_text("#cwMain"); ok("executive: sees handled follow up, cannot change it", "Handled by Simona" in t and await e.locator("[data-c=fbreopen]").count()==0 and await e.locator("[data-c=fbdone]").count()==0)
         ok("executive: server refuses a publish", (await e.evaluate("fetch('/api/program',{method:'PUT',headers:{'x-tc':'1','content-type':'application/json'},body:JSON.stringify({program:{days:[]},base:3})}).then(r=>r.status)"))==403)
         await e.click("[data-c=nav][data-s=insights]"); await e.wait_for_timeout(1500); t = await e.inner_text("#cwMain"); ok("executive: Insights opens with the guest activity", "Guests opened the app" in t and "Welcome Reception" in t, t[:300]); await e.screenshot(path=S+"e_insights.png", full_page=True)

@@ -120,7 +120,7 @@ with sync_playwright() as p:
     # access level: a sheet asks, the list shows the old level until the answer is yes
     sent.clear(); row.locator("select").select_option("management"); pg.wait_for_timeout(700)
     ok("access level: choosing another level asks first, nothing is sent, the list still shows the old level", "change this access level?" in txt("#dlgTitle") and not sent and role() == "executive", [sent, role()])
-    ok("access level: the question says what the person will see", "program, kpis, cruises, team, share" in txt("#dlg .lede"), txt("#dlg .lede")); pg.screenshot(path=SHOTS + "twice_level.png")
+    ok("access level: the question says what the person will see", "program, kpi, cruises, team, share" in txt("#dlg .lede"), txt("#dlg .lede")); pg.screenshot(path=SHOTS + "twice_level.png")
     pg.click("#dlg .btn.out"); pg.wait_for_timeout(700)
     level = lambda: [u for u in pg.request.get(B + "/api/users", headers=H).json()["users"] if u["email"] == "twice@transcend.test"][0]["role"]
     ok("access level: No keeps the old level", role() == "executive" and not sent and level() == "executive", [role(), sent])
