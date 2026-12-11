@@ -139,6 +139,20 @@ from Not at all to Very much. One tap answers it.
   above is quicker: it needs no deploy.
 - In the code and in the database the answers have the kind `pulse`.
 
+### The review reminder
+
+Every cruise, by itself, the app reminds guests to leave a review before they go.
+
+- **When.** The evening before the last day, from 6:00 PM. A phone that is not opened that evening is asked on the last
+  morning.
+- **Who.** Only phones that have not left a review on this cruise: a star rating or an answer to "would you recommend"
+  ends it for good. The mid-cruise question does not count as a review.
+- **How often.** Once. If it is closed without a review, once more two hours later at the earliest. Never more.
+- **What it does.** "How was your cruise?", with one button, Leave a review, that opens the review page. It closes only
+  with its Close button, waits while another sheet is open or the guest is typing, and comes instead of the "get the
+  app" bar. Not on team devices, the demo link or the welcome page.
+- **Switch it off everywhere.** Set `TC_REVIEWNUDGE` to `off` in Netlify and deploy.
+
 ### Add to home screen
 
 The pop-up never shows inside the installed app. It also stays away once the phone reports the install, once the app has been opened from its icon (`?app=1`), or once the guest answers "Done, it is on my phone".

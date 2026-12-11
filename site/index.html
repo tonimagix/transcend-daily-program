@@ -700,7 +700,7 @@ const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.go
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
 let pulled = Promise.resolve();
 async function pull(){
-  try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; seen(r.build);
+  try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; store.nudge = r.nudge !== 0; seen(r.build);
     /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
     if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
     if (!opened && !closed){ opened = true; track("open"); }
@@ -1148,10 +1148,10 @@ function close(dy){
   setTimeout(() => { dlg.close(); dlg.classList.remove("closing"); closing = false; }, 300);
 }
 /* The mid-cruise question closes only with its Close button: the back gesture, the Escape key, a tap beside it and a swipe do nothing. */
-dlg.addEventListener("cancel", e => { e.preventDefault(); if (!pulseOn) close(); });
-dlg.addEventListener("click", e => { if (e.target === dlg && !pulseOn) close(); });
+dlg.addEventListener("cancel", e => { e.preventDefault(); if (!fixedOn()) close(); });
+dlg.addEventListener("click", e => { if (e.target === dlg && !fixedOn()) close(); });
 let drag = null;
-dlg.addEventListener("pointerdown", e => { const top = e.target.closest(".sh-top"); if (!top || e.target.closest("button") || closing || pulseOn || innerWidth >= 1000) return; drag = {y:e.clientY, t:performance.now(), dy:0}; top.setPointerCapture(e.pointerId); dlg.style.transition = "none"; });
+dlg.addEventListener("pointerdown", e => { const top = e.target.closest(".sh-top"); if (!top || e.target.closest("button") || closing || fixedOn() || innerWidth >= 1000) return; drag = {y:e.clientY, t:performance.now(), dy:0}; top.setPointerCapture(e.pointerId); dlg.style.transition = "none"; });
 dlg.addEventListener("pointermove", e => { if (!drag) return; drag.dy = Math.max(0, e.clientY - drag.y); dlg.style.transform = `translateY(${drag.dy}px)`; });
 const endDrag = () => { if (!drag) return; const dy = drag.dy, v = dy / Math.max(1, performance.now() - drag.t), far = dy > 120 || (dy > 40 && v > .5); drag = null;
   if (far) close(dy); else { dlg.style.transition = "transform .45s cubic-bezier(.32,.72,0,1)"; dlg.style.transform = ""; } };
@@ -1234,7 +1234,7 @@ function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgra
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", pulseDay: p => pulseDay(p), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
+window.TC = { role:"ship", pulseDay: p => pulseDay(p), nudgeDue: () => nudgeDue(), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
   morph, hard, swap, pic, seen, renew, ship, portKey, ports,
   on: f => listeners.push(f),
@@ -1253,6 +1253,7 @@ document.addEventListener("click", ev => {
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
   else if (a==="close"){ if (pulseOn) pulseBtn = true; close(); }
+  else if (a==="nudgego"){ close(); goTab("feedback", true); track("feedback", "review reminder used"); }
   else if (a==="open") eventSheet(b.dataset.id);
   else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => { s.classList.toggle("on", i < pick.rating); s.setAttribute("aria-pressed", i === pick.rating - 1); }); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
     b.parentElement.querySelectorAll("button.on svg").forEach((s,i) => pop(s, .5, i * 40)); }
@@ -1302,7 +1303,7 @@ async function drain(){
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = sidOf(program); f.cid = newId(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
+  f.sid = sidOf(program); f.cid = newId(); if (f.kind !== "pulse") reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -1323,7 +1324,7 @@ if (standalone()) setInstalled();
 const ANDROID = /android/i.test(navigator.userAgent), DBG = new URLSearchParams(location.search).get("install");
 let installEvt = null;
 function showInstall(){
-  if (pulseOn || pulseDue()) return;      /* the mid-cruise question comes first. The bar follows when it is answered or closed */
+  if (pulseOn || pulseDue() || nudgeOn || nudgeDue()) return;      /* the mid-cruise question comes first. The bar follows when it is answered or closed */
   const el = $("#install"); if (!el || standalone() || (installed() && !DBG) || document.body.classList.contains("crewmode") || innerWidth >= 1000) return;
   try { if (sessionStorage.getItem(KEY + "-later")) return; } catch(e){}
   if (!(installEvt || IOS || ANDROID || DBG)) return;
@@ -1394,6 +1395,39 @@ dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; dlg
   setTimeout(showInstall, 1500); });
 setTimeout(maybePulse, 2600); setInterval(maybePulse, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybePulse, 900); });
+/* ---------- The review reminder. Every cruise, by itself: on the evening before the last day, from 6:00 PM, a phone that
+   has not left a review on this cruise is asked to leave one. A phone not opened that evening is asked on the last morning.
+   Shown once; if it is closed without a review, once more two hours later at the earliest; never more than that. A phone
+   that sends a rating or answers "would you recommend" is never asked again. Like the mid-cruise question it closes only
+   with its Close button, waits while another sheet is open or the guest is typing, and comes instead of the "get the app"
+   bar. Not on team devices, the demo link or the welcome page. TC_REVIEWNUDGE=off on the server switches it off. ---------- */
+const NUDGE_FROM = 18 * 60, NUDGE_GAP = 2 * 3600e3, NUDGE_MAX = 2;
+const revKey = () => KEY + "-reviewed-" + sidOf(program), nudgeKey = () => KEY + "-nudge-" + sidOf(program);
+const revMem = {};
+function reviewed(){ revMem[revKey()] = 1; try { localStorage.setItem(revKey(), "1"); } catch(e){} }
+const hasReviewed = () => { if (revMem[revKey()] || recoAsked()) return true; try { return localStorage.getItem(revKey()) === "1"; } catch(e){ return false; } };
+const nudgeState = () => { try { const v = JSON.parse(localStorage.getItem(nudgeKey()) || "null"); if (v) return v; } catch(e){} return revMem[nudgeKey()] || {n:0, at:0}; };
+const nudgeSet = v => { revMem[nudgeKey()] = v; try { localStorage.setItem(nudgeKey(), JSON.stringify(v)); } catch(e){} };
+let nudgeOn = false;
+const fixedOn = () => pulseOn || nudgeOn;
+function nudgeDue(){
+  if (AS || closed || !CAN_API || store.api !== true || store.nudge === false || teamDevice() || document.body.classList.contains("crewmode")) return false;
+  const n = program.days.length, t = rawIdx(); if (n < 2) return false;
+  if (!((t === n - 2 && nowM() >= NUDGE_FROM) || t === n - 1)) return false;
+  if (hasReviewed()) return false;
+  const st = nudgeState(); return st.n < NUDGE_MAX && (!st.n || Date.now() - st.at >= NUDGE_GAP);
+}
+function maybeNudge(){
+  if (nudgeOn || pulseOn || pulseDue() || !built || tab === "feedback" || !nudgeDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
+  const st = nudgeState(), last = rawIdx() === program.days.length - 1;
+  nudgeSet({n:st.n + 1, at:Date.now()}); hideInstall(true); nudgeOn = true; dlg.classList.add("fixed"); track("feedback", "review reminder shown");
+  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>cruise?</em></h2><p class="lede">${last ? "Today" : "Tomorrow"} is your last day with us. Please take a minute to leave a review. It helps us a lot, and it carries no name.</p></div>
+    <button class="btn" data-act="nudgego">Leave a review</button><p class="hint">Already left one? Thank you. You can close this.</p>`);
+  const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
+}
+dlg.addEventListener("close", () => { if (!nudgeOn) return; nudgeOn = false; dlg.classList.remove("fixed"); setTimeout(showInstall, 1500); });
+setTimeout(maybeNudge, 3400); setInterval(maybeNudge, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybeNudge, 1700); });
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
 addEventListener("appinstalled", () => { track("install", "installed"); setInstalled(); hideInstall(true); });
 if (LIVE || DBG || location.hostname === "localhost") setTimeout(showInstall, 1600);
