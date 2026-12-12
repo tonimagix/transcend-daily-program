@@ -24,7 +24,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | | Ship team | Management | Executive | Admin |
 |---|---|---|---|---|
 | Edit the program and publish to guests | Yes | Yes | No | Yes |
-| Guest feedback (KPI). The ship team sees this page as Guest feedback, everyone else as KPI | Yes | Yes | View only | Yes |
+| Feedback (KPI). The ship team sees this page as Feedback, everyone else as KPI | Yes | Yes | View only | Yes |
 | Mark low ratings as handled | Yes | Yes | No | Yes |
 | Share the app: code and link | Yes | Yes | No | Yes |
 | Add a cruise, set its dates, take it off the list | No | Yes | No | Yes |
