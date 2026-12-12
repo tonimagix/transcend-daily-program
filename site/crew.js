@@ -23,8 +23,8 @@ const ROLES = {
   executive:  {label:"Executive",  sections:["feedback","insights"],                  edit:false},
   admin:      {label:"Admin",      sections:["program","feedback","insights","settings","team","share"], edit:true}
 };
-/* The ship team calls its ratings page Guest feedback. Everyone else calls the same page KPI. */
-const FB = role => (role || TC.role) === "ship" ? "Guest feedback" : "KPI";
+/* The ship team calls its ratings page Feedback. Everyone else calls the same page KPI. */
+const FB = role => (role || TC.role) === "ship" ? "Feedback" : "KPI";
 const TABS = {program:"Program", get feedback(){ return FB(); }, settings:"Cruises", team:"Team", share:"Share", insights:"Insights"};
 const me = () => { if (!ROLES[TC.role]){ try { if (!sessionStorage.getItem("tc-role-reload")){ sessionStorage.setItem("tc-role-reload", "1"); location.reload(); } } catch(e){} return ROLES.executive; } return ROLES[TC.role]; };
 
@@ -294,7 +294,7 @@ function teamHTML(){
     <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
       <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
       ${LIVE() && !S.ai ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
-      <tr><th>Guest feedback (KPI)</th>${y}${y}${v}${y}</tr>
+      <tr><th>Feedback (KPI)</th>${y}${y}${v}${y}</tr>
       <tr><th>Mark low ratings as handled</th>${y}${y}${n}${y}</tr>
       <tr><th>Share the app with guests: code and link</th>${y}${y}${n}${y}</tr>
       <tr><th>Cruise settings</th>${n}${y}${n}${y}</tr>
