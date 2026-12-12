@@ -21,6 +21,7 @@ import { assistRules, VIEW_ONLY, LIVE_NOTE } from "../../server/assist.mjs";
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
 const fail = (status, error, extra = {}) => json({ error, ...extra }, status);
+const TEXT_MAX = 10000;      // what a guest may write with a rating. The guest app counts the same way and never cuts a text short without saying so.
 const str = (v, max = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ISO = /^\d{4}-\d{2}-\d{2}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const time = v => (TIME.test(String(v ?? "")) ? String(v) : "");
@@ -301,7 +302,7 @@ async function moveRatings(bx) {
                SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000)
                WHERE (SELECT count(*) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour') < 300
                ON CONFLICT (cid) WHERE cid IS NOT NULL DO NOTHING`,
-        [slug(f.sid), KIND(f.kind), Math.round(+f.rating), str(f.topic, 60), str(f.text, 2000), Number.isInteger(f.day) ? f.day : null, str(f.port, 60), str(f.src, 16), str(f.cid, 64), Number(f.at) || Date.now()]);
+        [slug(f.sid), KIND(f.kind), Math.round(+f.rating), str(f.topic, 60), str(f.text, TEXT_MAX), Number.isInteger(f.day) ? f.day : null, str(f.port, 60), str(f.src, 16), str(f.cid, 64), Number(f.at) || Date.now()]);
       await bx.delete(key).catch(e => console.error("shelf delete", e && e.message)); n++;
     } catch (e) { if (badData(e)) await aside(bx, key, f, e.message); else throw e; }
   }
@@ -381,7 +382,7 @@ export default async (req, context) => {
       const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
       // A low answer to the mid-cruise question is a low rating too: the team is told the same way.
-      await bx.setJSON("in/fb/" + (kind !== "recommend" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : str(b.topic, 60), text: str(b.text, 2000), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock() }, { onlyIfNew: true });
+      await bx.setJSON("in/fb/" + (kind !== "recommend" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : str(b.topic, 60), text: str(b.text, TEXT_MAX), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock() }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
 

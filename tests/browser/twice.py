@@ -38,6 +38,9 @@ with sync_playwright() as p:
         ok(f"{name}: the second click does it", done(before), [before, state()])
 
     # ---------- the program editor ----------
+    # Day 2 is looked at from here on. The day the editor opens on is today's, and on the last day of the cruise a draft with
+    # one day less cannot show it, so after Discard the editor stands on another day than at the start.
+    pg.click(".cw-days [data-c=dsel] >> nth=1"); pg.wait_for_timeout(400)
     n0 = evs()
     asks("remove an event", ".er >> nth=0 >> [data-c=delev]", "click again to remove", evs, lambda b: evs() == b - 1)
     # asking one button never answers another
@@ -80,7 +83,8 @@ with sync_playwright() as p:
     # discard
     pg.wait_for_timeout(1800); note = lambda: txt("#cwStatus")
     pg.click("#cwDiscard"); pg.wait_for_timeout(300); ok("discard: the first click only asks", "click again" in txt("#cwDiscard") and "not published" in note(), [txt("#cwDiscard"), note()])
-    pg.click("#cwDiscard"); pg.wait_for_timeout(900); ok("discard: the second click brings back what guests see", "all published" in note() and days() == d0 and evs() == n0, [note(), days(), evs()])
+    pg.click("#cwDiscard"); pg.wait_for_timeout(900); pg.click(".cw-days [data-c=dsel] >> nth=1"); pg.wait_for_timeout(400)
+    ok("discard: the second click brings back what guests see", "all published" in note() and days() == d0 and evs() == n0, [note(), days(), evs(), d0, n0])
     pg.screenshot(path=SHOTS + "twice_program.png")
 
     # ---------- the sailing page ----------

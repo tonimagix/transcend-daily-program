@@ -146,11 +146,11 @@ export async function feedbackReport(meta, c, rows, all) {
   }
   const at = ts => whenText(meta.local(ts));
   const item = (f, follow) => { const text = d.wrap(f.text || "", "p400i", 10.8, CW), note = follow ? (f.handledAt ? `Handled by ${f.handledBy || "the team"}, ${at(f.handledAt)}${f.handledNote ? ". " + f.handledNote : ""}` : "Not handled when this report was issued.") : "", nl = note ? d.wrap(note, "m400", 8.2, CW) : [];
-    d.need(20 + text.length * 15 + nl.length * 12 + 8); const y = d.y - 15, pulse = f.kind === "pulse", mark = `${Math.round(f.rating)} of 5`;
+    /* a long comment runs on to the next page */ d.need(20 + Math.min(text.length, 8) * 15 + nl.length * 12 + 8); const y = d.y - 15, pulse = f.kind === "pulse", mark = `${Math.round(f.rating)} of 5`;
     // a star rating shows its stars. An answer to the mid-cruise question is not a star rating: it shows its number and its word.
     const x = pulse ? (d.caps(mark, M, y + 1, NAVY, 6.8), M + d.width(d.clean("m600", mark).toUpperCase(), "m600", 6.8, 0.9) + 8) : d.stars(Math.round(f.rating), M, y);
     d.caps(pulse ? `Mid-cruise question, ${WORDS[Math.round(f.rating)] || ""}` : f.topic || "No department", x + 2, y + 1, INK, 6.8); d.right(d.clean("m400", `Day ${f.day || "?"}${f.port ? ", " + f.port : ""}, ${at(f.ts)}`), W - M, y + 1, "m400", 7.3, GREY); d.y -= 22;
-    text.forEach(ln => { d.put(ln, M, d.y - 10.8, "p400i", 10.8, INK); d.y -= 15; });
+    text.forEach((ln, i) => { if (i >= 8) d.need(15 + (i === text.length - 1 ? nl.length * 12 + 8 : 0)); d.put(ln, M, d.y - 10.8, "p400i", 10.8, INK); d.y -= 15; });
     nl.forEach((ln, i) => { d.put(ln, M, d.y - 9, "m400", 8.2, f.handledAt ? GREEN : RED); d.y -= 12; });
     d.y -= 6; d.rule(d.y); };
   const follow = [...lows, ...pul.filter(f => f.rating <= 2)];       // a low answer to the mid-cruise question is followed up like a low rating
