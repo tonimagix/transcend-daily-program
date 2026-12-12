@@ -160,6 +160,15 @@ Nothing reaches guests until someone presses Publish.
 - **Who.** Everyone who signs in. People with view-only access get answers about feedback and the program, never edits.
 - It shows only when the site has an AI connection (`TC_CLAUDE_KEY`, or Netlify's AI gateway).
 
+### The photo of a day
+
+- The team's choice in the Photo field of the day comes first: one of the ship's own photos, or Brand image.
+- On Automatic, a port shows the ship's own photo of it.
+- A port without one shows the **first photo of its city page** (Wikimedia Commons, chosen by the team in the
+  workspace): on top of the day, in the itinerary and in the workspace. The photo carries its photographer and license.
+- To change which photo that is, the team takes the first photo out of the city page: the next one moves up.
+- A photo that does not arrive (weak Wi-Fi) leaves the brand image.
+
 ### A phone belongs to its cruise
 
 Guests are not signed in, so the phone itself remembers which cruise it was on. That keeps two groups of guests apart on
