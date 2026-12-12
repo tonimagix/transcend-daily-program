@@ -160,6 +160,28 @@ Nothing reaches guests until someone presses Publish.
 - **Who.** Everyone who signs in. People with view-only access get answers about feedback and the program, never edits.
 - It shows only when the site has an AI connection (`TC_CLAUDE_KEY`, or Netlify's AI gateway).
 
+### A phone belongs to its cruise
+
+Guests are not signed in, so the phone itself remembers which cruise it was on. That keeps two groups of guests apart on
+a turnover day, on any network and in any country.
+
+- **Tied.** The first time a guest phone shows a cruise before that cruise's last day, it remembers the cruise, when it
+  ends, its number of days and its last port (`tc-daily-program-v6-mine` on the phone).
+- **During its cruise** the phone shows that cruise, also when a later cruise has already started.
+- **From the minute its cruise ends** the phone shows "Thank you for sailing with us" and nothing of any other cruise:
+  no program, no itinerary, no feedback page, no Team link, no "get the app" bar.
+- **For 48 hours** (`LATE_HOURS`, the same number in the guest app and in the server) the page has one button, Leave a
+  review. The review is filed under the guest's own cruise, on its last day and port. One per phone.
+- **After 48 hours** there is no button. The server refuses a review of an ended cruise that was written later than
+  that (410). A rating written on board that reaches the server late is still taken: the moment it was written counts.
+- **After 30 days** (`TIE_DAYS`) the phone is free again.
+- **Not tied:** a phone that first opens the app on a cruise's last day (most likely a guest who arrives early for the
+  next cruise), team devices, the demo link. A phone that clears its browser data forgets its cruise.
+- **A cruise replaced mid sailing.** If the team publishes another cruise for the same days, phones follow it. Only a
+  cruise that starts on or after the last day of the phone's own cruise counts as a later one.
+- **Phones from before this rule** kept the cruise they showed. If that cruise is over and the phone answered or closed
+  the mid-cruise question, or was reminded of the review before the last day, it counts as a guest of that cruise.
+
 ### What a guest writes is never cut short
 
 A comment has room for 10,000 characters, about 1,600 words (`TEXT_MAX` in the guest app and in the server). From 8,000
