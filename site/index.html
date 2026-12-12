@@ -399,7 +399,7 @@ a.btn{text-decoration:none}
 @media (min-width:1000px){#p-health .title{max-width:820px;margin-left:auto;margin-right:auto;padding-left:0;padding-right:0}.yhc{max-width:820px;margin:0 auto;padding:0 0 90px}.yhc .btn{width:380px}.feat{display:grid;grid-template-columns:1fr 1fr;column-gap:56px;border-top:0}.feat li{border-top:1px solid var(--line);border-bottom:0}}
 /* One more question after a rating: would you recommend us */
 .reco{margin:0 auto 34px;max-width:420px;text-align:left;border-top:1px solid var(--line);padding-top:26px}
-.done .reco p{font-family:var(--sans);font-style:normal;font-size:18px;line-height:1.4;color:var(--ink);margin:8px 0 14px}
+.done .reco p,#dlg .reco p{font-family:var(--sans);font-style:normal;font-size:18px;line-height:1.4;color:var(--ink);margin:8px 0 14px}
 .nps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .nps button{display:grid;place-items:center;min-height:54px;font-size:19px;font-weight:500;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .25s var(--soft),color .25s var(--soft),transform .5s var(--bounce)}
 .nps button:active{background:var(--navy);color:#fff;transform:scale(.92);transition-duration:.1s}
@@ -528,7 +528,9 @@ body.inst #view{padding-bottom:170px}
 <script>
 const CATS = {dining:"Dining", act:"Activities", show:"Entertainment", wellness:"Wellness", ashore:"Ashore", meet:"Sessions", ship:"On board"};
 const VENUES = ["The Restaurant","Coffee Bar","Vine Lounge","Main Lounge","The Forum","Aft Lounge","Riverview Lounge","The Studio","The Parlor","Library","Sun Deck","Lobby","Reception","Gangway","Riverstone Restaurant","Manhattan","Mario's","The Salon","The Workshop","Wellness and Fitness"];
-const TOPICS = ["Food and dining","Stateroom and cleanliness","Service and crew","Excursions","Entertainment","Something else"];
+/* The first choice is for a review of the cruise as a whole. On the last days it is chosen for the guest (see the end of the cruise below). */
+const WHOLE = "The whole cruise";
+const TOPICS = [WHOLE,"Food and dining","Stateroom and cleanliness","Service and crew","Excursions","Entertainment","Something else"];
 const WORDS = ["","Poor","Fair","Good","Very good","Exceptional"];
 const TABS = ["program","route","feedback","health"];
 const IMGS = ["amsterdam","aschaffenburg","bamberg","basel","cochem","cologne","frankfurt","nurnberg","strasbourg","wertheim","wurzburg"];
@@ -1006,13 +1008,15 @@ function programShell(){
       <button class="btn" data-act="tab" data-t="feedback">Share feedback<small>Rate your experience in a few taps</small></button></section>
     <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
+/* "Would you recommend us", 0 to 10. Asked once per phone and cruise: after a rating, or after the answer to the mid-cruise question. */
+const recoHTML = id => recoAsked() ? "" : `<div class="reco"${id ? ` id="${id}"` : ""}><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`;
 function feedbackView(){
-  if (fbDone) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>${recoAsked() ? "" : `<div class="reco" id="reco"><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
-  pick = {topic:null, rating:0};
-  return `<div class="title pad"><span class="caps">Your onboard team reads every one</span><h1>How are we <em>doing?</em></h1></div>
+  if (fbDone) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>${recoHTML("reco")}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
+  const end = inEnd(); pick = {topic:end ? WHOLE : null, rating:0};
+  return `<div class="title pad"><span class="caps">Your onboard team reads every one</span><h1>${end ? "How was your <em>cruise?</em>" : "How are we <em>doing?</em>"}</h1></div>
     <div class="form">
     <div><span class="caps lg">1. Tap your rating</span><div class="stars" role="group" aria-label="Rating from 1 to 5 stars">${[1,2,3,4,5].map(v=>`<button data-act="rate" data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
-    <div><span class="caps lg">2. What is it about?</span><div class="opts">${TOPICS.map(t=>`<button aria-pressed="false" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
+    <div><span class="caps lg">2. What is it about?</span><div class="opts">${TOPICS.map(t=>`<button aria-pressed="${pick.topic === t}" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
     <div class="field"><label class="caps" for="fbText">3. Tell us more, if you like</label><textarea id="fbText" placeholder="Type here"></textarea></div>
     <button class="btn" data-act="sendfb">Send feedback</button></div>`;
 }
@@ -1253,7 +1257,7 @@ document.addEventListener("click", ev => {
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
   else if (a==="close"){ if (pulseOn) pulseBtn = true; close(); }
-  else if (a==="nudgego"){ close(); goTab("feedback", true); track("feedback", "review reminder used"); }
+  else if (a==="nudgego"){ close(); if (fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); } goTab("feedback", true); track("feedback", "review reminder used"); }
   else if (a==="open") eventSheet(b.dataset.id);
   else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => { s.classList.toggle("on", i < pick.rating); s.setAttribute("aria-pressed", i === pick.rating - 1); }); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
     b.parentElement.querySelectorAll("button.on svg").forEach((s,i) => pop(s, .5, i * 40)); }
@@ -1265,7 +1269,7 @@ document.addEventListener("click", ev => {
     sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim().slice(0,2000), port:program.days[di].port, day:di+1, ts:Date.now()});
     fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(140);
   }
-  else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); $("#reco").innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop($("#reco"), .96); }
+  else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); const box = b.closest(".reco"); box.innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop(box, .96); const other = $("#reco"); if (other && other !== box) other.remove(); }
   else if (a==="pulse") pulseTap(b);
   else if (a==="pulsesend") pulseSend();
   else if (a==="install") install();
@@ -1303,7 +1307,7 @@ async function drain(){
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = sidOf(program); f.cid = newId(); if (f.kind !== "pulse") reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
+  f.sid = sidOf(program); f.cid = newId(); if (f.kind !== "pulse" && f.kind !== "recommend" && inEnd()) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -1376,7 +1380,7 @@ function maybePulse(){
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
 }
 function pulseThanks(v){
-  open("Thank you", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" aria-live="polite">${v >= 4 ? "We are glad you are enjoying your cruise." : (outbox.length && navigator.onLine === false ? HELD : SENT) + " The front desk is glad to help at any time."}</p></div><button class="btn out" data-act="close">Close</button>`);
+  open("Thank you", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" aria-live="polite">${v >= 4 ? "We are glad you are enjoying your cruise." : (outbox.length && navigator.onLine === false ? HELD : SENT) + " The front desk is glad to help at any time."}</p></div>${recoHTML("")}<button class="btn out" data-act="close">Close</button>`);
 }
 function pulseTap(b){
   const v = +b.dataset.v; if (!(v >= 1 && v <= 5)) return; b.classList.add("on"); buzz(12);
@@ -1395,17 +1399,22 @@ dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; dlg
   setTimeout(showInstall, 1500); });
 setTimeout(maybePulse, 2600); setInterval(maybePulse, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybePulse, 900); });
-/* ---------- The review reminder. Every cruise, by itself: on the evening before the last day, from 6:00 PM, a phone that
-   has not left a review on this cruise is asked to leave one. A phone not opened that evening is asked on the last morning.
-   Shown once; if it is closed without a review, once more two hours later at the earliest; never more than that. A phone
-   that sends a rating or answers "would you recommend" is never asked again. Like the mid-cruise question it closes only
+/* ---------- The review reminder. Every cruise, by itself: from 6:00 PM two days before the last day, a phone that has not
+   left a review in these last days is asked to leave one. Once a day at most: that evening, the day before the last, and
+   the last morning. A rating sent earlier in the cruise does not count: that was about a moment, this is about the whole
+   cruise. A phone that sends a rating in these days is never asked again. Like the mid-cruise question it closes only
    with its Close button, waits while another sheet is open or the guest is typing, and comes instead of the "get the app"
    bar. Not on team devices, the demo link or the welcome page. TC_REVIEWNUDGE=off on the server switches it off. ---------- */
-const NUDGE_FROM = 18 * 60, NUDGE_GAP = 2 * 3600e3, NUDGE_MAX = 2;
+const NUDGE_FROM = 18 * 60, NUDGE_MAX = 3;
+/* The end of the cruise starts two days before the last day (a cruise that ends on the 12th: the 10th and the 11th, and the
+   last morning). On a short cruise it starts on the day before the last. From that day the Feedback page asks about the
+   cruise as a whole, with "The whole cruise" already chosen. Same form, same place for the answers. */
+function endFrom(p){ const n = p.days.length; return Math.max(n - 3, Math.min(1, n - 2)); }
+function inEnd(){ return !closed && !AS && program.days.length >= 2 && rawIdx() >= endFrom(program); }
 const revKey = () => KEY + "-reviewed-" + sidOf(program), nudgeKey = () => KEY + "-nudge-" + sidOf(program);
 const revMem = {};
 function reviewed(){ revMem[revKey()] = 1; try { localStorage.setItem(revKey(), "1"); } catch(e){} }
-const hasReviewed = () => { if (revMem[revKey()] || recoAsked()) return true; try { return localStorage.getItem(revKey()) === "1"; } catch(e){ return false; } };
+const hasReviewed = () => { if (revMem[revKey()]) return true; try { return localStorage.getItem(revKey()) === "1"; } catch(e){ return false; } };
 const nudgeState = () => { try { const v = JSON.parse(localStorage.getItem(nudgeKey()) || "null"); if (v) return v; } catch(e){} return revMem[nudgeKey()] || {n:0, at:0}; };
 const nudgeSet = v => { revMem[nudgeKey()] = v; try { localStorage.setItem(nudgeKey(), JSON.stringify(v)); } catch(e){} };
 let nudgeOn = false;
@@ -1413,15 +1422,15 @@ const fixedOn = () => pulseOn || nudgeOn;
 function nudgeDue(){
   if (AS || closed || !CAN_API || store.api !== true || store.nudge === false || teamDevice() || document.body.classList.contains("crewmode")) return false;
   const n = program.days.length, t = rawIdx(); if (n < 2) return false;
-  if (!((t === n - 2 && nowM() >= NUDGE_FROM) || t === n - 1)) return false;
+  const from = endFrom(program); if (t < from || (t === from && nowM() < NUDGE_FROM)) return false;
   if (hasReviewed()) return false;
-  const st = nudgeState(); return st.n < NUDGE_MAX && (!st.n || Date.now() - st.at >= NUDGE_GAP);
+  const st = nudgeState(); return st.n < NUDGE_MAX && st.d !== t;      /* once a day at most */
 }
 function maybeNudge(){
   if (nudgeOn || pulseOn || pulseDue() || !built || tab === "feedback" || !nudgeDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
   const st = nudgeState(), last = rawIdx() === program.days.length - 1;
-  nudgeSet({n:st.n + 1, at:Date.now()}); hideInstall(true); nudgeOn = true; dlg.classList.add("fixed"); track("feedback", "review reminder shown");
-  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>cruise?</em></h2><p class="lede">${last ? "Today" : "Tomorrow"} is your last day with us. Please take a minute to leave a review. It helps us a lot, and it carries no name.</p></div>
+  nudgeSet({n:st.n + 1, at:Date.now(), d:rawIdx()}); hideInstall(true); nudgeOn = true; dlg.classList.add("fixed"); track("feedback", "review reminder shown");
+  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>cruise?</em></h2><p class="lede">${last ? "Today is your last day with us." : rawIdx() === program.days.length - 2 ? "Tomorrow is your last day with us." : "Your cruise is coming to an end."} Please take a minute to leave a review. It helps us a lot, and it carries no name.</p></div>
     <button class="btn" data-act="nudgego">Leave a review</button><p class="hint">Already left one? Thank you. You can close this.</p>`);
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
 }

@@ -128,6 +128,10 @@ export async function feedbackReport(meta, c, rows, all) {
     : "No guest sent a rating between the start of this cruise and the moment this report was issued.", { font: "p400i", size: 12.5, lh: 18, color: NAVY });
   facts(d, [["Satisfaction", n ? Math.round(happy / n * 100) + "%" : "n/a", "4 or 5 stars"], ["Average rating", n ? avg.toFixed(1) : "n/a", "of 5"], ["Recommend score", nps === null ? "n/a" : signed(nps), rec.length + (rec.length === 1 ? " answer" : " answers")],
     ["Ratings received", String(n), c.guests && n ? (n / c.guests).toFixed(1) + " per guest" : ""], ["Low ratings", String(lows.length), handled.length + " handled", lows.length > handled.length]]);
+  // The star ratings and the mid-cruise answers side by side, and the two together (both are 1 to 5).
+  if (n || pul.length) { const pn = pul.length, ps = pul.reduce((s, f) => s + f.rating, 0), tot = n + pn;
+    facts(d, [["Star ratings", n ? avg.toFixed(1) : "n/a", n + (n === 1 ? " rating" : " ratings")], ["Mid-cruise question", pn ? (ps / pn).toFixed(1) : "n/a", pn + (pn === 1 ? " answer" : " answers")],
+      ["Combined result", ((avg * n + ps) / tot).toFixed(1), "of 5, from " + tot + (tot === 1 ? " answer" : " answers")]]); }
   if (n) {
     const by = (key) => { const m = new Map(); for (const f of rat) { const k = key(f); if (k === null) continue; const v = m.get(k) || { s: 0, n: 0 }; v.s += f.rating; v.n++; m.set(k, v); } return m; };
     d.h2("By", "department"); [...by(f => f.topic || "No department")].sort((a, b) => b[1].s / b[1].n - a[1].s / a[1].n).forEach(([t, v]) => d.bar(t, v.s / v.n, 5, (v.s / v.n).toFixed(1), v.n + (v.n === 1 ? " rating" : " ratings")));

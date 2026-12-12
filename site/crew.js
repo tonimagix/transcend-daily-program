@@ -316,7 +316,7 @@ function demoFeedback(){
     "Excursions":{5:"Our guide this morning was excellent.",4:"Great tour, the bus was a bit late.",3:"The walk was long for some of us.",2:"Too little free time after the tour.",1:""},
     "Entertainment":{5:"The evening show was so much fun.",4:"Loved the live music in the lounge.",3:"Music in the lounge was a little loud.",2:"",1:""}};
   const out = [], seen = new Set(), days = P().days, last = Math.max(1, Math.min(days.length, dayNow(P()) >= 0 ? dayNow(P()) + 1 : days.length));
-  for (let i = 0; i < 46; i++){ const x = r(), rating = x < .5 ? 5 : x < .78 ? 4 : x < .9 ? 3 : x < .97 ? 2 : 1, day = 1 + Math.floor(r() * last), topic = TOPICS[Math.floor(r() * 5)];
+  for (let i = 0; i < 46; i++){ const x = r(), rating = x < .5 ? 5 : x < .78 ? 4 : x < .9 ? 3 : x < .97 ? 2 : 1, day = 1 + Math.floor(r() * last), topic = TOPICS[1 + Math.floor(r() * 5)];
     let text = pool[topic][rating] || ""; if ((rating >= 4 && r() < .35) || seen.has(text)) text = ""; if (text) seen.add(text);
     out.push({sample:true, id:"s" + i, rating, topic, text, day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
   for (let i = 0; i < 19; i++){ const x = r(), day = 1 + Math.floor(r() * last); out.push({sample:true, kind:"recommend", rating: x < .62 ? (r() < .5 ? 10 : 9) : x < .85 ? (r() < .5 ? 8 : 7) : 3 + Math.floor(r() * 4), topic:"", text:"", day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
@@ -359,6 +359,13 @@ function pulseHTML(pl, isDemo, bar){
       ${n ? `<dl class="facts"><div><dt class="caps">Average answer</dt><dd>${(sum / n).toFixed(1)}<small>of 5</small></dd></div><div><dt class="caps">Yes or very much</dt><dd>${Math.round((dist[4] + dist[5]) / n * 100)}%</dd></div><div><dt class="caps">Answers</dt><dd>${n}${g && fbDay === "all" ? `<small>of ${esc(g)} guests</small>` : ""}</dd></div></dl>` : `<p class="body">No answers yet.</p>`}</section>
     <section><h2 class="h2">How guests <em>answered</em></h2>${n ? [5,4,3,2,1].map(r => bar(PULSE_WORDS[r], dist[r], mx, `${dist[r]}<small>${Math.round(dist[r] / n * 100)}%</small>`, `${dist[r]} answered ${PULSE_WORDS[r]}`)).join("") : `<p class="cw-hint">The answers appear here the moment a guest taps a face.</p>`}</section></div>`;
 }
+/* The star ratings and the mid-cruise answers side by side, and the two together. Both are 1 to 5, so the combined
+   result is the average of every star rating and every mid-cruise answer. The star numbers above stay the star ratings alone. */
+function combinedHTML(st, pl, isDemo){
+  const pn = pl.length, ps = pl.reduce((s, f) => s + Math.min(5, Math.max(1, Math.round(+f.rating || 0))), 0), all = st.n + pn; if (isDemo || !all) return "";
+  const cell = (label, v, note) => `<div><dt class="caps">${label}</dt><dd>${v}<small>${note}</small></dd></div>`;
+  return `<dl class="facts rp-combined">${cell("Star ratings", st.n ? st.avg.toFixed(1) : "n/a", `${st.n} ${st.n === 1 ? "rating" : "ratings"}`)}${cell("Mid-cruise question", pn ? (ps / pn).toFixed(1) : "n/a", `${pn} ${pn === 1 ? "answer" : "answers"}`)}${cell("Combined result", ((st.avg * st.n + ps) / all).toFixed(1), `of 5, from ${all} ${all === 1 ? "answer" : "answers"}`)}</dl>`;
+}
 function kpiHTML(){
   const data = fbData(); if (data.loading){ loadFeedback(); return `<div class="rp"><p class="cw-hint">Loading guest feedback</p></div>`; }
   const isDemo = data.demo, inDay = f => fbDay === "all" || String(f.day) === fbDay, days = P().days, g = P().guests;
@@ -393,6 +400,7 @@ function kpiHTML(){
       <div><dt class="caps">Recommend score ${TIP(TIPS.nps)}</dt><dd>${nps === null ? "n/a" : signed(nps)}<small>${rl.length} ${rl.length===1?"answer":"answers"}</small></dd></div>
       <div><dt class="caps">Ratings received ${TIP(TIPS.n)}</dt><dd>${st.n}${g && fbDay === "all" ? `<small>${(st.n / g).toFixed(1)} per guest</small>` : ""}</dd></div>
       <div class="${open.length?"warn":""}"><dt class="caps">Open follow ups ${TIP(TIPS.open)}</dt><dd>${open.length}<small>${handled.length} handled</small></dd></div></dl>
+    ${combinedHTML(st, pl, isDemo)}
     ${pulseHTML(pl, isDemo, bar)}
     <div class="rp-cols">
       <section><h2 class="h2">By <em>department</em></h2>${topics.map(([t,v]) => bar(t, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${v.n}</small>`, `${t}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`)).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
