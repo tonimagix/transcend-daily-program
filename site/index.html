@@ -352,6 +352,9 @@ html[data-big] .faces span{font-size:17px}
 .opts button:active{transform:scale(.96);transition-duration:.1s}
 .opts button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
 .err{color:#8C2417;font-size:16px;font-weight:600;min-height:1.4em;text-align:center;margin:-8px 0}
+.count{font-size:15px;line-height:1.4;color:var(--grey);margin:8px 0 0;text-align:left}
+.count:empty{display:none}
+.count.over{color:#8C2417;font-weight:600;font-size:16px}
 .err.in{min-height:0;margin:10px 0 0;text-align:left;scroll-margin:120px}
 .kv{border-top:1px solid var(--line)}
 .kv div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:15px 0;border-bottom:1px solid var(--line)}
@@ -1010,6 +1013,18 @@ function programShell(){
 }
 /* "Would you recommend us", 0 to 10. Asked once per phone and cruise: after a rating, or after the answer to the mid-cruise question. */
 const recoHTML = id => recoAsked() ? "" : `<div class="reco"${id ? ` id="${id}"` : ""}><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`;
+/* What a guest writes is never cut short without a word. There is room for about 1,600 words. Near the end of that room a
+   counter appears, and a text that is too long is not sent: the guest is told by how much, and nothing is lost. */
+const TEXT_MAX = 10000;
+const nf = n => n.toLocaleString("en-US");
+function countText(el){
+  const out = el && $("#" + (el.id === "pulseText" ? "pulseCount" : "fbCount")); if (!out) return 0;
+  const n = el.value.trim().length, over = n - TEXT_MAX;
+  out.classList.toggle("over", over > 0);
+  out.textContent = over > 0 ? `Your message is ${nf(over)} ${over === 1 ? "character" : "characters"} too long. Please shorten it, so nothing is cut off.` : n >= TEXT_MAX * .8 ? `${nf(n)} of ${nf(TEXT_MAX)} characters` : "";
+  return over;
+}
+document.addEventListener("input", e => { const el = e.target; if (el && (el.id === "fbText" || el.id === "pulseText")) countText(el); });
 function feedbackView(){
   if (fbDone) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>${recoHTML("reco")}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
   const end = inEnd(); pick = {topic:end ? WHOLE : null, rating:0};
@@ -1017,7 +1032,7 @@ function feedbackView(){
     <div class="form">
     <div><span class="caps lg">1. Tap your rating</span><div class="stars" role="group" aria-label="Rating from 1 to 5 stars">${[1,2,3,4,5].map(v=>`<button data-act="rate" data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
     <div><span class="caps lg">2. What is it about?</span><div class="opts">${TOPICS.map(t=>`<button aria-pressed="${pick.topic === t}" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
-    <div class="field"><label class="caps" for="fbText">3. Tell us more, if you like</label><textarea id="fbText" placeholder="Type here"></textarea></div>
+    <div class="field"><label class="caps" for="fbText">3. Tell us more, if you like</label><textarea id="fbText" placeholder="Type here" aria-describedby="fbCount"></textarea><p class="count" id="fbCount" aria-live="polite"></p></div>
     <button class="btn" data-act="sendfb">Send feedback</button></div>`;
 }
 /* Which sailing a rating belongs to. The server works it out the same way. */
@@ -1265,8 +1280,9 @@ document.addEventListener("click", ev => {
   else if (a==="sendfb"){
     if (!pick.rating) return fail("Please tap a star to rate.", "e-rating");
     if (!pick.topic) return fail("Please choose what it is about.", "e-topic");
+    if (countText($("#fbText")) > 0){ $("#fbCount").scrollIntoView({block:"center", behavior: still ? "auto" : "smooth"}); return; }
     const di = nearDay();
-    sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim().slice(0,2000), port:program.days[di].port, day:di+1, ts:Date.now()});
+    sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim(), port:program.days[di].port, day:di+1, ts:Date.now()});
     fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(140);
   }
   else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); const box = b.closest(".reco"); box.innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop(box, .96); const other = $("#reco"); if (other && other !== box) other.remove(); }
@@ -1368,7 +1384,7 @@ function pulseDue(){
   return !pulseState();
 }
 let pulseOn = false, pulseBtn = false, pulseLater = false;
-function pulseFinish(rating, text){ const di = nearDay(); pulseSet({done:1}); sendFeedback({kind:"pulse", rating, topic:"", text:String(text || "").trim().slice(0, 2000), port:program.days[di].port, day:di+1, ts:Date.now()}); }
+function pulseFinish(rating, text){ const di = nearDay(); pulseSet({done:1}); sendFeedback({kind:"pulse", rating, topic:"", text:String(text || "").trim().slice(0, TEXT_MAX), port:program.days[di].port, day:di+1, ts:Date.now()}); }
 function maybePulse(){
   const st = pulseState();
   if (st && st.p && !pulseOn && !closed){ pulseFinish(st.p, ""); return; }      /* a low answer whose sheet was lost (the app was closed in between): it is sent as it is */
@@ -1387,10 +1403,10 @@ function pulseTap(b){
   if (v >= 4){ pulseFinish(v, ""); pulseThanks(v); return; }
   pulseSet({p:v, ts:Date.now()});      /* the answer counts from this tap. The line below is optional. */
   open("One question", `<div><h2 id="dlgTitle">${v <= 2 ? "We are sorry to <em>hear that</em>" : "Thank you for <em>telling us</em>"}</h2><p class="lede">What can we do better? A few words help us put it right while you are on board.</p></div>
-    <div class="field"><label class="caps" for="pulseText">Tell us more, if you like</label><textarea id="pulseText" placeholder="Type here" maxlength="2000"></textarea></div>
+    <div class="field"><label class="caps" for="pulseText">Tell us more, if you like</label><textarea id="pulseText" placeholder="Type here" aria-describedby="pulseCount"></textarea><p class="count" id="pulseCount" aria-live="polite"></p></div>
     <div><button class="btn" data-act="pulsesend">Send</button><button class="btn out" data-act="close">Skip</button></div>`);
 }
-function pulseSend(){ const st = pulseState(), el = $("#pulseText"); if (!st || !st.p) return close(); pulseFinish(st.p, el ? el.value : ""); pulseThanks(st.p); }
+function pulseSend(){ const st = pulseState(), el = $("#pulseText"); if (!st || !st.p) return close(); if (el && countText(el) > 0) return; pulseFinish(st.p, el ? el.value : ""); pulseThanks(st.p); }
 /* The sheet is gone. Usually by its Close button. A browser may still close it on its own (a back gesture without a tap before it). */
 dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; dlg.classList.remove("fixed"); const st = pulseState();
   if (st && st.p) pulseFinish(st.p, "");                                   /* a low answer, no line added */

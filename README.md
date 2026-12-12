@@ -160,6 +160,12 @@ Nothing reaches guests until someone presses Publish.
 - **Who.** Everyone who signs in. People with view-only access get answers about feedback and the program, never edits.
 - It shows only when the site has an AI connection (`TC_CLAUDE_KEY`, or Netlify's AI gateway).
 
+### What a guest writes is never cut short
+
+A comment has room for 10,000 characters, about 1,600 words (`TEXT_MAX` in the guest app and in the server). From 8,000
+characters a counter shows how much room is left. A text that is too long is not sent and not cut: the guest is told by
+how many characters, and keeps every word in the box. In the official report a long comment runs on to the next page.
+
 ### The end of the cruise: the review of the whole cruise
 
 There is one feedback channel. In the last days of a cruise the same page asks about the cruise as a whole, and the
