@@ -74,15 +74,21 @@ with sync_playwright() as p:
     ok("the answer went to the server once: the question, 5, day 4, the port, no words", until(pg, "true", 100) and len(pg.posts) == 1 and (pg.posts[0]["kind"], pg.posts[0]["rating"], pg.posts[0]["day"], pg.posts[0]["port"], pg.posts[0]["text"], pg.posts[0]["sid"]) == ("pulse", 5, 4, "Würzburg", "", MAGIC), pg.posts)
     ok("it carries no name, no stateroom, nothing about the guest", sorted(pg.posts[0].keys()) == ["cid", "day", "kind", "port", "rating", "sid", "text", "topic", "ts"], sorted(pg.posts[0].keys()))
     r = rows(); ok("the server has it as an answer to the mid-cruise question", len(r) == n0 + 1 and (r[0]["rating"], r[0]["topic"], r[0]["day"], r[0]["text"]) == (5, "Mid-cruise question", 4, ""), r[:1])
+    # the recommend question comes with the thank you, once per phone
+    ok("after the answer: would you recommend us, 0 to 10, on the same sheet", pg.locator("#dlg .reco .nps button").count() == 11 and "How likely are you to recommend Transcend to a friend?" in pg.evaluate(SHEET), pg.evaluate(SHEET))
+    ok("...and it fits the phone", not pg.evaluate(FITS), pg.evaluate(FITS)); pg.screenshot(path=SHOTS + "pulse_reco.png")
+    pg.tap("#dlg .reco .nps button[data-v='9']"); pg.wait_for_timeout(700)
+    ok("a tap on 9: noted, and sent as the recommend answer", "Noted: 9 out of 10." in pg.evaluate(SHEET) and len(pg.posts) == 2 and (pg.posts[1]["kind"], pg.posts[1]["rating"]) == ("recommend", 9) and pg.locator("#dlg .nps").count() == 0, pg.posts[1:])
+    ok("the sheet still closes only with its Close button", pg.locator("#dlg [data-act=close]").count() >= 1 and pg.evaluate("document.getElementById('dlg').open"))
     pg.screenshot(path=SHOTS + "pulse_thanks.png")
     pg.tap("#dlg .btn[data-act=close]"); pg.wait_for_timeout(700)
     ok("the phone remembers that it was answered", state(pg) == '{"done":1}', state(pg))
     pg.clock.fast_forward(1800); pg.wait_for_timeout(400)
     ok("now the 'get the app' bar may show", pg.evaluate("document.getElementById('install').classList.contains('on')"))
     pg.clock.fast_forward(61000); pg.wait_for_timeout(400)
-    ok("it does not come back a minute later", not pg.evaluate(ASKED) and len(pg.posts) == 1)
+    ok("it does not come back a minute later", not pg.evaluate(ASKED) and len(pg.posts) == 2)
     pg.reload(); pg.wait_for_timeout(1300)
-    ok("it does not come back when the app is opened again", never(pg) and len(pg.posts) == 1)
+    ok("it does not come back when the app is opened again", never(pg) and len(pg.posts) == 2)
     c.close()
 
     # ---------- a low answer: one optional line, and the team hears of it ----------
@@ -219,6 +225,8 @@ with sync_playwright() as p:
     star = dict(ap.evaluate("[...document.querySelectorAll('.rp > dl.facts.five > div')].map(d => [d.querySelector('dt').childNodes[0].textContent.trim(), d.querySelector('dd').childNodes[0].textContent.trim()])"))
     ok("KPIs: the star numbers are the star ratings alone (3 ratings, 4.7, 100%)", (star.get("Ratings received"), star.get("Average rating"), star.get("Satisfaction")) == ("3", "4.7", "100%"), star)
     ok("KPIs: open follow ups count the low answers", star.get("Open follow ups") == str(lowN), star)
+    comb = ap.evaluate("[...document.querySelectorAll('.rp > dl.facts.rp-combined > div')].map(d => [d.querySelector('dt').textContent.trim(), d.querySelector('dd').childNodes[0].textContent.trim(), d.querySelector('dd small').textContent.trim()])")
+    ok("KPIs: star ratings, the mid-cruise question and the two combined stand side by side", comb == [["Star ratings", "4.7", "3 ratings"], ["Mid-cruise question", one(avg), f"{n} answers"], ["Combined result", one((14 + sum(f["rating"] for f in R)) / (3 + n)), f"of 5, from {3 + n} answers"]], comb)
     fu = ap.locator(".q", has_text="The room is a little cold at night.").first
     ok("KPIs: a low answer stands under Follow up, with its words and what it was", fu.count() == 1 and "2 of 5" in fu.inner_text().lower() and "mid-cruise question, not really" in fu.inner_text().lower() and "day 4, würzburg" in fu.inner_text().lower(), fu.inner_text() if fu.count() else "")
     ok("KPIs: the lede says what is waiting", f"{lowN} low answers are waiting for follow up." in ap.inner_text(".rp-lede"), ap.inner_text(".rp-lede"))

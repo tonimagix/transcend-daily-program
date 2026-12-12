@@ -128,6 +128,11 @@ from Not at all to Very much. One tap answers it.
 - **A low answer.** Not at all, Not really and It is okay open one optional line: what can we do better. Not at all
   and Not really count as open follow ups, like a rating of 1 or 2 stars, and the team marks them as handled.
 - **No name.** The answer carries the day and the port, no name and no stateroom.
+- **Would you recommend us.** The thank you after the answer also asks "How likely are you to recommend Transcend to a
+  friend?", 0 to 10, once per phone and cruise (the same question that follows a star rating).
+- **Combined result.** On the KPI page and in the official report the star ratings and the mid-cruise answers stand
+  side by side, with the two combined: the average of every star rating and every mid-cruise answer (both are 1 to 5).
+  The star numbers themselves stay the star ratings alone.
 - **Where the numbers are.** On the KPI page in a block of its own: the average answer, the share of Yes or Very
   much, how many guests answered, and how they answered. In Cruise by cruise as the column Mid-cruise. In the official
   report as its own section. The answers are kept apart from the star ratings: they are not part of the average
@@ -155,15 +160,20 @@ Nothing reaches guests until someone presses Publish.
 - **Who.** Everyone who signs in. People with view-only access get answers about feedback and the program, never edits.
 - It shows only when the site has an AI connection (`TC_CLAUDE_KEY`, or Netlify's AI gateway).
 
-### The review reminder
+### The end of the cruise: the review of the whole cruise
 
-Every cruise, by itself, the app reminds guests to leave a review before they go.
+There is one feedback channel. In the last days of a cruise the same page asks about the cruise as a whole, and the
+app reminds guests to leave that review. Nothing extra is stored: the review is a star rating like every other one.
 
-- **When.** The evening before the last day, from 6:00 PM. A phone that is not opened that evening is asked on the last
-  morning.
-- **Who.** Only phones that have not left a review on this cruise: a star rating or an answer to "would you recommend"
-  ends it for good. The mid-cruise question does not count as a review.
-- **How often.** Once. If it is closed without a review, once more two hours later at the earliest. Never more.
+- **The last days.** They start two days before the last day. A cruise that ends on the 12th: the 10th, the 11th and
+  the last morning. On a short cruise they start on the day before the last.
+- **The review page in these days.** The heading is "How was your cruise?" and the first choice under "What is it
+  about?", **The whole cruise**, is already chosen. Stars, then Send. The other choices are still there. Outside these
+  days the page asks "How are we doing?" and nothing is chosen; The whole cruise is a choice there too.
+- **The reminder, when.** From 6:00 PM on the first of these days, then on each day after it, the last morning included.
+- **Who.** Only phones that have not sent a star rating in these last days. A rating from earlier in the cruise was
+  about a moment, so that phone is asked again. The mid-cruise question and "would you recommend" do not count.
+- **How often.** Once a day at most, three times in all.
 - **What it does.** "How was your cruise?", with one button, Leave a review, that opens the review page. It closes only
   with its Close button, waits while another sheet is open or the guest is typing, and comes instead of the "get the
   app" bar. Not on team devices, the demo link or the welcome page.
