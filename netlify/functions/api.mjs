@@ -21,6 +21,7 @@ import { assistRules, VIEW_ONLY, LIVE_NOTE } from "../../server/assist.mjs";
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
 const fail = (status, error, extra = {}) => json({ error, ...extra }, status);
+const LATE_HOURS = 48;       // how long after its end a cruise still takes a review. The guest app shows its Leave a review button for the same time.
 const TEXT_MAX = 10000;      // what a guest may write with a rating. The guest app counts the same way and never cuts a text short without saying so.
 const str = (v, max = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ISO = /^\d{4}-\d{2}-\d{2}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -379,6 +380,10 @@ export default async (req, context) => {
       if (!Number.isFinite(rating) || rating < (kind === "recommend" ? 0 : 1) || rating > (kind === "recommend" ? 10 : 5)) return fail(400, "That rating is not valid.");
       // The rating waits on the shelf and is moved into the database when the team next looks. The database is not woken for it.
       // A phone on weak Wi-Fi may send the same rating twice. The number it carries makes sure it is kept once.
+      // A review of a cruise that is over is taken for 48 hours after its end, counted from the moment the guest wrote it
+      // (a rating written on board may arrive later, when the phone finds a connection). After that the cruise is closed.
+      { const sid = slug(b.sid), x = sid ? withBuiltin((await plan(bx)).list).find(c => c.sid === sid) : null, wrote = Number.isFinite(+b.ts) && +b.ts > 0 ? Math.min(+b.ts, clock()) : clock();
+        if (x && x.b && shipNow(wrote - LATE_HOURS * 3600e3) > x.b) return fail(410, "The review of this cruise is closed."); }
       const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
       // A low answer to the mid-cruise question is a low rating too: the team is told the same way.

@@ -286,6 +286,8 @@ li:last-child>.stop{border-bottom:1px solid var(--line)}
 .closedpg{min-height:calc(100dvh - 260px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 28px 64px}
 .closedpg img{height:44px;margin-bottom:26px}
 .closedpg h1{margin-top:0}
+.thankspg .btn{margin-top:30px;width:100%;max-width:340px}
+.latepg{padding-bottom:40px}
 .closedpg p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-top:18px;max-width:17em;text-wrap:balance;font-variant-numeric:lining-nums}
 html.closed .tabs,html.closed .install{display:none}
 .offday{padding:2px 24px 44px;display:flex;flex-direction:column;gap:12px}
@@ -682,6 +684,11 @@ function offer(p, sid, ver, opens){
   }
   if (hold){ hold = ""; keepHold(); }
   const next = got || (FILE && sid === sidOf(FILE) ? FILE : null); if (!next) return;       /* a cruise this phone was not given: it keeps what it has */
+  { const m = tied(), now = shipText();
+    if (m && sidOf(next) !== m.sid && (now >= m.b || laterThanMine(next))){      /* this phone belongs to an earlier cruise: the one on offer is not shown, not kept */
+      if (now < m.b && !closed && sidOf(program) === m.sid) return;        /* its own cruise is still on screen and still running: it stays to its end */
+      const was = closed && barred; barred = true; if (!was){ closed = true; opensAt = ""; refresh(); } return; }
+    barred = false; }
   const then = WHEN.test(opens || "") ? opens : "";      /* when the next cruise starts: at that minute the phone asks again, because it takes over from this one */
   if (closed || sidOf(next) !== mine){ closed = false; opensAt = then; R = NaN; setProgram(next, next === got ? ver : 0); warm(); }      /* another cruise, or the first one after the welcome page: the page opens on its today, and its photos are fetched for later */
   else { opensAt = then; if (revOf(next) > revOf(program)) setProgram(next, next === got ? ver : undefined); }
@@ -886,15 +893,61 @@ const nextStart = list => { const now = shipText(); return known(list).map(x => 
 /* closed: no cruise is running, the welcome page shows. opensAt: when the next cruise starts, if this phone knows (on
    the welcome page it is shown, during a cruise it is only the minute to ask the server again).
    hold: the server said that nothing runs before this moment ("9999": until it says otherwise). saidAt: when it last spoke. */
+/* ---------- A phone belongs to its cruise. The first time a guest phone shows a cruise before that cruise's last day, it
+   remembers it: which cruise, when it ends, how many days it has and its last port. From then on:
+   - while that cruise runs, the phone shows it, also when a later cruise has already started;
+   - when it is over, the phone shows "Thank you for sailing with us" and nothing of any other cruise: no program, no
+     itinerary, no feedback page. For 48 hours the page has one button, Leave a review, and that review is filed under the
+     guest's own cruise. After that there is no button and no link;
+   - 30 days after the end the phone is free again, for a guest who sails with us another time.
+   A phone that first opens the app on a cruise's last day is not tied: that is most likely a guest who arrives early for
+   the next cruise. Team devices and the shown moment (?as=) are never tied. If the team replaces a running cruise by
+   another one for the same days, the phone follows: only a cruise that starts on or after the last day of its own
+   counts as a later cruise. ---------- */
+const LATE_HOURS = 48, TIE_DAYS = 30, MINE = KEY + "-mine";
+const plusH = (s, h) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16)) + h * 3600e3).toISOString().slice(0, 16);
+let mine = null, barred = false, lateOn = false;
+try { const m = JSON.parse(localStorage.getItem(MINE) || "null"); if (m && typeof m.sid === "string" && m.sid && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(m.b || "")) mine = m; } catch(e){}
+const keepMine = () => { try { if (mine) localStorage.setItem(MINE, JSON.stringify(mine)); else localStorage.removeItem(MINE); } catch(e){} };
+const guestPhone = () => !AS && !teamDevice();
+const tied = () => { if (!mine || !guestPhone()) return null; if (shipText() >= plusH(mine.b, TIE_DAYS * 24)){ mine = null; keepMine(); return null; } return mine; };
+const mineOver = () => { const m = tied(); return !!m && shipText() >= m.b; };      /* from the minute it ends */
+const laterThanMine = p => { const m = tied(), s = span(p); return !!m && !!s.a && s.a.slice(0, 10) >= m.b.slice(0, 10); };
+/* This phone shows only the thank you page: its cruise is over, or a later cruise was offered to it. */
+const thanksOn = () => { const m = tied(); return !!m && (shipText() >= m.b || barred); };
+function tie(p){
+  if (!guestPhone() || !p || !Array.isArray(p.days) || !p.days.length) return;
+  const s = span(p), sid = sidOf(p), now = shipText(), n = p.days.length; if (!s.a || now > s.b) return;      /* a demonstration has no dates. A cruise that is over ties nothing */
+  const m = tied(), facts = {sid, a:s.a, b:s.b, n, port:String((p.days[n - 1] || {}).port || ""), late:m && m.sid === sid ? m.late || 0 : 0};
+  if (m && m.sid === sid){ if (m.a !== facts.a || m.b !== facts.b || m.n !== n || m.port !== facts.port){ mine = facts; keepMine(); } return; }      /* its own cruise: the times are kept up to date */
+  if (m && (now >= m.b || laterThanMine(p))) return;                 /* a later cruise never takes the phone over */
+  if (now.slice(0, 10) >= s.b.slice(0, 10)) return;                  /* first seen on the last day: not tied */
+  mine = facts; keepMine();
+}
+/* A phone that used the app before this rule existed. It kept the cruise it showed. If that cruise is over and the phone
+   was asked the mid-cruise question, or was reminded of the review before the last day, it was a guest of that cruise. */
+function tieFromBefore(){
+  if (mine || !guestPhone() || !KEPT) return; const s = span(KEPT), sid = sidOf(KEPT), now = shipText(), n = KEPT.days.length;
+  if (!s.a || now <= s.b || now >= plusH(s.b, TIE_DAYS * 24)) return;
+  let was = false; try { was = !!localStorage.getItem(KEY + "-pulse-" + sid); const nu = JSON.parse(localStorage.getItem(KEY + "-nudge-" + sid) || "null");
+    if (!was && nu && nu.at && nu.at < Date.UTC(+s.b.slice(0, 4), +s.b.slice(5, 7) - 1, +s.b.slice(8, 10)) - 2 * 3600e3) was = true; } catch(e){}
+  if (was){ mine = {sid, a:s.a, b:s.b, n, port:String((KEPT.days[n - 1] || {}).port || ""), late:0}; keepMine(); }
+}
 let closed = false, opensAt = "", hold = "", saidAt = 0, askedAt = 0;
 try { const h = localStorage.getItem(KEY + "-hold") || ""; if (h === "9999" || WHEN.test(h)) hold = h; } catch(e){}
 const keepHold = () => { try { if (hold) localStorage.setItem(KEY + "-hold", hold); else localStorage.removeItem(KEY + "-hold"); } catch(e){} };
 /* What this phone shows right now, decided from what it has. */
 function settle(list){
-  const now = shipText(), held = !AS && !!hold && now < hold, b = held ? null : running(list);
+  const now = shipText(), held = !AS && !!hold && now < hold; let b = held ? null : running(list);
+  const m = tied(); barred = false;
+  if (m && !(b && sidOf(b) === m.sid)){
+    if (now >= m.b) b = null;                                        /* its cruise is over: nothing else shows on this phone */
+    else if (b && laterThanMine(b)){ const own = known(list).find(x => x.k === m.sid && x.a <= now && now <= x.b); b = own ? own.p : null; barred = !own; }      /* a later cruise has started: the phone stays with its own while it runs */
+  }
   closed = !b; opensAt = b ? "" : held ? (hold < "9" ? hold : "") : nextStart(list);
   return b;
 }
+tieFromBefore();
 { const b = settle([FILE, KEPT]); if (b) program = b === FILE ? clone(FILE) : b; }
 /* A port may be typed the English way or without the umlaut. It is still the same port, with the same photo and the same city page. */
 const SAME = {nuremberg:"nurnberg", nuernberg:"nurnberg", wuerzburg:"wurzburg", koln:"cologne", koeln:"cologne", strassburg:"strasbourg", "frankfurt-am-main":"frankfurt"};
@@ -1025,9 +1078,9 @@ function countText(el){
   return over;
 }
 document.addEventListener("input", e => { const el = e.target; if (el && (el.id === "fbText" || el.id === "pulseText")) countText(el); });
-function feedbackView(){
-  if (fbDone) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>${recoHTML("reco")}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
-  const end = inEnd(); pick = {topic:end ? WHOLE : null, rating:0};
+function feedbackView(late){
+  if (fbDone && !late) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>${recoHTML("reco")}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
+  const end = late === true || inEnd(); pick = {topic:end ? WHOLE : null, rating:0};
   return `<div class="title pad"><span class="caps">Your onboard team reads every one</span><h1>${end ? "How was your <em>cruise?</em>" : "How are we <em>doing?</em>"}</h1></div>
     <div class="form">
     <div><span class="caps lg">1. Tap your rating</span><div class="stars" role="group" aria-label="Rating from 1 to 5 stars">${[1,2,3,4,5].map(v=>`<button data-act="rate" data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
@@ -1128,7 +1181,14 @@ function chrome(){
    Each page remembers how far the guest had scrolled, like the tabs of a phone app. */
 const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8); };
 /* No cruise is running. Nothing of any cruise is on this page: only when the daily program opens, if that is known. */
+/* After the cruise, on the phone of one of its guests. For 48 hours one button; after that only the words. */
+function thanksHTML(m){
+  if (lateOn && !m.late && shipText() <= plusH(m.b, LATE_HOURS)) return `<div class="latepg">${feedbackView(true)}</div>`;
+  lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
+  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would love to hear how your cruise was.</p><button class="btn" data-act="latefb">Leave a review</button>` : ""}</div>`;
+}
 function closedHTML(){
+  { const m = tied(); if (m && thanksOn()) return thanksHTML(m); }
   let line = "Your daily program opens when your cruise begins.";
   if (opensAt){ const [y, mo, d] = opensAt.slice(0, 10).split("-").map(Number), day = new Date(y, mo-1, d), t = ship(), same = t.y === y && t.mo === mo && t.d === d;
     line = `Your daily program opens ${same ? "today" : esc(day.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}))} at ${fmt(opensAt.slice(11))}.`; }
@@ -1137,8 +1197,10 @@ function closedHTML(){
     <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 function buildProgram(){
-  if (closed){ if (!P.program.querySelector(".closedpg")) P.program._h = null; morph(P.program, closedHTML()); R = NaN; return; }
-  if (P.program.querySelector(".closedpg")){ P.program.innerHTML = ""; P.program._h = null; }
+  if (closed){ R = NaN; if (lateOn && thanksOn() && P.program.querySelector(".latepg")) return;      /* a guest is writing a review: the page is left alone */
+    if (!P.program.querySelector(".closedpg")){ P.program.innerHTML = ""; P.program._h = null; } morph(P.program, closedHTML()); return; }
+  lateOn = false; tie(program);
+  if (P.program.querySelector(".closedpg, .latepg")){ P.program.innerHTML = ""; P.program._h = null; }
   const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); if (newDay || !visible().includes(sel)){ sel = R; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
 let built = false, late = false;
 function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); ports(); }
@@ -1266,6 +1328,7 @@ document.addEventListener("click", ev => {
   if (a==="day") goDay(+b.dataset.i);
   else if (a==="tab") goTab(b.dataset.t);
   else if (a==="legal"){ const k = ["terms", "disclaimer"].includes(b.dataset.k) ? b.dataset.k : "privacy"; legal().then(() => legalSheet(k)); }
+  else if (a==="latefb"){ const m = tied(); if (!m || !thanksOn()) return; lateOn = true; P.feedback.innerHTML = ""; P.program.innerHTML = ""; P.program._h = null; refresh(); scrollTo(0,0); }
   else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(); }
   else if (a==="city"){ const i = +b.dataset.i, d = program.days[i], k = imgOf(d), first = shotsOf(d)[0]; Promise.race([Promise.all([ports(), first && /^https:/.test(first.src) ? loadImg(first.src) : k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }
@@ -1281,6 +1344,10 @@ document.addEventListener("click", ev => {
     if (!pick.rating) return fail("Please tap a star to rate.", "e-rating");
     if (!pick.topic) return fail("Please choose what it is about.", "e-topic");
     if (countText($("#fbText")) > 0){ $("#fbCount").scrollIntoView({block:"center", behavior: still ? "auto" : "smooth"}); return; }
+    if (lateOn){      /* a review after the cruise: it goes to the guest's own cruise, on its last day */
+      const m = tied(); if (!m || m.late || shipText() > plusH(m.b, LATE_HOURS)){ lateOn = false; refresh(); return; }
+      sendFeedback({sid:m.sid, topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim(), port:m.port, day:m.n, ts:Date.now()});
+      mine.late = 1; keepMine(); lateOn = false; refresh(); scrollTo(0,0); return; }
     const di = nearDay();
     sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim(), port:program.days[di].port, day:di+1, ts:Date.now()});
     fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(140);
@@ -1318,12 +1385,12 @@ async function drain(){
       let gone = false;
       try { await api("POST", "feedback", f); gone = true; }
       catch(e){ if (!e.status) break;                      /* no connection: everything waits for the next try */
-        gone = e.status === 400 || e.status === 413; }     /* a rating the server will never accept is not sent again. Anything else is tried again later */
+        gone = e.status === 400 || e.status === 410 || e.status === 413; }     /* a rating the server will never accept is not sent again. Anything else is tried again later */
       if (gone){ outbox = outbox.filter(x => x.cid !== f.cid); saveOut(); notify("feedback"); } }
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = sidOf(program); f.cid = newId(); if (f.kind !== "pulse" && f.kind !== "recommend" && inEnd()) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
+  f.sid = f.sid || sidOf(program); f.cid = newId(); if (f.kind !== "pulse" && f.kind !== "recommend" && inEnd()) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -1344,6 +1411,7 @@ if (standalone()) setInstalled();
 const ANDROID = /android/i.test(navigator.userAgent), DBG = new URLSearchParams(location.search).get("install");
 let installEvt = null;
 function showInstall(){
+  if (thanksOn()) return;      /* after the cruise the page says thank you and offers nothing else */
   if (pulseOn || pulseDue() || nudgeOn || nudgeDue()) return;      /* the mid-cruise question comes first. The bar follows when it is answered or closed */
   const el = $("#install"); if (!el || standalone() || (installed() && !DBG) || document.body.classList.contains("crewmode") || innerWidth >= 1000) return;
   try { if (sessionStorage.getItem(KEY + "-later")) return; } catch(e){}
