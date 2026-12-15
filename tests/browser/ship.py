@@ -71,6 +71,9 @@ with sync_playwright() as p:
     c, pg = phone(EVE, "/?c=next-fam", before="try{localStorage.setItem('tc-team','1')}catch(e){}"); ok("a team member sees what guests see", "Your cruise starts tomorrow" in T(pg).replace("\n", " ")); pg.close()
     c, pg = phone(EVE, ctx=c); ok("...and without the link the app as always", "Erlangen" in T(pg)); c.close()
     for w in (320, 360, 412): c, pg = phone(EVE, "/?c=next-fam", w=w, h=740); ok(f"{w} px: fits", pg.evaluate(WIDE) <= 0); c.close()
+    c = br.new_context(viewport={"width": 1366, "height": 860}, service_workers="block", timezone_id="Europe/Berlin"); pg = c.new_page(); clock(EVE); pg.clock.install(time=EVE); pg.goto(B + "/?c=next-fam"); pg.wait_for_timeout(1800)
+    box = pg.evaluate("(() => { const p = document.querySelector('.beforepg .photo').getBoundingClientRect(), t = document.querySelector('.beforepg h1').getBoundingClientRect(); return [Math.round(p.width), Math.round(p.height), p.right <= t.left]; })()")
+    ok("a laptop: the photo on the left, the words beside it", box[0] > 400 and box[1] > 250 and box[2] and pg.evaluate(WIDE) <= 0, box); pg.screenshot(path=SHOTS + "ship_laptop.png"); c.close()
     # an address without a point: a map button, no Uber
     NEXT["days"][0].pop("shipAt"); NEXT["days"][0].pop("shipLink"); publish(NEXT); c, pg = phone(EVE, "/?c=next-fam"); ok("no exact point: the walk button, no Uber", pg.locator(".shipbox a").count() == 1 and "Uber" not in T(pg)); c.close()
     # opened early by the team: the program's eve
