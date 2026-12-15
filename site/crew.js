@@ -380,9 +380,10 @@ async function loadCrewCode(force){ if (!LIVE() || (!force && Date.now() - GP.cr
   try { GP.crew = await TC.api("GET", "crewcode"); } catch(e){ GP.crew = {code:"", err:1}; } if (section === "guests") renderMain(null, true); }
 function crewCodeHTML(){
   if (!LIVE()) return ""; if (!GP.crew){ loadCrewCode(); return ""; } const c = GP.crew, edit = canGuests();
-  return `<h2 class="h2">Crew <em>sign in</em></h2><p class="body">Crew members tap <b>Crew</b> at the bottom of the guest sign in page and type this code. Their phone then opens the daily program of every cruise and is never asked for feedback.</p>
-    ${c.code ? `<p class="gp-code" aria-label="Crew code">${esc(c.code)}</p><p class="cw-hint">Set by ${esc(c.by || "the team")}, ${esc(dayClock(c.at))}.</p>` : `<p class="cw-hint">No crew code yet.</p>`}
-    ${edit ? `<div class="acts"><button class="cw-btn ${c.code ? "out" : ""}" data-c="crewnew">${c.code ? "Make a new code" : "Make the crew code"}</button></div>${c.code ? `<p class="cw-hint">A new code signs out every crew phone that used the old one.</p>` : ""}` : ""}`;
+  const old = c.code && !/^\d{4}$/.test(c.code);
+  return `<h2 class="h2">Crew <em>sign in</em></h2><p class="body">On the normal sign in page the crew type <b>400</b> as the stateroom and the <b>crew PIN</b> as the name. Their phone then opens the daily program of every cruise and is never asked for feedback.</p>
+    ${c.code && !old ? `<dl class="gp-pin"><div><dt class="caps">Stateroom</dt><dd>400</dd></div><div><dt class="caps">Crew PIN</dt><dd>${esc(c.code)}</dd></div></dl><p class="cw-hint">Set by ${esc(c.by || "the team")}, ${esc(dayClock(c.at))}.</p>` : `<p class="cw-hint">${old ? "The crew PIN has 4 numbers now. Make a new one." : "No crew PIN yet."}</p>`}
+    ${edit ? `<div class="acts"><button class="cw-btn ${c.code && !old ? "out" : ""}" data-c="crewnew">${c.code && !old ? "Make a new PIN" : "Make the crew PIN"}</button></div>${c.code && !old ? `<p class="cw-hint">A new PIN signs out every crew phone that used the old one.</p>` : ""}` : ""}`;
 }
 const canGuests = () => ["management", "admin"].includes(TC.role);
 const roomNums = r => (String(r).match(/\d{1,4}/g) || []).join(" + ") || String(r);
@@ -1142,7 +1143,7 @@ function alerts(){
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open " + FB()});
   return out;
 }
-const ACT = {crew_code:"set a new crew code", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {crew_code:"set a new crew PIN", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -1341,8 +1342,8 @@ function onClick(ev){
   else if (c === "glrm"){ GL.edit.splice(+b.dataset.i, 1); renderMain(null, true); }
   else if (c === "glsave") saveGuests(b);
   else if (c === "glshow"){ section = "guests"; renderHead(); renderMain(null, true); }
-  else if (c === "crewnew"){ if (GP.crew && GP.crew.code && !sure(b, "Click again: crew phones with the old code are signed out")) return;
-    TC.api("PUT", "crewcode", {}).then(r => { GP.crew = r; GP.crewAt = Date.now(); renderMain(null, true); toast("New crew code: " + r.code); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
+  else if (c === "crewnew"){ if (GP.crew && /^\d{4}$/.test(GP.crew.code || "") && !sure(b, "Click again: crew phones with the old PIN are signed out")) return;
+    TC.api("PUT", "crewcode", {}).then(r => { GP.crew = r; GP.crewAt = Date.now(); renderMain(null, true); toast("New crew PIN: " + r.code); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "geshow"){ GP.show = b.dataset.v; renderMain(); }
   else if (c === "geadd"){ GP.ed = {isNew:true, name:"", room:"", alt:""}; GP.q = ""; renderMain(); const el = $('[data-ge="room"]'); if (el) el.focus(); }
   else if (c === "geedit" || c === "gemove"){ const g = GL.saved.list.find(x => x.id === b.dataset.id); if (!g) return; GP.ed = {id:g.id, name:g.name, room:g.room, alt:g.alt || ""}; renderMain(); const el = $(`[data-ge="${c === "gemove" ? "room" : "name"}"]`); if (el){ el.focus(); el.select(); } }

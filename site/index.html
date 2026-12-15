@@ -285,7 +285,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .signpg .latecall{margin-top:40px;padding-top:28px;border-top:1px solid var(--line);text-align:center}
 .signpg .latecall p{font-size:17px;margin-bottom:14px}
 html[data-crew] #askBtn{display:none}
-.crewfoot{text-align:center;padding:0 24px 28px}.crewfoot button{background:none;border:0;font:inherit;font-size:13px;color:#6B6E73;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:44px}
+.crewfoot{text-align:center;padding:8px 24px 0}.crewfoot button{background:none;border:0;font:inherit;font-size:13px;color:#6B6E73;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:44px}
 #dlg .crewlink.tm{display:block;margin:22px auto 0;background:none;border:0;font:inherit;font-size:15px;color:var(--grey);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
 .pickme{display:grid;gap:12px;margin:26px 0 12px}.pickme .btn+.btn{margin-top:0}
 .closedpg .btn.out{margin-top:26px}
@@ -599,7 +599,8 @@ body.inst #view{padding-bottom:170px}
 <div class="app" id="app">
   <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#00173D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#FAE9AC" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#FAE9AC"/></svg><span>Feedback</span></button></div></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
-    <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer><p class="crewfoot" id="crewBtn" hidden><button data-act="crewin">Signed in as crew</button></p></main>
+    <p class="crewfoot" id="crewBtn"><button data-act="crewin">Crew</button></p>
+    <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
     <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
   </nav>
@@ -800,7 +801,7 @@ async function crewWord(c){
   if (localStorage.getItem("tc-team") !== "1" && crewToken()){ const r = await fetch("/api/word" + q, {credentials:"omit", cache:"no-store", headers:{"x-tc":"1", "x-crew":crewToken()}}); if (r.status === 401){ localStorage.removeItem("tc-crew"); crewMark(); } return r.ok ? r.json() : null; }
   return api("GET", "word" + q);
 }
-const crewMark = () => { document.documentElement.toggleAttribute("data-crew", crewOnly()); const b = document.getElementById("crewBtn"); if (b) b.hidden = !crewOnly(); };
+const crewMark = () => { document.documentElement.toggleAttribute("data-crew", crewOnly()); const b = document.querySelector("#crewBtn button"); if (b) b.textContent = crewOnly() ? "Signed in as crew" : "Crew"; };
 try { crewMark(); } catch(e){}      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
 async function pull(){
   try { let c = askFor(), r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0;
@@ -1449,6 +1450,9 @@ async function guestSign(pick){
   guestSign.busy = true; const b = $("#siGo"); if (b){ b.disabled = true; b.textContent = "One moment"; } say("");
   try {
     const x = await api("POST", "guest", {name, room, ...(pick ? {pick} : {})});
+    if (x.crew){ localStorage.setItem("tc-crew", x.crew); crewMark(); wordAsked = 0; signPick = null; signTries = 0; signOn = signAsked = false;
+      try { const w = await crewWord(askFor()); if (w && w.word) localStorage.setItem("tc-word", w.word); } catch(e){}
+      if (document.activeElement) document.activeElement.blur(); await pull(); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0); return; }
     if (x.choose){ signPick = Object.assign(x.choose, {name, room}); P.program._h = null; P.program.innerHTML = ""; refresh(); return; }
     signPick = null; signTries = 0; signOn = signAsked = false; linkOn = ""; pass = {sid:x.sid, k:x.k, pass:x.pass, id:x.id, name:x.name, room:x.room}; keepPass(); const f = x.facts || {};
     mine = {sid:x.sid, a:f.a, b:f.b, n:f.n, port:f.port, late:x.done && x.done.end ? 1 : 0, link:1, ...(x.before ? {before:x.before} : {})}; keepMine(); iconLink();
@@ -1536,14 +1540,14 @@ const unveil = () => { if (!built) buildAll(); document.documentElement.classLis
 function crewSheet(){
   if (crewOnly()) return open("Crew", `<div><h2 id="dlgTitle">Signed in as <em>crew</em></h2><p class="lede">This phone opens the daily program of every cruise and never asks for feedback.</p></div>
     <button class="btn out" data-act="crewout">Sign out</button>`);
-  open("Crew", `<div><h2 id="dlgTitle">Crew <em>sign in</em></h2><p class="lede">Type the crew code from your Hotel Manager. This phone then opens every cruise and never asks for feedback.</p></div>
-    <div class="field"><label class="caps" for="cwCode">Crew code</label><input id="cwCode" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="text"></div>
+  open("Crew", `<div><h2 id="dlgTitle">Crew <em>sign in</em></h2><p class="lede">Type the crew PIN from your Hotel Manager. You can also type 400 as the stateroom and the PIN as your name.</p></div>
+    <div class="field"><label class="caps" for="cwCode">Crew PIN</label><input id="cwCode" maxlength="4" autocomplete="off" inputmode="numeric" pattern="[0-9]*"></div>
     <p class="err" id="e-crew" role="alert"></p><button class="btn" data-act="crewgo" id="cwGo">Sign in as crew</button>
     <button class="crewlink tm" data-act="crew">Team member with an email and password</button>`);
   const i = $("#cwCode"); if (i){ i.addEventListener("keydown", e => { if (e.key === "Enter") crewGo(); }); setTimeout(() => i.focus(), 300); }
 }
 async function crewGo(){
-  const i = $("#cwCode"), e = $("#e-crew"), b = $("#cwGo"), code = i ? i.value.trim() : ""; if (!code){ if (e) e.textContent = "Please type the crew code."; return; }
+  const i = $("#cwCode"), e = $("#e-crew"), b = $("#cwGo"), code = i ? i.value.trim() : ""; if (!code){ if (e) e.textContent = "Please type the crew PIN."; return; }
   if (crewGo.busy) return; crewGo.busy = true; if (b){ b.disabled = true; b.textContent = "One moment"; }
   try { const r = await api("POST", "crew", {code}); localStorage.setItem("tc-crew", r.crew); crewMark(); wordAsked = 0;
     const w = await crewWord(askFor()); if (w && w.word) localStorage.setItem("tc-word", w.word);

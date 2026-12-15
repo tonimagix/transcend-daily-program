@@ -432,11 +432,11 @@ export default async (req, context) => {
     // belongs to, what it may show, and whether this guest has already left a review.
     // A crew member signs in with the crew code: the phone then opens every cruise and is never asked for feedback.
     if (path === "crew" && m === "POST") {
-      const b = await body(req), code = str(b.code, 40).trim().toLowerCase(); if (!code) return fail(400, "Please type the crew code.");
+      const b = await body(req), code = str(b.code, 40).trim().toLowerCase(); if (!code) return fail(400, "Please type the crew PIN.");
       const mk = "miss/" + src, miss = (await bx.get(mk, { type: "json" })) || { n: 0, at: 0 }, fresh = clock() - miss.at < 600000; if (fresh && miss.n >= 150) return fail(429, "Too many tries from this network. Please ask your Hotel Manager.");
       const c = await G.crewCode(bx); if (c && c.code && String(c.code).toLowerCase() === code) return json({ crew: await G.crewToken(bx, c.code) }, 200, { "cache-control": "no-store" });
       await bx.setJSON(mk, fresh ? { n: miss.n + 1, at: miss.at } : { n: 1, at: clock() });
-      return fail(404, "That crew code is not right. Please ask your Hotel Manager for the code.");
+      return fail(404, "That crew PIN is not right. Please ask your Hotel Manager.");
     }
     if (path === "word" && m === "GET" && req.headers.get("x-crew")) {
       if (!(await soft(() => G.crewOk(bx, str(req.headers.get("x-crew"), 40)), false))) return fail(401, "The crew code has changed. Please sign in as crew again.");
@@ -445,6 +445,9 @@ export default async (req, context) => {
     }
     if (path === "guest" && m === "POST") {
       const b = await body(req), name = str(b.name, 120), room = str(b.room, 20), pickId = str(b.pick, 20); if (!name || !room) return fail(400, "Please type your name and your stateroom number.");
+      // The crew: stateroom 400 and the crew PIN. The phone then opens every cruise and is never asked for feedback.
+      if (room.replace(/\D/g, "") === G.CREW_ROOM && /^\d{4}$/.test(name.trim())) { const c = await soft(() => G.crewCode(bx), null);
+        if (c && c.code === name.trim()) return json({ crew: await G.crewToken(bx, c.code) }, 200, { "cache-control": "no-store" }); }
       // A whole ship shares one address, so the limit is generous. It only stops a machine from trying names without end.
       const mk = "miss/" + src, miss = (await bx.get(mk, { type: "json" })) || { n: 0, at: 0 }, fresh = clock() - miss.at < 600000; if (fresh && miss.n >= 150) return fail(429, "Too many tries from this network. Please ask at reception.");
       for (const x of await recent(bx)) { const gl = await G.manifest(bx, x.sid); if (!gl) continue;
@@ -552,8 +555,8 @@ export default async (req, context) => {
     if (path === "crewcode") {
       if (m === "GET"){ if (!editor) return fail(403, "Your access level does not show the crew code."); return json((await G.crewCode(bx)) || { code: "" }, 200, { "cache-control": "no-store" }); }
       if (m === "PUT"){ if (!can("management", "admin")) return fail(403, "Only management can change the crew code.");
-        const b = await body(req); let code = str(b.code, 20).trim(); if (code && !/^[a-z0-9-]{4,20}$/i.test(code)) return fail(400, "Use 4 to 20 letters or numbers.");
-        if (!code) code = String(100000 + (randomInt(900000)));
+        const b = await body(req), old = await G.crewCode(bx); let code = str(b.code, 20).trim(); if (code && !/^\d{4}$/.test(code)) return fail(400, "The crew PIN has 4 numbers.");
+        if (!code) do { code = String(1000 + randomInt(9000)); } while (old && old.code === code);
         await log(me.name, "crew_code", ""); return json(await G.setCrewCode(bx, code, me.name)); }
     }
     // The key that opens a cruise with a guest list on a team phone: the cruise asked for, or the one running now. Every team member gets it.
