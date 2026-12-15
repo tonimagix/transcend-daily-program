@@ -373,7 +373,17 @@ const doneTxt = (d, id, k) => d[id] && d[id][k] ? "Yes" : `<span class="n">Not y
 /* ---------- The Guests page: every guest of the open cruise, by stateroom. Management and admin change a name, move a guest to
    another stateroom, add or remove a guest, one at a time. Each change is saved at once, after a second click, and a guest keeps
    their sign in through any change. The ship team sees the same page without the buttons. ---------- */
-const GP = {q:"", show:"all", ed:null, add:null};
+const GP = {q:"", show:"all", ed:null, add:null, crew:null, crewAt:0};
+/* The crew code: crew members type it on the sign in page of the guest app (Crew, at the bottom). Their phone then opens every
+   cruise and is never asked for feedback. Management and admin set a new code; the old one stops working at once. */
+async function loadCrewCode(force){ if (!LIVE() || (!force && Date.now() - GP.crewAt < 60000)) return; GP.crewAt = Date.now();
+  try { GP.crew = await TC.api("GET", "crewcode"); } catch(e){ GP.crew = {code:"", err:1}; } if (section === "guests") renderMain(null, true); }
+function crewCodeHTML(){
+  if (!LIVE()) return ""; if (!GP.crew){ loadCrewCode(); return ""; } const c = GP.crew, edit = canGuests();
+  return `<h2 class="h2">Crew <em>sign in</em></h2><p class="body">Crew members tap <b>Crew</b> at the bottom of the guest sign in page and type this code. Their phone then opens the daily program of every cruise and is never asked for feedback.</p>
+    ${c.code ? `<p class="gp-code" aria-label="Crew code">${esc(c.code)}</p><p class="cw-hint">Set by ${esc(c.by || "the team")}, ${esc(dayClock(c.at))}.</p>` : `<p class="cw-hint">No crew code yet.</p>`}
+    ${edit ? `<div class="acts"><button class="cw-btn ${c.code ? "out" : ""}" data-c="crewnew">${c.code ? "Make a new code" : "Make the crew code"}</button></div>${c.code ? `<p class="cw-hint">A new code signs out every crew phone that used the old one.</p>` : ""}` : ""}`;
+}
 const canGuests = () => ["management", "admin"].includes(TC.role);
 const roomNums = r => (String(r).match(/\d{1,4}/g) || []).join(" + ") || String(r);
 const roomSort = (a, b) => (+((a.room.match(/\d+/) || [0])[0]) - +((b.room.match(/\d+/) || [0])[0])) || a.room.localeCompare(b.room) || a.name.localeCompare(b.name);
@@ -387,7 +397,7 @@ function guestsHTML(){
   const r = GL.saved, l = (r && r.list) || [], d = (r && r.done) || {}, edit = canGuests(), pick = `<input type="file" id="glFile" accept=".xlsx,.xls,.xlsm,.csv,.pdf,image/jpeg,image/png,image/webp" hidden>`;
   if (!l.length) return `<div class="pg gp">${head}<p class="rp-lede">No guest list for ${esc(cruiseLabel(c))} yet, so this cruise opens for everyone who has the link.</p>
     <p class="body">With a list, guests type their stateroom number and any part of their name once. Choose the manifest or the rooming list: Excel, PDF or a photo. Only names and stateroom numbers are kept, and they are deleted 30 days after the cruise.</p>
-    ${edit ? `<div class="acts"><button class="cw-btn" data-c="glpick">Choose the guest list</button>${pick}</div>` : `<p class="cw-hint">Management adds the guest list.</p>`}</div>`;
+    ${edit ? `<div class="acts"><button class="cw-btn" data-c="glpick">Choose the guest list</button>${pick}</div>` : `<p class="cw-hint">Management adds the guest list.</p>`}${crewCodeHTML()}</div>`;
   const has = (g, k) => !!(d[g.id] && d[g.id][k]), nIn = l.filter(g => has(g, "in")).length, rooms = new Set(l.map(g => roomNums(g.room))).size;
   const q = GP.q.trim().toLowerCase(), hit = g => (!q || g.name.toLowerCase().includes(q) || (g.alt || "").toLowerCase().includes(q) || roomNums(g.room).includes(q)) && (GP.show === "all" || (GP.show === "in") === has(g, "in"));
   const rows = [...l].sort(roomSort).filter(hit), mark = (g, k) => has(g, k) ? `<td class="ok">Yes</td>` : `<td class="n">Not yet</td>`;
@@ -407,6 +417,7 @@ function guestsHTML(){
     <div class="gp-bar"><input class="in gp-q" id="gpQ" type="search" placeholder="Search a name or a stateroom" value="${esc(GP.q)}" aria-label="Search a name or a stateroom">${chip("all", "Everyone")}${chip("out", "Not signed in")}${chip("in", "Signed in")}${edit ? `<button class="cw-btn" data-c="geadd">Add a guest</button>` : ""}</div>
     <table class="mx gp-t"><colgroup><col class="c-rm"><col><col class="c-st"><col class="c-st"><col class="c-st">${edit ? `<col class="c-act">` : ""}</colgroup><thead><tr><th>Stateroom</th><th>Guest</th><th>Signed in</th><th>Mid-cruise</th><th>Survey</th>${edit ? `<th><span class="vh">Change</span></th>` : ""}</tr></thead><tbody>${body}</tbody></table>
     <p class="cw-hint gp-note">Guests sign in with the stateroom number and any part of the name, or what they also answer to. A change counts from the next sign in. A guest who already signed in stays signed in.</p>
+    ${crewCodeHTML()}
     ${edit ? `<h2 class="h2">The whole <em>list</em></h2><p class="body">Saved by ${esc(r.by || "the team")}, ${esc(dayClock(r.at))}${r.file ? `, from ${esc(r.file)}` : ""}. Deleted 30 days after the cruise.</p>
     <div class="acts"><button class="cw-btn out" data-c="glpick">Replace with a new file</button><button class="cw-link red" data-c="gloff">Remove the whole list</button>${pick}</div>` : ""}</div>`;
 }
@@ -1131,7 +1142,7 @@ function alerts(){
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open " + FB()});
   return out;
 }
-const ACT = {ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {crew_code:"set a new crew code", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -1330,6 +1341,8 @@ function onClick(ev){
   else if (c === "glrm"){ GL.edit.splice(+b.dataset.i, 1); renderMain(null, true); }
   else if (c === "glsave") saveGuests(b);
   else if (c === "glshow"){ section = "guests"; renderHead(); renderMain(null, true); }
+  else if (c === "crewnew"){ if (GP.crew && GP.crew.code && !sure(b, "Click again: crew phones with the old code are signed out")) return;
+    TC.api("PUT", "crewcode", {}).then(r => { GP.crew = r; GP.crewAt = Date.now(); renderMain(null, true); toast("New crew code: " + r.code); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "geshow"){ GP.show = b.dataset.v; renderMain(); }
   else if (c === "geadd"){ GP.ed = {isNew:true, name:"", room:"", alt:""}; GP.q = ""; renderMain(); const el = $('[data-ge="room"]'); if (el) el.focus(); }
   else if (c === "geedit" || c === "gemove"){ const g = GL.saved.list.find(x => x.id === b.dataset.id); if (!g) return; GP.ed = {id:g.id, name:g.name, room:g.room, alt:g.alt || ""}; renderMain(); const el = $(`[data-ge="${c === "gemove" ? "room" : "name"}"]`); if (el){ el.focus(); el.select(); } }
