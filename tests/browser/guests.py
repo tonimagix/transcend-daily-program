@@ -69,11 +69,11 @@ with sync_playwright() as p:
     kp = lambda sid="cruise-one": ap.request.get(B + "/api/guests?sid=" + sid).json()
     id_ = {x["name"]: x["id"] for x in kp()["list"]}; ok("signed in: two so far", kp()["part"] == {"guests": 6, "in": 2, "mid": 0, "end": 0}, kp()["part"])
     def answer(pg, named, stars=4):
-        pg.tap(".svb .btn"); pg.wait_for_timeout(900); pg.evaluate(f"sv.a[WHOLE] = {stars}; sv.a['Cleanliness'] = 2; sv.step = 9; svSave(); svGo(9)"); pg.wait_for_timeout(500); pg.tap(f"[data-act=swho][data-v='{named}']"); pg.wait_for_timeout(300)
+        pg.evaluate("goTab('feedback', true)"); pg.wait_for_timeout(900); pg.evaluate(f"sv.a[WHOLE] = {stars}; sv.a['Cleanliness'] = 2; sv.step = 9; svSave(); svGo(9)"); pg.wait_for_timeout(500); pg.tap(f"[data-act=swho][data-v='{named}']"); pg.wait_for_timeout(300)
     c, pg = phone(LASTDAYS, c2); answer(pg, 1); ok("with a name: the app knows it, nothing to type", pg.locator("#svName").count() == 0 and "Mary Smith, stateroom 204" in T(pg), T(pg)); pg.screenshot(path=SHOTS + "sign_survey.png"); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(1200); ok("sent", "Thank you" in T(pg)); pg.close()
     rows = lambda sid="cruise-one": ap.request.get(B + "/api/feedback?sid=" + sid).json()["feedback"]
     ok("the review carries the name from the guest list", {(f["guest"], f["room"]) for f in rows()} == {("Mary Smith", "204")}, rows()); ok("the list shows that Mary is done", kp()["done"][id_["Mary Smith"]] == {"in": True, "end": True}, kp()["done"])
-    c, pg = phone(LASTDAYS); sign(pg, "mary", "204"); ok("Mary on another phone: no second review", "Today in Strasbourg" in T(pg) and pg.locator(".svb").count() == 0, T(pg)); c.close()
+    c, pg = phone(LASTDAYS); sign(pg, "mary", "204"); ok("Mary on another phone: no second review", "Today in Strasbourg" in T(pg) and not pg.evaluate("surveyOpen()"), T(pg)); c.close()
 
     # ---------- the cruise is over, the next one is running ----------
     c, pg = phone(OVER, c1); ok("the phone of a guest who has not left a review: thank you, and the button", "Thank you for sailing with us" in T(pg) and "Leave a review" in T(pg).replace("LEAVE A REVIEW", "Leave a review") and "Frankfurt" not in T(pg), T(pg)); pg.screenshot(path=SHOTS + "sign_over.png"); pg.close()

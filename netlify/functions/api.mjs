@@ -15,7 +15,7 @@ import * as A from "../../server/auth.mjs";
 import { createHash } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
 import * as G from "../../server/guests.mjs";
-import { findPlace } from "../../server/place.mjs";
+import { findPlace as findPlace0 } from "../../server/place.mjs";
 import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, builtin } from "../../server/cruises.mjs";
 import { weatherOf, CREDIT as WX_CREDIT } from "../../server/weather.mjs";
 import { assistRules, VIEW_ONLY, LIVE_NOTE } from "../../server/assist.mjs";
@@ -748,8 +748,8 @@ export default async (req, context) => {
     // The point on the map for a link or an address the team typed (server/place.mjs).
     if (path === "place" && m === "POST") {
       if (!editor) return fail(403, "Your access level cannot change the program.");
-      const b = await body(req), s = shipOf(b); if (!s.shipLink && !s.shipAddr) return fail(400, "Paste a map link that starts with https, or type an address.");
-      return json(await findPlace({ link: s.shipLink || "", address: s.shipAddr || "", port: str(b.port, 60) }));
+      const b = await body(req), s = shipOf(b); if (!s.shipLink && !s.shipAddr) return fail(400, "Paste a map link that starts with https, or describe the place.");
+      return json(await findPlace0({ link: s.shipLink || "", address: s.shipAddr || "", port: str(b.port, 60), ask: aiOn() ? askAssist : null }));
     }
     const fbId = /^feedback\/(\d{1,15})$/.exec(path);
     if (fbId && m === "PATCH") {

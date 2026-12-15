@@ -130,11 +130,11 @@ with its own QR code. The general address always shows the cruise that is runnin
 
 ### Where the ship is
 
-Every day can have a location: a map link, an address, or both (Program, Where the ship is). Find it looks for the exact point
+Every day can have a location: a map link, the place in your own words (a pier, a landmark, a street), or both (Program, Where the ship is). Words the map does not know go to the AI, which turns them into names the map can search. It never gives the point itself, and the team checks the pin. Find it looks for the exact point
 (`server/place.mjs`): in the link itself, behind a short Google Maps link, or for an address in OpenStreetMap's public search. The
 team checks the pin, then publishes.
 
-- Guests see the address with **Walk to the ship** (Google Maps, on foot) and **Get an Uber** (Uber with the ship as the destination),
+- Guests see those words with **Walk to the ship** (Google Maps, on foot) and **Get an Uber** (Uber with the ship as the destination),
   on today, tomorrow and on the page before the cruise. Both fields empty: guests see nothing.
 - Without the exact point there is no Uber button, because Uber needs it. Nothing is ever guessed.
 
@@ -268,7 +268,7 @@ and in `netlify/functions/api.mjs`; change them together.
 - **Recommend counts once.** A phone that answered the question mid cruise and again in the survey sends the same random number: the
   newer answer replaces the older one.
 - **The name** is shown to the team in the workspace and in the spreadsheet, never in the official report.
-- **The reminder.** From 6:00 PM on the first of these days, then on each day after it, the last morning included, a phone without a
+- **The reminder.** There is no banner on the program page. On the first of these days, when the app is opened, then on each day after it, the last morning included, a phone without a
   survey is asked "How was your cruise?" with one button. Once a day at most, three times in all. It closes only with its Close
   button, waits while another sheet is open or the guest is typing, and comes instead of the "get the app" bar. Not on team
   devices, the demo link or the welcome page. Quick feedback does not count as the survey.
