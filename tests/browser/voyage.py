@@ -102,7 +102,7 @@ with sync_playwright() as p:
                     pics = pg.evaluate("[...document.querySelectorAll('#dlg img')].filter(i => i.complete && i.naturalWidth === 0).length")
                     ok(f"{where}: no broken picture on the city page", pics == 0, pics)
                     pg.keyboard.press("Escape"); pg.wait_for_timeout(450)
-                    pg.click('#tabs [data-t="feedback"]'); pg.wait_for_timeout(350); words(f"{where}, feedback")
+                    pg.click("#askBtn"); pg.wait_for_timeout(450); words(f"{where}, feedback"); pg.click("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(450)
                     pg.click('#tabs [data-t="health"]'); pg.wait_for_timeout(350); words(f"{where}, health")
                 if hm == "20:20" and i in (0, 3, 6):
                     pg.screenshot(path=SHOTS + f"voyage_day{i + 1}_evening.png", full_page=True)

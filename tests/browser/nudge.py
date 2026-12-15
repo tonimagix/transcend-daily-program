@@ -2,7 +2,7 @@
 is asked to leave one ("How was your cruise?", one button to the review page). Once a day at most: that evening, the day
 before the last, and the last morning. A rating sent in these days ends it for good; a rating from earlier in the cruise
 or a "would you recommend" answer does not. It closes only with its Close button. In these days the review page asks
-about the cruise as a whole, with "The whole cruise" already chosen."""
+about the cruise as a whole: the survey (survey.py)."""
 import os, sys, json, tempfile, urllib.request
 from playwright.sync_api import sync_playwright
 SHOTS = os.path.join(os.environ.get("TC_SHOTS") or os.path.join(tempfile.gettempdir(), "tc-shots"), ""); os.makedirs(SHOTS, exist_ok=True)
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     ok("it does not jump at the guest the second the app opens", not pg.evaluate("document.getElementById('dlg').open"))
     ok("a moment later it is there", comes(pg))
     pg.wait_for_timeout(600); t = pg.evaluate(SHEET)
-    ok("it asks in plain words, and says tomorrow is the last day", "How was your cruise?" in t and "Tomorrow is your last day with us. Please take a minute to leave a review. It helps us a lot, and it carries no name." in t, t)
+    ok("it asks in plain words, and says tomorrow is the last day", "How was your cruise?" in t and "Tomorrow is your last day with us. Please take a minute to leave a review. It helps us a lot, and you choose whether it carries your name." in t, t)
     ok("a guest who already left one is told they can close it", "Already left one? Thank you. You can close this." in t, t)
     btn = pg.evaluate("(() => { const b = document.querySelector('#dlg [data-act=nudgego]').getBoundingClientRect(); return [document.querySelector('#dlg [data-act=nudgego]').textContent.trim(), Math.round(b.height), Math.round(b.width)]; })()")
     ok("one large button, Leave a review", btn[0] == "Leave a review" and btn[1] >= 48 and btn[2] >= 280, btn)
@@ -73,11 +73,9 @@ with sync_playwright() as p:
     ok("it is counted once on the phone", (state(pg) or {}).get("n") == 1, state(pg))
     pg.tap("#dlg [data-act=nudgego]"); pg.wait_for_timeout(1200)
     ok("Leave a review: the sheet closes and the review page opens", not pg.evaluate("document.getElementById('dlg').open") and not pg.locator("#p-feedback").is_hidden() and "How was your cruise?" in pg.inner_text("#p-feedback") and "How are we doing?" not in pg.inner_text("#p-feedback"))
-    opts = pg.evaluate("[...document.querySelectorAll('.opts button')].map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])")
-    ok("the review page: The whole cruise is the first choice and already chosen, the others are still there", opts[0] == ["The whole cruise", "true"] and [o[0] for o in opts[1:]] == ["Food and dining", "Stateroom and cleanliness", "Service and crew", "Excursions", "Entertainment", "Something else"] and all(o[1] == "false" for o in opts[1:]), opts)
     ok("the review page fits a phone", pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0); pg.screenshot(path=SHOTS + "nudge_review.png", full_page=True)
-    pg.tap(".stars button:nth-child(5)"); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
-    ok("two taps are enough: stars, then Send (the thank you page is up)", "Thank you" in pg.inner_text("#p-feedback"))
+    pg.tap(".sv .all .stars button:nth-child(5)"); pg.tap("[data-act=swho][data-v='0']"); pg.tap('[data-act="sendsv"]'); pg.wait_for_timeout(900)
+    ok("three taps are enough: the cruise overall, anonymous, then Send (the thank you page is up)", "Thank you" in pg.inner_text("#p-feedback"))
     ok("a rating sent: the phone remembers this cruise has its review", pg.evaluate(f"localStorage.getItem('{REV}')") == "1")
     pg.clock.fast_forward(3 * 3600000); pg.wait_for_timeout(500); pg.clock.fast_forward(61000); pg.wait_for_timeout(400)
     ok("after a review it does not come back, even hours later", not pg.evaluate(ASKED))
@@ -111,12 +109,10 @@ with sync_playwright() as p:
     for at, name in (("2026-12-09T18:05:00Z", "three days before the last day, in the evening"), ("2026-12-08T17:05:00Z", "the middle of the cruise"), ("2026-12-10T10:00:00Z", "the morning two days before the last day")):
         c, pg = page(at=at); ok(f"{name}: no reminder", never(pg)); c.close()
     c, pg = page(at="2026-12-11T10:00:00Z"); ok("the morning of the day before the last: it asks", comes(pg)); c.close()
-    # the review page outside the last days is the everyday one
-    c, pg = page(at="2026-12-08T10:00:00Z"); pg.tap('#tabs [data-t="feedback"]'); pg.wait_for_timeout(700)
-    opts = pg.evaluate("[...document.querySelectorAll('.opts button')].map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])")
-    ok("mid cruise the review page asks How are we doing, with The whole cruise as a choice but nothing chosen", "How are we doing?" in pg.inner_text("#p-feedback") and opts[0][0] == "The whole cruise" and all(o[1] == "false" for o in opts), opts)
-    pg.tap(".stars button:nth-child(4)"); pg.tap('.opts button >> nth=1'); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
-    ok("a rating sent mid cruise does not count as the review of the cruise", pg.evaluate(f"localStorage.getItem('{REV}')") is None)
+    # quick feedback, also in the last days, is about a moment: it is not the review of the cruise
+    c, pg = page(at="2026-12-11T10:00:00Z"); pg.tap("#askBtn"); pg.wait_for_timeout(700)
+    pg.tap("#dlg .stars button:nth-child(4)"); pg.tap('#dlg .opts button >> nth=1'); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
+    ok("quick feedback does not count as the review of the cruise", pg.evaluate(f"localStorage.getItem('{REV}')") is None)
     c.close()
 
     # ---------- where it never shows ----------
@@ -127,7 +123,7 @@ with sync_playwright() as p:
     off = lambda route: route.fulfill(json={**route.fetch().json(), "nudge": 0})
     c, pg = page(routes=[("**/api/program", off)]); ok("the server can switch it off for every phone at once", never(pg) and state(pg) is None); c.close()
     c, pg = page(routes=[("**/api/program", lambda route: route.abort())]); ok("no connection to the ship's server: it waits", never(pg)); c.close()
-    c, pg = page(); pg.tap('#tabs [data-t="feedback"]'); pg.wait_for_timeout(600); pg.clock.fast_forward(4000); pg.wait_for_timeout(600)
+    c, pg = page(); pg.tap(".svb .btn"); pg.wait_for_timeout(600); pg.clock.fast_forward(4000); pg.wait_for_timeout(600)
     ok("a guest already on the review page is not interrupted", not pg.evaluate(ASKED)); c.close()
     c, pg = page(); pg.tap("#dayBody .row"); pg.wait_for_timeout(800); held = pg.evaluate(SHEET); pg.clock.fast_forward(4000); pg.wait_for_timeout(500)
     ok("a sheet the guest opened stays: the reminder waits", pg.evaluate("document.getElementById('dlg').open") and not pg.evaluate(ASKED) and pg.evaluate(SHEET) == held)

@@ -8,7 +8,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | Folder | What it is |
 |---|---|
 | `site/` | The app guests and the team open. Plain files, no build step. |
-| `site/index.html` | Guest app: program, itinerary, feedback, add to home screen. Phone first, with its own laptop layout. |
+| `site/index.html` | Guest app: program, itinerary, quick feedback, survey, add to home screen. Phone first, with its own laptop layout. |
 | `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPI, team, share. Loaded only after sign in. |
 | `site/eo.js` | Reads an Event Order (Excel) in the browser: the Itinerary tab and the Day tabs. Loaded only when the team chooses a file. |
 | `site/program.js` | The cruise that ships with the app. Guests see it until the team publishes from the workspace. |
@@ -130,9 +130,9 @@ from Not at all to Very much. One tap answers it.
 - **No name.** The answer carries the day and the port, no name and no stateroom.
 - **Would you recommend us.** The thank you after the answer also asks "How likely are you to recommend Transcend to a
   friend?", 0 to 10, once per phone and cruise (the same question that follows a star rating).
-- **Combined result.** On the KPI page and in the official report the star ratings and the mid-cruise answers stand
-  side by side, with the two combined: the average of every star rating and every mid-cruise answer (both are 1 to 5).
-  The star numbers themselves stay the star ratings alone.
+- **Combined result.** On the KPI page and in the official report quick feedback, the mid-cruise answers and the survey stand
+  side by side, with all of it combined: the average of every quick rating, every mid-cruise answer and the overall rating
+  of every survey (all are 1 to 5).
 - **Where the numbers are.** On the KPI page in a block of its own: the average answer, the share of Yes or Very
   much, how many guests answered, and how they answered. In Cruise by cruise as the column Mid-cruise. In the official
   report as its own section. The answers are kept apart from the star ratings: they are not part of the average
@@ -197,24 +197,35 @@ A comment has room for 10,000 characters, about 1,600 words (`TEXT_MAX` in the g
 characters a counter shows how much room is left. A text that is too long is not sent and not cut: the guest is told by
 how many characters, and keeps every word in the box. In the official report a long comment runs on to the next page.
 
-### The end of the cruise: the review of the whole cruise
+### What guests can send
 
-There is one feedback channel. In the last days of a cruise the same page asks about the cruise as a whole, and the
-app reminds guests to leave that review. Nothing extra is stored: the review is a star rating like every other one.
+There is no Feedback button in the menu. Guests send feedback in three ways, and all of it lands on the KPI page.
 
-- **The last days.** They start two days before the last day. A cruise that ends on the 12th: the 10th, the 11th and
-  the last morning. On a short cruise they start on the day before the last.
-- **The review page in these days.** The heading is "How was your cruise?" and the first choice under "What is it
-  about?", **The whole cruise**, is already chosen. Stars, then Send. The other choices are still there. Outside these
-  days the page asks "How are we doing?" and nothing is chosen; The whole cruise is a choice there too.
-- **The reminder, when.** From 6:00 PM on the first of these days, then on each day after it, the last morning included.
-- **Who.** Only phones that have not sent a star rating in these last days. A rating from earlier in the cruise was
-  about a moment, so that phone is asked again. The mid-cruise question and "would you recommend" do not count.
-- **How often.** Once a day at most, three times in all.
-- **What it does.** "How was your cruise?", with one button, Leave a review, that opens the review page. It closes only
-  with its Close button, waits while another sheet is open or the guest is typing, and comes instead of the "get the
-  app" bar. Not on team devices, the demo link or the welcome page.
-- **Switch it off everywhere.** Set `TC_REVIEWNUDGE` to `off` in Netlify and deploy.
+1. **Quick feedback, any day.** The speech bubble at the top of every page (and the band under the program) opens a sheet: 1 to 5
+   stars, what it is about, a few words. No name. What a guest began stays on the sheet when it is closed in between.
+2. **The mid-cruise question.** See above.
+3. **The survey, in the last days.** Two days before the last day a blue band with one button, Leave your review, appears above the
+   program and stays until the phone has sent its survey. A cruise that ends on the 12th: the 10th, the 11th and the last morning.
+   On a short cruise it starts on the day before the last (`endFrom()`).
+
+The survey asks for stars on six areas (`AREAS`: Cleanliness, Food and dining, Service and crew, Stateroom, Entertainment,
+Excursions), the cruise overall, "would you recommend us" from 0 to 10, and one comment. The guest decides at the end: with my name,
+or anonymous. Only the overall stars and that decision are needed. One survey per phone. The same names stand in `site/index.html`
+and in `netlify/functions/api.mjs`; change them together.
+
+- **How it is stored.** The phone sends one message (`kind: "survey"`). The server stores one row for each answer, held together by
+  `grp`. The overall rating is a star rating with the topic "The whole cruise", as the review always was, so cruises before and
+  after the survey can be compared. The six areas have the kind `survey` and are not part of the average rating.
+- **One guest, one follow up.** All low answers of one survey are one follow up and are handled together.
+- **Recommend counts once.** A phone that answered the question mid cruise and again in the survey sends the same random number: the
+  newer answer replaces the older one.
+- **The name** is shown to the team in the workspace and in the spreadsheet, never in the official report.
+- **The reminder.** From 6:00 PM on the first of these days, then on each day after it, the last morning included, a phone without a
+  survey is asked "How was your cruise?" with one button. Once a day at most, three times in all. It closes only with its Close
+  button, waits while another sheet is open or the guest is typing, and comes instead of the "get the app" bar. Not on team
+  devices, the demo link or the welcome page. Quick feedback does not count as the survey.
+- **Switch the reminder off everywhere.** Set `TC_REVIEWNUDGE` to `off` in Netlify and deploy.
+- **After the cruise.** The button on the thank you page opens the same survey for 48 hours.
 
 ### Add to home screen
 

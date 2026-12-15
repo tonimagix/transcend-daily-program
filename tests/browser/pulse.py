@@ -226,7 +226,7 @@ with sync_playwright() as p:
     ok("KPIs: the star numbers are the star ratings alone (3 ratings, 4.7, 100%)", (star.get("Ratings received"), star.get("Average rating"), star.get("Satisfaction")) == ("3", "4.7", "100%"), star)
     ok("KPIs: open follow ups count the low answers", star.get("Open follow ups") == str(lowN), star)
     comb = ap.evaluate("[...document.querySelectorAll('.rp > dl.facts.rp-combined > div')].map(d => [d.querySelector('dt').textContent.trim(), d.querySelector('dd').childNodes[0].textContent.trim(), d.querySelector('dd small').textContent.trim()])")
-    ok("KPIs: star ratings, the mid-cruise question and the two combined stand side by side", comb == [["Star ratings", "4.7", "3 ratings"], ["Mid-cruise question", one(avg), f"{n} answers"], ["Combined result", one((14 + sum(f["rating"] for f in R)) / (3 + n)), f"of 5, from {3 + n} answers"]], comb)
+    ok("KPIs: star ratings, the mid-cruise question and the two combined stand side by side", comb == [["Quick feedback", "4.7", "3 ratings"], ["Mid-cruise question", one(avg), f"{n} answers"], ["End of cruise survey", "n/a", "0 guests"], ["Combined result", one((14 + sum(f["rating"] for f in R)) / (3 + n)), f"of 5, from {3 + n} answers"]], comb)
     fu = ap.locator(".q", has_text="The room is a little cold at night.").first
     ok("KPIs: a low answer stands under Follow up, with its words and what it was", fu.count() == 1 and "2 of 5" in fu.inner_text().lower() and "mid-cruise question, not really" in fu.inner_text().lower() and "day 4, würzburg" in fu.inner_text().lower(), fu.inner_text() if fu.count() else "")
     ok("KPIs: the lede says what is waiting", f"{lowN} low answers are waiting for follow up." in ap.inner_text(".rp-lede"), ap.inner_text(".rp-lede"))

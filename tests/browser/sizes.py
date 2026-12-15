@@ -12,7 +12,7 @@ with sync_playwright() as p:
                 c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", has_touch=w < 1000, is_mobile=w < 700); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.clock.install(time=at)
                 pg.goto(B + "/"); pg.wait_for_function("!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(500)
                 if big: pg.click('[data-act="big"]') if pg.locator('[data-act="big"]').count() else pg.evaluate("document.documentElement.setAttribute('data-big','1')"); pg.wait_for_timeout(200)
-                for t in ("program", "route", "feedback", "health"):
+                for t in ("program", "route", "health"):
                     pg.click(f'#tabs [data-t="{t}"]'); pg.wait_for_timeout(350)
                     o = pg.evaluate("""(() => { const de = document.documentElement; const wide = de.scrollWidth - de.clientWidth; const out = [];
                       document.querySelectorAll('#view *').forEach(e => { if (e.closest('[hidden]') || e.closest('#stack')) return; const r = e.getBoundingClientRect(); if (r.width && (r.right > innerWidth + 1 || r.left < -1)) out.push(e.tagName + '.' + (e.className || '').toString().slice(0, 30)); });

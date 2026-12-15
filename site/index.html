@@ -108,6 +108,13 @@ html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-he
 .bar.scrolled{box-shadow:0 1px 0 rgba(0,23,61,.16)}
 .bar img{height:28px;width:auto}
 .bar button{height:48px;display:flex;align-items:center;gap:7px;font-size:11.5px;letter-spacing:.1em}
+.bar-r{display:flex;align-items:center;gap:4px}
+/* Quick feedback: the small speech bubble at the top of every page */
+.bar .ask svg{width:34px;height:32px;display:block;transition:transform .5s var(--bounce)}
+.bar .ask{min-width:48px;justify-content:center}
+.bar .ask:active svg{transform:scale(.88);transition-duration:.1s}
+.bar .ask span{display:none}
+html.closed .bar .ask{display:none}
 .bar button b{font-family:var(--display);font-weight:400;font-size:21px;letter-spacing:0;text-transform:none;line-height:1}
 
 /* Days: one underline that slides between dates */
@@ -253,6 +260,33 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .btn.out{background:none;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}
 .btn.go{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:auto;max-width:100%;min-height:48px;padding:14px 20px 13px;margin-top:14px;font-size:12.5px}
 .btn.go .pin{width:13px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
+/* The last days: the one button that opens the survey, right above the program */
+.svb{background:var(--navy);color:#fff;padding:26px 24px 28px;text-align:center}
+.svb h2{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.1}
+.svb h2 em{color:var(--butter)}
+.svb p{font-size:17px;line-height:1.45;margin:8px auto 18px;max-width:30ch}
+.svb .btn{background:var(--butter);color:var(--navy)}
+/* The survey: one line per question, a hairline between them */
+.sv{border-top:1px solid var(--line)}
+.sv li{border-bottom:1px solid var(--line);padding:18px 0 12px}
+.sv .q1{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sv h3{font-family:var(--display);font-weight:400;font-size:24px;line-height:1.2}
+.sv .w{font-family:var(--display);font-style:italic;font-size:19px;color:var(--taupe-ink);white-space:nowrap}
+.sv .stars{margin:4px -12px 0}
+.sv .stars button{height:56px}
+.sv .stars svg{width:min(42px,86%)}
+.sv li.all{border-bottom:0;padding-top:24px}
+.sv li.all h3{font-size:30px}
+.sv li.all .stars svg{width:min(50px,92%)}
+.form .nps button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
+.form .ask2{font-family:var(--display);font-size:24px;line-height:1.25;margin-bottom:14px}
+.who{display:grid;gap:18px;margin-top:20px}
+.who[hidden]{display:none}
+.sh .quick{display:flex;flex-direction:column;gap:22px}
+.sh .quick .opts button{min-height:54px;padding:10px 10px;font-size:15.5px}
+.sh .quick .opts button:last-child{grid-column:1/-1}
+.sh .quick .word{margin-top:2px;min-height:30px}
+.tabs.off .ind{opacity:0}
 .form{padding:0 24px 44px;display:flex;flex-direction:column;gap:28px}
 .foot{padding:30px 24px 34px;text-align:center;color:var(--grey);font-size:14px}
 .foot .caps{display:block;margin-bottom:6px}
@@ -444,7 +478,17 @@ body.inst #view{padding-bottom:170px}
   .bar{height:76px;padding:0 max(40px,calc((100vw - 1200px)/2 + 40px))}
   .bar img{height:34px}
   .bar button{font-size:12px}
-  .tabs{top:0;bottom:auto;width:560px;height:76px;background:none;border:0;padding:0}
+  .bar-r{gap:26px}
+  .bar .ask span{display:inline}
+  .bar .ask svg{width:26px;height:25px}
+  .svb{padding:26px 40px}
+  .svb>div{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1fr 300px;align-items:center;text-align:left;column-gap:40px}
+  .svb p{margin:6px 0 0;max-width:none}
+  .svb .btn{grid-column:2;grid-row:1/3}
+  .sv .stars{max-width:400px;margin-left:-18px}
+  .form .nps{grid-template-columns:repeat(11,1fr)}
+  .form .nps+.ends2{max-width:none}
+  .tabs{top:0;bottom:auto;width:430px;height:76px;background:none;border:0;padding:0}
   .tab{height:76px;font-size:13px;letter-spacing:.13em}
   .tab:hover{color:var(--navy)}
   .tab:active{background:none}
@@ -519,11 +563,11 @@ body.inst #view{padding-bottom:170px}
 </head>
 <body>
 <div class="app" id="app">
-  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button></header>
+  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#00173D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#FAE9AC" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#FAE9AC"/></svg><span>Feedback</span></button></div></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
     <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
-  <nav class="tabs" id="tabs" aria-label="Main" style="--n:4;--i:0">
-    <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="feedback">Feedback</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
+  <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
+    <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
   </nav>
 </div>
 <aside id="install" class="install" hidden aria-label="Add this app to your phone"><img src="img/icon-192.png" alt=""><h2>Get the Transcend app</h2><p>Your daily program, one tap from your home screen.</p><div class="irow"><button class="go" data-act="install">Add to my phone</button><button class="no" data-act="later">Not now</button></div></aside>
@@ -535,11 +579,13 @@ body.inst #view{padding-bottom:170px}
 <script>
 const CATS = {dining:"Dining", act:"Activities", show:"Entertainment", wellness:"Wellness", ashore:"Ashore", meet:"Sessions", ship:"On board"};
 const VENUES = ["The Restaurant","Coffee Bar","Vine Lounge","Main Lounge","The Forum","Aft Lounge","Riverview Lounge","The Studio","The Parlor","Library","Sun Deck","Lobby","Reception","Gangway","Riverstone Restaurant","Manhattan","Mario's","The Salon","The Workshop","Wellness and Fitness"];
-/* The first choice is for a review of the cruise as a whole. On the last days it is chosen for the guest (see the end of the cruise below). */
+/* WHOLE is the overall rating of the survey at the end of the cruise. AREAS are the six things the survey asks about.
+   The quick feedback offers the same six, so both land under the same names. The server knows them too (AREAS in api.mjs). */
 const WHOLE = "The whole cruise";
-const TOPICS = [WHOLE,"Food and dining","Stateroom and cleanliness","Service and crew","Excursions","Entertainment","Something else"];
+const AREAS = ["Cleanliness","Food and dining","Service and crew","Stateroom","Entertainment","Excursions"];
+const TOPICS = [...AREAS,"Something else"];
 const WORDS = ["","Poor","Fair","Good","Very good","Exceptional"];
-const TABS = ["program","route","feedback","health"];
+const TABS = ["program","route","feedback","health"], NAV = ["program","route","health"];      /* the survey page has no button in the menu */
 const IMGS = ["amsterdam","aschaffenburg","bamberg","basel","cochem","cologne","frankfurt","nurnberg","strasbourg","wertheim","wurzburg"];
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M1 1l7 7-7 7"/></svg>';
@@ -964,7 +1010,7 @@ const thumbOf = k => isUrl(k) ? k.replace(/\/\d{2,4}px-/, "/330px-") : "img/" + 
 const cityShot = d => { const c = d && d.city && portKey(d.city.port || d.port) === portKey(d.port) ? d.city : null, f = c && Array.isArray(c.photos) ? c.photos[0] : null; return f && isUrl(f.src) ? f : null; };
 const imgOf = d => { if (d.img === "none") return null; if (IMGS.includes(d.img)) return d.img; const k = portKey(d.port); if (IMGS.includes(k)) return k; const f = cityShot(d); return f ? f.src : null; };
 
-let T = todayIdx(), R = rawIdx(), sel = R, tab = "program", pick = {}, showEarlier = false, shownImg = null, fbDone = false;
+let T = todayIdx(), R = rawIdx(), sel = R, tab = "program", pick = {topic:null, rating:0}, showEarlier = false, shownImg = null;
 
 function ticker(d){
   const m = nowM(), next = program.days[sel+1];
@@ -986,7 +1032,7 @@ function offDay(i){
   const line = (before ? (R >= 0 ? "Your cruise began" : "Your cruise begins") : (R >= n ? "Your cruise ended" : "Your cruise ends")) + ` ${when} in ${esc(edge.port)}.`;
   const near = before ? 0 : n - 1, rel = visible().includes(near) ? relDay(near).toLowerCase() : "";
   const see = rel ? `<button class="btn${before ? "" : " out"}" data-act="day" data-i="${near}">See ${rel}'s program</button>` : "";
-  return {head, html:`<div class="offday"><p>${line}</p>${before ? see + `<button class="btn out" data-act="tab" data-t="route">See your itinerary</button>` : `<button class="btn" data-act="tab" data-t="feedback">Share your feedback</button>` + see}</div>`};
+  return {head, html:`<div class="offday"><p>${line}</p>${before ? see + `<button class="btn out" data-act="tab" data-t="route">See your itinerary</button>` : `${surveyOpen() ? `<button class="btn" data-act="tab" data-t="feedback">Leave your review</button>` : ""}` + see}</div>`};
 }
 function titleHTML(){
   if (!dayAt(sel)) return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${offDay(sel).head}</h1></div>`;
@@ -1069,10 +1115,11 @@ function fillDay(dir){
 function programShell(){
   const vis = visible();
   return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = dayAt(i) || {port: i < 0 ? "Before sailing" : "After sailing"}, rel = relDay(i);
-      return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>
+      return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>${surveyOpen() ? `
+    <section class="svb"><div><h2>How was your <em>cruise?</em></h2><p>A few taps, about one minute.</p><button class="btn" data-act="tab" data-t="feedback">Leave your review</button></div></section>` : ""}
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><span class="credit" id="capC" data-keep></span><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
-    <section class="band"${R < 0 ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
-      <button class="btn" data-act="tab" data-t="feedback">Share feedback<small>Rate your experience in a few taps</small></button></section>
+    <section class="band"${R < 0 || surveyOpen() ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
+      <button class="btn" data-act="quick">Share feedback<small>Rate your experience in a few taps</small></button></section>
     <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 /* "Would you recommend us", 0 to 10. Asked once per phone and cruise: after a rating, or after the answer to the mid-cruise question. */
@@ -1082,22 +1129,60 @@ const recoHTML = id => recoAsked() ? "" : `<div class="reco"${id ? ` id="${id}"`
 const TEXT_MAX = 10000;
 const nf = n => n.toLocaleString("en-US");
 function countText(el){
-  const out = el && $("#" + (el.id === "pulseText" ? "pulseCount" : "fbCount")); if (!out) return 0;
+  const out = el && $("#" + el.id.replace("Text", "Count")); if (!out) return 0;
   const n = el.value.trim().length, over = n - TEXT_MAX;
   out.classList.toggle("over", over > 0);
   out.textContent = over > 0 ? `Your message is ${nf(over)} ${over === 1 ? "character" : "characters"} too long. Please shorten it, so nothing is cut off.` : n >= TEXT_MAX * .8 ? `${nf(n)} of ${nf(TEXT_MAX)} characters` : "";
   return over;
 }
-document.addEventListener("input", e => { const el = e.target; if (el && (el.id === "fbText" || el.id === "pulseText")) countText(el); });
+document.addEventListener("input", e => { const el = e.target; if (el && /^(fb|sv|pulse)Text$/.test(el.id)) countText(el); if (el && el.id === "svName") clearErr(); });
+const starRow = (act, q) => `<div class="stars" role="group" aria-label="${q ? esc(q) + ", " : ""}from 1 to 5 stars">${[1,2,3,4,5].map(v => `<button data-act="${act}"${q ? ` data-q="${esc(q)}"` : ""} data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div>`;
+const paintStars = (box, v) => box.querySelectorAll("button").forEach((x, i) => { x.classList.toggle("on", i < v); x.setAttribute("aria-pressed", i === v - 1); });
+/* ---------- Quick feedback. The speech bubble at the top of every page opens it, on any day: stars, what it is about, a
+   few words. What a guest began stays on the sheet until it is sent, also when the sheet is closed in between. ---------- */
+let quickOn = false, quickText = "";
+function quickSheet(){
+  quickOn = true; track("tab", "feedback");
+  open("Quick feedback", `<div class="quick"><div><h2 id="dlgTitle">How are we <em>doing?</em></h2>${starRow("rate")}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
+    <div><span class="caps lg">What is it about?</span><div class="opts">${TOPICS.map(t => `<button aria-pressed="${pick.topic === t}" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
+    <div class="field"><label class="caps" for="fbText">Tell us more, if you like</label><textarea id="fbText" placeholder="Type here" aria-describedby="fbCount"></textarea><p class="count" id="fbCount" aria-live="polite"></p></div>
+    <button class="btn" data-act="sendfb">Send feedback</button></div>`);
+  if (pick.rating){ paintStars(dlg.querySelector(".stars"), pick.rating); $("#word").textContent = WORDS[pick.rating]; }
+  if (quickText){ $("#fbText").value = quickText; countText($("#fbText")); }
+  const h = $("#dlgTitle"); h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){}
+}
+/* ---------- The survey at the end of the cruise: six areas, the cruise overall, would you recommend us, one comment, and
+   the guest decides whether it carries a name. Only the overall rating and that decision are needed. ---------- */
+const freshSurvey = () => ({a:{}, all:0, reco:null, named:null});
+let sv = freshSurvey();
+const svTouched = () => !!(sv.all || sv.reco !== null || sv.named !== null || Object.keys(sv.a).length || ($("#svText") && $("#svText").value.trim()));
+const surveyOpen = () => inEnd() && !hasReviewed();
 function feedbackView(late){
-  if (fbDone && !late) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>${recoHTML("reco")}<button class="btn" data-act="tab" data-t="program">Back to the program</button><button class="btn out" data-act="again">Share more feedback</button></div>`;
-  const end = late === true || inEnd(); pick = {topic:end ? WHOLE : null, rating:0};
-  return `<div class="title pad"><span class="caps">Your onboard team reads every one</span><h1>${end ? "How was your <em>cruise?</em>" : "How are we <em>doing?</em>"}</h1></div>
+  if (!late && hasReviewed()) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p><button class="btn" data-act="tab" data-t="program">Back to the program</button></div>`;
+  sv = freshSurvey();
+  const line = (q, label, cls) => `<li${cls ? ` class="${cls}"` : ""}><div class="q1"><h3>${label}</h3><span class="w" aria-live="polite"></span></div>${starRow("srate", q)}</li>`;
+  return `<div class="title pad"><span class="caps">About one minute</span><h1>How was your <em>cruise?</em></h1></div>
     <div class="form">
-    <div><span class="caps lg">1. Tap your rating</span><div class="stars" role="group" aria-label="Rating from 1 to 5 stars">${[1,2,3,4,5].map(v=>`<button data-act="rate" data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
-    <div><span class="caps lg">2. What is it about?</span><div class="opts">${TOPICS.map(t=>`<button aria-pressed="${pick.topic === t}" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
-    <div class="field"><label class="caps" for="fbText">3. Tell us more, if you like</label><textarea id="fbText" placeholder="Type here" aria-describedby="fbCount"></textarea><p class="count" id="fbCount" aria-live="polite"></p></div>
-    <button class="btn" data-act="sendfb">Send feedback</button></div>`;
+    <div><p class="hint">Tap the stars. Skip anything that was not part of your cruise.</p><ul class="sv" style="margin-top:16px">${AREAS.map(q => line(q, q)).join("")}${line(WHOLE, "Your cruise <em>overall</em>", "all")}</ul><p class="err in" id="e-all" role="alert"></p></div>
+    <div><p class="ask2">How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="sreco" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>
+    <div class="field"><label class="caps" for="svText">Anything you would like to tell us?</label><textarea id="svText" placeholder="Type here" aria-describedby="svCount"></textarea><p class="count" id="svCount" aria-live="polite"></p></div>
+    <div><p class="ask2">Send it with your name?</p><div class="opts"><button data-act="swho" data-v="1" aria-pressed="false">With my name</button><button data-act="swho" data-v="0" aria-pressed="false">Anonymous</button></div>
+      <div class="who" id="svWho" hidden><div class="field"><label class="caps" for="svName">Your name</label><input id="svName" maxlength="80" autocomplete="name"></div><div class="field"><label class="caps" for="svRoom">Stateroom number</label><input id="svRoom" maxlength="12" inputmode="numeric" autocomplete="off"></div></div><p class="err in" id="e-who" role="alert"></p></div>
+    <button class="btn" data-act="sendsv">Send my review</button></div>`;
+}
+function sendSurvey(){
+  if (!sv.all) return fail("Please tap the stars for your cruise overall.", "e-all");
+  if (countText($("#svText")) > 0){ $("#svCount").scrollIntoView({block:"center", behavior: still ? "auto" : "smooth"}); return; }
+  if (sv.named === null) return fail("Please choose: with your name, or anonymous.", "e-who");
+  const name = sv.named ? $("#svName").value.trim() : "", room = sv.named ? $("#svRoom").value.trim() : "";
+  if (sv.named && !name) return fail("Please type your name, or choose Anonymous.", "e-who");
+  const m = lateOn ? tied() : null, di = m ? 0 : nearDay();
+  if (lateOn && (!m || m.late || shipText() > plusH(m.b, LATE_HOURS))){ lateOn = false; refresh(); return; }
+  const id = sv.reco === null ? null : recoId(m && m.sid);
+  sendFeedback({kind:"survey", sid:m ? m.sid : sidOf(program), rating:sv.all, answers:{...sv.a}, recommend:sv.reco, rid:id || "", text:$("#svText").value.trim(), name, room, port:m ? m.port : program.days[di].port, day:m ? m.n : di + 1, ts:Date.now()});
+  buzz([14,50,22]);
+  if (m){ mine.late = 1; keepMine(); lateOn = false; refresh(); scrollTo(0,0); return; }
+  P.feedback.innerHTML = feedbackView(); refresh(); scrollTo(0,0); entrance(140);
 }
 /* Which sailing a rating belongs to. The server works it out the same way. */
 
@@ -1123,7 +1208,9 @@ function healthView(){
 }
 const nearDay = () => Math.min(Math.max(R, 0), program.days.length - 1);     /* the day a rating belongs to: today, or the first or last day when sent before or after the sailing */
 const recoKey = () => KEY + "-reco-" + sidOf(program);
-const recoAsked = () => { try { return localStorage.getItem(recoKey()) === "1"; } catch(e){ return false; } };
+const recoAsked = () => { try { return !!localStorage.getItem(recoKey()); } catch(e){ return false; } };
+/* One answer per phone and cruise. A phone that is asked again in the survey sends the same random number, and the newer answer replaces the older one. */
+const recoId = sid => { const k = sid ? KEY + "-reco-" + sid : recoKey(); let v = ""; try { v = localStorage.getItem(k) || ""; } catch(e){} if (v.length < 8){ v = newId(); try { localStorage.setItem(k, v); } catch(e){} } return v; };
 function routeView(){
   const days = program.days;
   return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days[days.length - 1].port)}</span><h1>Your <em>itinerary</em></h1></div>
@@ -1182,7 +1269,7 @@ function citySheet(i){
 }
 function chrome(){
   document.documentElement.classList.toggle("closed", closed && !document.body.classList.contains("crewmode")); if (closed) tab = "program";
-  const t = $("#tabs"); t.style.setProperty("--i", TABS.indexOf(tab));
+  const t = $("#tabs"); if (NAV.includes(tab)) t.style.setProperty("--i", NAV.indexOf(tab)); t.classList.toggle("off", !NAV.includes(tab));
   t.querySelectorAll(".tab").forEach(b => b.dataset.t === tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   for (const k of TABS) P[k].hidden = k !== tab;
   document.documentElement.toggleAttribute("data-big", big);
@@ -1221,7 +1308,7 @@ const pos = {}; let shown = "program";
 function goTab(t, top){
   if (t === tab){ if (top) scrollTo(0,0); return; }
   buildLate();
-  if (t === "feedback" && fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); pos.feedback = 0; }
+  if (t === "feedback" && !svTouched()){ P.feedback.innerHTML = feedbackView(); pos.feedback = 0; }
   pos[shown] = scrollY; if (top) pos[t] = 0; tab = t;
   swap(() => { chrome(); shown = tab; scrollTo(0, pos[tab] || 0); fade(); entrance(); }, P[t]);
 }
@@ -1326,7 +1413,7 @@ function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgra
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", pulseDay: p => pulseDay(p), nudgeDue: () => nudgeDue(), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
+window.TC = { role:"ship", pulseDay: p => pulseDay(p), nudgeDue: () => nudgeDue(), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, AREAS, WHOLE, endFrom: p => endFrom(p), IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
   morph, hard, swap, pic, srcOf, isUrl, cityShot, seen, renew, ship, portKey, ports,
   on: f => listeners.push(f),
@@ -1340,30 +1427,31 @@ document.addEventListener("click", ev => {
   else if (a==="tab") goTab(b.dataset.t);
   else if (a==="legal"){ const k = ["terms", "disclaimer"].includes(b.dataset.k) ? b.dataset.k : "privacy"; legal().then(() => legalSheet(k)); }
   else if (a==="latefb"){ const m = tied(); if (!m || !thanksOn()) return; lateOn = true; P.feedback.innerHTML = ""; P.program.innerHTML = ""; P.program._h = null; refresh(); scrollTo(0,0); }
-  else if (a==="again"){ fbDone = false; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(); }
+  else if (a==="quick") quickSheet();
+  else if (a==="srate"){ const v = +b.dataset.v, q = b.dataset.q, li = b.closest("li"); if (q === WHOLE) sv.all = v; else sv.a[q] = v; paintStars(b.parentElement, v); li.querySelector(".w").textContent = WORDS[v]; clearErr(); b.parentElement.querySelectorAll("button.on svg").forEach((x,i) => pop(x, .5, i * 40)); }
+  else if (a==="sreco"){ sv.reco = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); pop(b, .9); }
+  else if (a==="swho"){ sv.named = b.dataset.v === "1"; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); $("#svWho").hidden = !sv.named; clearErr(); pop(b, .93); if (sv.named) $("#svWho").scrollIntoView({block:"nearest", behavior: still ? "auto" : "smooth"}); }
+  else if (a==="sendsv") sendSurvey();
   else if (a==="city"){ const i = +b.dataset.i, d = program.days[i], k = imgOf(d), first = shotsOf(d)[0]; Promise.race([Promise.all([ports(), first && /^https:/.test(first.src) ? loadImg(first.src) : k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
   else if (a==="close"){ if (pulseOn) pulseBtn = true; close(); }
-  else if (a==="nudgego"){ close(); if (fbDone){ fbDone = false; P.feedback.innerHTML = feedbackView(); } goTab("feedback", true); track("feedback", "review reminder used"); }
+  else if (a==="nudgego"){ close(); goTab("feedback", true); track("feedback", "review reminder used"); }
   else if (a==="open") eventSheet(b.dataset.id);
-  else if (a==="rate"){ pick.rating = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach((s,i) => { s.classList.toggle("on", i < pick.rating); s.setAttribute("aria-pressed", i === pick.rating - 1); }); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
+  else if (a==="rate"){ pick.rating = +b.dataset.v; paintStars(b.parentElement, pick.rating); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
     b.parentElement.querySelectorAll("button.on svg").forEach((s,i) => pop(s, .5, i * 40)); }
   else if (a==="pick"){ pick[b.dataset.g] = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o===b)); clearErr(); pop(b, .93); }
   else if (a==="sendfb"){
     if (!pick.rating) return fail("Please tap a star to rate.", "e-rating");
     if (!pick.topic) return fail("Please choose what it is about.", "e-topic");
     if (countText($("#fbText")) > 0){ $("#fbCount").scrollIntoView({block:"center", behavior: still ? "auto" : "smooth"}); return; }
-    if (lateOn){      /* a review after the cruise: it goes to the guest's own cruise, on its last day */
-      const m = tied(); if (!m || m.late || shipText() > plusH(m.b, LATE_HOURS)){ lateOn = false; refresh(); return; }
-      sendFeedback({sid:m.sid, topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim(), port:m.port, day:m.n, ts:Date.now()});
-      mine.late = 1; keepMine(); lateOn = false; refresh(); scrollTo(0,0); return; }
     const di = nearDay();
     sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim(), port:program.days[di].port, day:di+1, ts:Date.now()});
-    fbDone = true; P.feedback.innerHTML = feedbackView(); scrollTo(0,0); entrance(140);
+    pick = {topic:null, rating:0}; quickText = ""; quickOn = false; buzz([14,50,22]);
+    open("Thank you", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p></div>${inEnd() ? "" : recoHTML("reco")}<button class="btn out" data-act="close">Close</button>`);
   }
-  else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); try { localStorage.setItem(recoKey(), "1"); } catch(e){} buzz(12); const box = b.closest(".reco"); box.innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop(box, .96); const other = $("#reco"); if (other && other !== box) other.remove(); }
+  else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", cid:recoId(), rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); buzz(12); const box = b.closest(".reco"); box.innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop(box, .96); const other = $("#reco"); if (other && other !== box) other.remove(); }
   else if (a==="pulse") pulseTap(b);
   else if (a==="pulsesend") pulseSend();
   else if (a==="install") install();
@@ -1375,7 +1463,7 @@ document.addEventListener("click", ev => {
   else if (a==="setpass") setPassword();
   else if (a==="setup") setup();
   if (a==="tab") track("tab", b.dataset.t); else if (a==="map"){ track("map", b.dataset.n, b.dataset.p); flush(); } else if (a==="city"){ const d = program.days[+b.dataset.i]; if (d) track("city", d.port, +b.dataset.i + 1); } else if (a==="open"){ const [e] = find(b.dataset.id); if (e) track("event", e.title, e.id); } else if (a==="size") track("text", big ? "larger" : "normal"); else if (a==="yhc") track("yhc", "open");
-  if (a==="tab" || a==="day" || a==="city" || a==="map" || a==="rate" || a==="pick" || a==="yhc") buzz(8); else if (a==="sendfb" && fbDone) buzz([14,50,22]);
+  if (a==="tab" || a==="day" || a==="city" || a==="map" || a==="rate" || a==="pick" || a==="quick" || a==="srate" || a==="sreco" || a==="swho" || a==="yhc") buzz(8);
 });
 dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest(".sh")){ const go = dlg.querySelector(".sh > .btn[data-act]"); if (go){ e.preventDefault(); go.click(); } } });
 
@@ -1401,7 +1489,7 @@ async function drain(){
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = f.sid || sidOf(program); f.cid = newId(); if (f.kind !== "pulse" && f.kind !== "recommend" && inEnd()) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : "sent");
+  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -1487,6 +1575,7 @@ function pulseTap(b){
 }
 function pulseSend(){ const st = pulseState(), el = $("#pulseText"); if (!st || !st.p) return close(); if (el && countText(el) > 0) return; pulseFinish(st.p, el ? el.value : ""); pulseThanks(st.p); }
 /* The sheet is gone. Usually by its Close button. A browser may still close it on its own (a back gesture without a tap before it). */
+dlg.addEventListener("close", () => { if (quickOn){ quickOn = false; const el = $("#fbText"); quickText = el ? el.value : ""; setTimeout(renew, 400); } });
 dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; dlg.classList.remove("fixed"); const st = pulseState();
   if (st && st.p) pulseFinish(st.p, "");                                   /* a low answer, no line added */
   else if (!st && pulseBtn){ pulseSet({closed:2}); track("feedback", "pulse closed"); }      /* closed with its button, without an answer: it is not asked again */
@@ -1503,7 +1592,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
 const NUDGE_FROM = 18 * 60, NUDGE_MAX = 3;
 /* The end of the cruise starts two days before the last day (a cruise that ends on the 12th: the 10th and the 11th, and the
    last morning). On a short cruise it starts on the day before the last. From that day the Feedback page asks about the
-   cruise as a whole, with "The whole cruise" already chosen. Same form, same place for the answers. */
+   cruise as a whole: the survey, with one button above the program until it is sent (surveyOpen). */
 function endFrom(p){ const n = p.days.length; return Math.max(n - 3, Math.min(1, n - 2)); }
 function inEnd(){ return !closed && !AS && program.days.length >= 2 && rawIdx() >= endFrom(program); }
 const revKey = () => KEY + "-reviewed-" + sidOf(program), nudgeKey = () => KEY + "-nudge-" + sidOf(program);
@@ -1525,7 +1614,7 @@ function maybeNudge(){
   if (nudgeOn || pulseOn || pulseDue() || !built || tab === "feedback" || !nudgeDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
   const st = nudgeState(), last = rawIdx() === program.days.length - 1;
   nudgeSet({n:st.n + 1, at:Date.now(), d:rawIdx()}); hideInstall(true); nudgeOn = true; dlg.classList.add("fixed"); track("feedback", "review reminder shown");
-  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>cruise?</em></h2><p class="lede">${last ? "Today is your last day with us." : rawIdx() === program.days.length - 2 ? "Tomorrow is your last day with us." : "Your cruise is coming to an end."} Please take a minute to leave a review. It helps us a lot, and it carries no name.</p></div>
+  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>cruise?</em></h2><p class="lede">${last ? "Today is your last day with us." : rawIdx() === program.days.length - 2 ? "Tomorrow is your last day with us." : "Your cruise is coming to an end."} Please take a minute to leave a review. It helps us a lot, and you choose whether it carries your name.</p></div>
     <button class="btn" data-act="nudgego">Leave a review</button><p class="hint">Already left one? Thank you. You can close this.</p>`);
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
 }
@@ -1548,7 +1637,7 @@ function seen(b){ if (!b || typeof b !== "string") return; if (BUILD === null){ 
 function renew(){
   if (!stale) return;
   const el = document.activeElement, typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-  const rating = tab === "feedback" && !fbDone && !document.body.classList.contains("crewmode") && ((pick && pick.rating) || ($("#fbText") && $("#fbText").value.trim()));
+  const rating = !document.body.classList.contains("crewmode") && (((tab === "feedback" || lateOn) && svTouched()) || pick.rating || quickText.trim());
   const busy = window.TC && window.TC.busy && window.TC.busy();
   if (dlg.open || typing || rating || busy) return;
   try { if (sessionStorage.getItem("tc-renewed") === stale) return; sessionStorage.setItem("tc-renewed", stale); } catch(e){ return; }

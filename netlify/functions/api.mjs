@@ -55,8 +55,18 @@ function cleanCity(c) {
 const cityOf = d => { const c = cleanCity(d && d.city); return c ? { city: c } : {}; };
 // The day of the mid-cruise question, when the team has set one: a whole number from 0 (off) to 40.
 const pulseOf = p => (Number.isInteger(p && p.pulse) && p.pulse >= 0 && p.pulse <= 40 ? { pulse: p.pulse } : {});
-// The three kinds of answers guests send: a star rating (1 to 5), the recommend question (0 to 10), the mid-cruise question (1 to 5).
-const KIND = k => (k === "recommend" || k === "pulse" ? k : "rating");
+// What guests send: a star rating (1 to 5), the recommend question (0 to 10), the mid-cruise question (1 to 5), and the
+// survey at the end of the cruise, which arrives in one piece and is stored as one row for each answer.
+const KIND = k => (k === "recommend" || k === "pulse" || k === "survey" ? k : "rating");
+const AREAS = ["Cleanliness", "Food and dining", "Service and crew", "Stateroom", "Entertainment", "Excursions"], WHOLE = "The whole cruise";      // the same names as in site/index.html
+const CID = v => /^[a-zA-Z0-9-]{8,64}$/.test(String(v ?? ""));
+const oneTo5 = v => Number.isInteger(v) && v >= 1 && v <= 5;
+// The rows one waiting answer becomes. The survey: each area, the cruise overall with the comment, and the recommend answer.
+const rowsOf = f => { if (f.kind !== "survey") return [f];
+  const b = { ...f, grp: f.cid, text: "" }, out = AREAS.filter(a => oneTo5((f.answers || {})[a])).map(a => ({ ...b, topic: a, rating: f.answers[a], cid: f.cid + "-" + AREAS.indexOf(a) }));
+  out.push({ ...b, kind: "rating", topic: WHOLE, text: f.text });
+  if (Number.isInteger(f.recommend)) out.push({ ...b, kind: "recommend", topic: "", rating: f.recommend, cid: f.rid || f.cid + "-r" });
+  return out; };
 const PULSE_TOPIC = "Mid-cruise question";
 // Only what the app understands is kept. Anything else in the request is dropped.
 function cleanProgram(p) {
@@ -234,7 +244,7 @@ const published = () => q(`SELECT DISTINCT ON (sid) ver, sid, program, published
                            WHERE sid NOT IN (SELECT sid FROM cruises_removed) ORDER BY sid, ver DESC`);
 const sha256 = v => createHash("sha256").update(typeof v === "string" ? v : Buffer.from(v.buffer ? v.buffer : v, v.byteOffset || 0, v.byteLength)).digest("hex");
 const log = (actor, kind, detail = "") => q(`INSERT INTO activity (actor, kind, detail) VALUES ($1, $2, $3)`, [str(actor, 80), kind, str(detail, 400)]);
-const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r.topic, text: r.comment, day: r.day, port: r.port, ts: new Date(r.created_at).getTime(),
+const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r.topic, text: r.comment, day: r.day, port: r.port, ts: new Date(r.created_at).getTime(), set: r.grp || "", guest: r.guest_name || "", room: r.guest_room || "",
   handledAt: r.handled_at ? new Date(r.handled_at).getTime() : null, handledBy: r.handled_name, handledNote: r.handled_note });
 const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role IN ('management', 'admin') AND active`)).n;
 const admins = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND active`)).n;
@@ -298,12 +308,14 @@ async function moveRatings(bx) {
     if (f === undefined) continue;                       // could not be read this time: it stays and is tried again
     if (!f || typeof f !== "object") { await bx.delete(key).catch(() => {}); continue; }
     try {
-      // A whole ship shares one address, so the limit per address is generous: 300 ratings in the hour before this one.
-      await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src, cid, created_at)
-               SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000)
-               WHERE (SELECT count(*) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour') < 300
-               ON CONFLICT (cid) WHERE cid IS NOT NULL DO NOTHING`,
-        [slug(f.sid), KIND(f.kind), Math.round(+f.rating), str(f.topic, 60), str(f.text, TEXT_MAX), Number.isInteger(f.day) ? f.day : null, str(f.port, 60), str(f.src, 16), str(f.cid, 64), Number(f.at) || Date.now()]);
+      // A whole ship shares one address, so the limit per address is generous: 300 guests in the hour before this one. A survey
+      // counts as one, however many answers it has. The recommend answer of a phone that is asked again replaces its older one.
+      for (const x of rowsOf(f)) await q(`INSERT INTO feedback AS old (sid, kind, rating, topic, comment, day, port, src, cid, created_at, grp, guest_name, guest_room)
+               SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000), $11::text, $12::text, $13::text
+               WHERE (SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), id::text)) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour' AND grp IS DISTINCT FROM NULLIF($11::text, '')) < 300
+               ON CONFLICT (cid) WHERE cid IS NOT NULL DO UPDATE SET rating = EXCLUDED.rating, day = EXCLUDED.day, port = EXCLUDED.port, created_at = EXCLUDED.created_at, grp = EXCLUDED.grp, guest_name = EXCLUDED.guest_name, guest_room = EXCLUDED.guest_room
+               WHERE old.kind = 'recommend' AND EXCLUDED.kind = 'recommend' AND old.sid = EXCLUDED.sid AND old.created_at < EXCLUDED.created_at`,
+        [slug(x.sid), KIND(x.kind), Math.round(+x.rating), str(x.topic, 60), str(x.text, TEXT_MAX), Number.isInteger(x.day) ? x.day : null, str(x.port, 60), str(x.src, 16), str(x.cid, 70), Number(x.at) || Date.now(), str(x.grp, 64), str(x.guest, 80), str(x.room, 12)]);
       await bx.delete(key).catch(e => console.error("shelf delete", e && e.message)); n++;
     } catch (e) { if (badData(e)) await aside(bx, key, f, e.message); else throw e; }
   }
@@ -384,10 +396,13 @@ export default async (req, context) => {
       // (a rating written on board may arrive later, when the phone finds a connection). After that the cruise is closed.
       { const sid = slug(b.sid), x = sid ? withBuiltin((await plan(bx)).list).find(c => c.sid === sid) : null, wrote = Number.isFinite(+b.ts) && +b.ts > 0 ? Math.min(+b.ts, clock()) : clock();
         if (x && x.b && shipNow(wrote - LATE_HOURS * 3600e3) > x.b) return fail(410, "The review of this cruise is closed."); }
-      const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
+      const day = Math.round(+b.day), cid = CID(b.cid) ? String(b.cid) : "s-" + newId();
+      const sv = kind !== "survey" ? {} : { answers: Object.fromEntries(AREAS.filter(a => oneTo5((b.answers || {})[a])).map(a => [a, b.answers[a]])),
+        recommend: Number.isInteger(b.recommend) && b.recommend >= 0 && b.recommend <= 10 ? b.recommend : null, rid: CID(b.rid) && b.rid !== cid ? String(b.rid) : "", guest: str(b.name, 80), room: str(b.name, 80) ? str(b.room, 12) : "" };
+      const low = kind !== "recommend" && (rating <= 2 || Object.values(sv.answers || {}).some(v => v <= 2));
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
       // A low answer to the mid-cruise question is a low rating too: the team is told the same way.
-      await bx.setJSON("in/fb/" + (kind !== "recommend" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : str(b.topic, 60), text: str(b.text, TEXT_MAX), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock() }, { onlyIfNew: true });
+      await bx.setJSON("in/fb/" + (low ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : kind === "survey" ? WHOLE : str(b.topic, 60), text: str(b.text, TEXT_MAX), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock(), ...sv }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
 
@@ -488,7 +503,7 @@ export default async (req, context) => {
       const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
       const activity = await q(`SELECT at, actor, kind, detail FROM activity WHERE kind <> 'ai_assist' ORDER BY id DESC LIMIT 40`);     // questions to the assistant are only counted for the daily limit, not listed
       // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
-      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind IN ('rating', 'pulse') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
+      const open = await one(`SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), id::text))::int AS n FROM feedback WHERE kind IN ('rating', 'pulse', 'survey') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
       // The address guests are given on the Share page. On the live site it is the main address of the site,
       // whichever address the team happens to be working on. A preview or a local copy keeps its own address.
@@ -645,18 +660,20 @@ export default async (req, context) => {
     if (fbId && m === "PATCH") {
       if (!editor) return fail(403, "Your access level cannot change follow ups.");
       const b = await body(req), done = b.handled !== false;
-      const r = await one(`UPDATE feedback SET handled_at = ${done ? "now()" : "NULL"}, handled_name = $1, handled_note = $2 WHERE id = $3 RETURNING *`, [done ? me.name : "", done ? str(b.note, 400) : "", fbId[1]]);
+      // The low answers of one survey are one follow up: they belong to one guest and are handled together.
+      const rows = await q(`UPDATE feedback SET handled_at = ${done ? "now()" : "NULL"}, handled_name = $1, handled_note = $2
+                            WHERE id = $3 OR (grp <> '' AND kind IN ('rating', 'survey') AND rating <= 2 AND grp = (SELECT grp FROM feedback WHERE id = $3)) RETURNING *`, [done ? me.name : "", done ? str(b.note, 400) : "", fbId[1]]), r = rows.find(x => String(x.id) === fbId[1]);
       if (!r) return fail(404, "That rating no longer exists.");
       await bump(bx);
       if (done) await log(me.name, "followup", `${r.topic || "Rating"}, ${r.rating} of 5${str(b.note, 200) ? ": " + str(b.note, 200) : ""}`);
-      return json({ feedback: fbRow(r) });
+      return json({ feedback: fbRow(r), all: rows.map(fbRow) });
     }
     // Cruise by cruise: the numbers of every cruise side by side. Each cruise counts from its own start.
     const numbers = async (C, usage) => {
       const since = sinceBy(C.list), sids = Object.keys(since), froms = sids.map(k => since[k]);
       const agg = await q(`SELECT f.sid, count(*) FILTER (WHERE kind = 'rating')::int AS n, (avg(rating) FILTER (WHERE kind = 'rating'))::float AS avg,
-          count(*) FILTER (WHERE kind = 'rating' AND rating >= 4)::int AS happy, count(*) FILTER (WHERE kind = 'rating' AND rating <= 2)::int AS low,
-          count(*) FILTER (WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NOT NULL)::int AS handled,
+          count(*) FILTER (WHERE kind = 'rating' AND rating >= 4)::int AS happy, count(DISTINCT COALESCE(NULLIF(grp, ''), f.id::text)) FILTER (WHERE kind IN ('rating', 'survey') AND rating <= 2)::int AS low,
+          count(DISTINCT COALESCE(NULLIF(grp, ''), f.id::text)) FILTER (WHERE kind IN ('rating', 'survey') AND rating <= 2 AND handled_at IS NOT NULL)::int AS handled,
           count(*) FILTER (WHERE kind = 'rating' AND comment <> '')::int AS comments,
           count(*) FILTER (WHERE kind = 'recommend')::int AS rn, count(*) FILTER (WHERE kind = 'recommend' AND rating >= 9)::int AS promoters,
           count(*) FILTER (WHERE kind = 'recommend' AND rating <= 6)::int AS detractors,
@@ -736,7 +753,7 @@ export default async (req, context) => {
         const pdf = kind === "feedback" ? await R.feedbackReport(meta, c, rows, all) : await R.insightsReport(meta, c, ins, all);
         // The file is put on the shelf exactly as it is, and its fingerprint goes into the register.
         const fileHash = sha256(pdf); await bx.set("rep/" + pend.id, pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength));
-        const sum = kind === "feedback" ? { ratings: rows.filter(f => f.kind === "rating").length, answers: rows.filter(f => f.kind === "recommend").length, pulse: rows.filter(f => f.kind === "pulse").length } : { devices: ins.totals.devices, opens: ins.totals.opens };
+        const sum = kind === "feedback" ? { ratings: rows.filter(f => f.kind === "rating").length, answers: rows.filter(f => f.kind === "recommend").length, pulse: rows.filter(f => f.kind === "pulse").length, surveys: rows.filter(f => f.kind === "rating" && f.set).length } : { devices: ins.totals.devices, opens: ins.totals.opens };
         const row = await one(`UPDATE reports SET number = $1, file_hash = $2, bytes = $3, summary = $4 WHERE id = $5 RETURNING ${REP}`, [number, fileHash, pdf.byteLength, JSON.stringify(sum), pend.id]);
         await log(me.name, "report", `${number}, ${kind === "insights" ? "guest insights" : "guest feedback"}, ${str(cruise, 120)}`);
         return json({ report: repRow(row) }, 201);

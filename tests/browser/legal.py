@@ -15,13 +15,13 @@ with sync_playwright() as p:
         c, pg = page(w, h, mob); tap = pg.tap if mob else pg.click
         # ---------- the line is at the bottom of every page ----------
         seen = []
-        for t in ("program", "route", "feedback", "health"):
+        for t in ("program", "route", "health"):
             tap(f'#tabs [data-t="{t}"]'); pg.wait_for_timeout(600)
             seen.append(pg.evaluate("""(() => { const f = document.querySelector('footer.legal'), bs = [...f.querySelectorAll('button')], v = document.getElementById('view');
                 const last = f.getBoundingClientRect().bottom >= v.getBoundingClientRect().bottom - 2; scrollTo(0, document.documentElement.scrollHeight);
                 const tabs = document.getElementById('tabs').getBoundingClientRect(), r = bs.map(b => b.getBoundingClientRect());
                 return {labels: bs.map(b => b.textContent), last, tall: r.every(x => x.height >= 44), clear: innerWidth >= 1000 || r.every(x => x.bottom <= tabs.top + 1), inView: r.every(x => x.top >= 0 && x.bottom <= innerHeight)}; })()"""))
-        ok(f"{w}: Privacy, Terms of use and Disclaimer stand at the bottom of all four pages, easy to tap and clear of the tab bar", all(s == {"labels": ["Privacy", "Terms of use", "Disclaimer"], "last": True, "tall": True, "clear": True, "inView": True} for s in seen), seen)
+        ok(f"{w}: Privacy, Terms of use and Disclaimer stand at the bottom of every page, easy to tap and clear of the tab bar", all(s == {"labels": ["Privacy", "Terms of use", "Disclaimer"], "last": True, "tall": True, "clear": True, "inView": True} for s in seen), seen)
         # ---------- the two pages ----------
         for k, title, must in (("privacy", "Your privacy", ["What we do not collect", "What we do collect", "What stays on your phone", "Your rights"]), ("terms", "Terms of use", ["Times can change", "Ashore", "Your feedback", "Your cruise comes first"]), ("disclaimer", "A short disclaimer", ["Information, not a promise", "Places ashore", "Maps and other services", "Your health", "Responsibility"])):
             pg.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); tap(f'footer.legal [data-k="{k}"]'); pg.wait_for_selector("#dlg[open] h2"); pg.wait_for_timeout(900)
@@ -29,7 +29,7 @@ with sync_playwright() as p:
             ok(f"{w} {k}: the page opens with its title and sections", pg.inner_text("#dlg h2").replace("\n", " ") == title and all(m in heads for m in must), [pg.inner_text("#dlg h2"), heads])
             ok(f"{w} {k}: nothing runs off the page", pg.evaluate("(() => { const d = document.getElementById('dlg'); return d.scrollWidth <= d.clientWidth; })()"))
             ok(f"{w} {k}: no dashes, and no names of the tools the app is built with", not re.search(r"[–—]", text) and not re.search(r"netlify|lovable|claude|anthropic|github|supabase", text, re.I), re.findall(r"[–—]|netlify|lovable|claude|anthropic|github|supabase", text, re.I)[:5])
-            ok(f"{w} {k}: it says when it was last updated", "Last updated: December 8, 2026" in text)
+            ok(f"{w} {k}: it says when it was last updated", "Last updated: December 15, 2026" in text)
             ok(f"{w} {k}: the general version names no company", not re.search(r"transcend", text, re.I), re.findall(r".{20}transcend.{20}", text, re.I)[:3])
             gaps = pg.evaluate("[...document.querySelectorAll('#dlg mark')].map(m => m.textContent)")
             if os.environ.get("TC_ALLOW_GAPS"): print(f"NOTE  {w} {k}: {len(gaps)} gaps still open: {sorted(set(gaps))}")

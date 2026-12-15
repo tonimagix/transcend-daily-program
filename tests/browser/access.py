@@ -25,7 +25,7 @@ with sync_playwright() as p:
         pg.click('#tabs [data-t="route"]'); pg.wait_for_timeout(600); axe(pg, name + ":itinerary")
         pg.click("#p-route .stop >> nth=3"); pg.wait_for_selector("#dlg[open] h2"); pg.wait_for_timeout(600); axe(pg, name + ":city")
         pg.keyboard.press("Escape"); pg.wait_for_timeout(600)
-        pg.click('#tabs [data-t="feedback"]'); pg.wait_for_timeout(600); axe(pg, name + ":feedback")
+        pg.click("#askBtn"); pg.wait_for_timeout(900); axe(pg, name + ":feedback"); pg.click("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(500)
         pg.click('#tabs [data-t="health"]'); pg.wait_for_timeout(600); axe(pg, name + ":health")
         pg.click('#tabs [data-t="program"]'); pg.wait_for_timeout(500); pg.click("#dayBody .row >> nth=0"); pg.wait_for_selector("#dlg[open]"); pg.wait_for_timeout(500); axe(pg, name + ":event")
         # keyboard: is focus inside the sheet, does Escape close and return focus
