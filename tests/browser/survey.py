@@ -30,7 +30,7 @@ with sync_playwright() as p:
         c, pg = page(w=w)
         ok(f"{w}: the menu is Program, Itinerary, Health", pg.evaluate("[...document.querySelectorAll('#tabs .tab')].map(b => b.textContent)") == ["Program", "Itinerary", "Health"])
         b = pg.locator("#askBtn").bounding_box(); ok(f"{w}: the speech bubble is on the screen and large enough to tap", b and b["width"] >= 44 and b["height"] >= 44 and b["x"] + b["width"] <= w, b)
-        ok(f"{w}: no survey button before the last days", pg.locator(".svb").count() == 0); ok(f"{w}: nothing runs off the screen", pg.evaluate(WIDE) <= 0)
+        ok(f"{w}: before the last days the feedback sheet has no survey button", not pg.evaluate("surveyOpen()")); ok(f"{w}: nothing runs off the screen", pg.evaluate(WIDE) <= 0)
         pg.screenshot(path=SHOTS + f"sv_program_{w}.png")
         pg.tap("#askBtn"); pg.wait_for_timeout(900); ok(f"{w}: the bubble opens quick feedback", "How are we doing?" in pg.inner_text("#dlg")); pg.screenshot(path=SHOTS + f"sv_quick_{w}.png")
         if w == 390:
@@ -51,15 +51,15 @@ with sync_playwright() as p:
     def star(pg, v, wait=1300): pg.tap(f'#svBox .stars button[data-v="{v}"]'); pg.clock.fast_forward(900); pg.wait_for_timeout(wait - 600)
     def on(pg): pg.tap("#svNext"); pg.wait_for_timeout(600)
     for w in (320, 360, 412):
-        c, pg = page(w=w, at=END); ok(f"{w}: last days, the survey button stands above the program", pg.evaluate("(() => { const s = document.querySelector('.svb').getBoundingClientRect(), d = document.querySelector('.dayGrid').getBoundingClientRect(); return s.height > 80 && s.bottom <= d.top + 1; })()"))
-        pg.tap(".svb .btn"); pg.wait_for_timeout(900); wide = []
+        c, pg = page(w=w, at=END); ok(f"{w}: last days, no banner on the program page", pg.locator(".svb").count() == 0 and "How was your cruise" not in pg.inner_text("#p-program"))
+        pg.evaluate("goTab('feedback', true)"); pg.wait_for_timeout(900); wide = []
         for i in range(10):
             wide.append(pg.evaluate(WIDE))
             if i == 6: star(pg, 4)
             elif i < 9: on(pg)
         ok(f"{w}: every question fits", max(wide) <= 0, wide); c.close()
-    c, pg = page(at=END); pg.screenshot(path=SHOTS + "sv_lastdays.png"); ok("one invitation, not two", pg.locator(".band").is_hidden())
-    pg.tap(".svb .btn"); pg.wait_for_timeout(1000); ok("question 1 of 10, a full question about the cleanliness of the stateroom", "QUESTION 1 OF 10" in N(pg) and Q(pg) == "What do you think about the cleanliness of your stateroom?", [N(pg), Q(pg)]); ok("no way back from the first", pg.locator(".sv-back").is_hidden())
+    c, pg = page(at=END); pg.screenshot(path=SHOTS + "sv_lastdays.png"); pg.tap("#askBtn"); pg.wait_for_timeout(800); ok("last days: the feedback sheet leads to the survey, quick feedback stays below it", "REVIEW YOUR WHOLE CRUISE" in pg.inner_text("#dlg").upper() and pg.locator("#dlg .stars button").count() == 5); pg.screenshot(path=SHOTS + "sv_sheet_last.png"); pg.tap("#dlg [data-act=nudgego]"); pg.wait_for_timeout(900); ok("...and opens it", pg.locator("#svQ").count() == 1); pg.tap("#tabs [data-t=program]"); pg.wait_for_timeout(500)
+    pg.evaluate("goTab('feedback', true)"); pg.wait_for_timeout(1000); ok("question 1 of 10, a full question about the cleanliness of the stateroom", "QUESTION 1 OF 10" in N(pg) and Q(pg) == "What do you think about the cleanliness of your stateroom?", [N(pg), Q(pg)]); ok("no way back from the first", pg.locator(".sv-back").is_hidden())
     ok("the button fits on the first screen", pg.evaluate("document.querySelector('#svNext').getBoundingClientRect().bottom < document.querySelector('#tabs').getBoundingClientRect().top")); axe(pg, "#p-feedback", "a star question"); pg.screenshot(path=SHOTS + "w1.png")
     star(pg, 2); ok("two stars: it waits and asks what we could have done better", "QUESTION 1 OF 10" in N(pg) and pg.locator("#svNoteBox").is_visible()); pg.fill("#svNote", "Dust under the bed"); pg.screenshot(path=SHOTS + "w2.png"); on(pg)
     ok("then the comfort of the stateroom", "comfortable" in Q(pg) and "QUESTION 2" in N(pg)); star(pg, 1); on(pg)
@@ -69,17 +69,17 @@ with sync_playwright() as p:
     ok("the cruise overall cannot", "overall" in Q(pg)); on(pg); ok("...it says what is missing", "overall" in pg.inner_text("#e-sv")); star(pg, 3)
     ok("recommend, 0 to 10", "recommend" in Q(pg)); pg.screenshot(path=SHOTS + "w3.png"); axe(pg, "#p-feedback", "the recommend question"); pg.tap('[data-act=sreco][data-v="7"]'); pg.clock.fast_forward(800); pg.wait_for_timeout(600)
     ok("then one comment", "tell us" in Q(pg)); pg.fill("#svText", "Our room was cold"); pg.screenshot(path=SHOTS + "w4.png")
-    pg.tap("#tabs [data-t=program]"); pg.wait_for_timeout(600); pg.evaluate("refresh()"); ok("a look at the program: the button offers to go on", "CONTINUE YOUR REVIEW" in pg.inner_text(".svb").upper())
-    pg.reload(); pg.wait_for_timeout(1500); pg.tap(".svb .btn"); pg.wait_for_timeout(900); ok("the app closed and opened again: the guest goes on at the same question, nothing is lost", "tell us" in Q(pg) and pg.input_value("#svText") == "Our room was cold", Q(pg)); on(pg)
+    pg.tap("#tabs [data-t=program]"); pg.wait_for_timeout(600); pg.tap("#askBtn"); pg.wait_for_timeout(800); ok("a look at the program: the feedback sheet offers to go on", "CONTINUE YOUR REVIEW" in pg.inner_text("#dlg").upper()); pg.tap("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(600)
+    pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("goTab('feedback', true)"); pg.wait_for_timeout(900); ok("the app closed and opened again: the guest goes on at the same question, nothing is lost", "tell us" in Q(pg) and pg.input_value("#svText") == "Our room was cold", Q(pg)); on(pg)
     ok("last: with a name or anonymous", "QUESTION 10 OF 10" in N(pg) and "name" in Q(pg)); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(400); ok("the guest has to choose", pg.posts == [] and "anonymous" in pg.inner_text("#e-sv"))
     pg.tap('[data-act=swho][data-v="1"]'); pg.wait_for_timeout(400); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(300); ok("with a name: the name is needed", pg.posts == [] and "type your name" in pg.inner_text("#e-sv"))
     pg.fill("#svName", "Example Guest"); pg.fill("#svRoom", "204"); pg.screenshot(path=SHOTS + "w5.png"); axe(pg, "#p-feedback", "the last question")
     pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(1200); f = pg.posts[-1] if pg.posts else {}
     ok("one message with every answer", len(pg.posts) == 1 and f["kind"] == "survey" and f["rating"] == 3 and f["answers"] == {"Cleanliness": 2, "Food and dining": 5, "Service and crew": 5, "Stateroom": 1, "Entertainment": 4} and f["notes"] == {"Cleanliness": "Dust under the bed"} and f["recommend"] == 7 and f["text"] == "Our room was cold" and f["name"] == "Example Guest" and f["room"] == "204" and f["sid"] == MAGIC, f)
-    ok("thank you", "Thank you" in pg.inner_text("#p-feedback")); pg.tap("#p-feedback [data-t=program]"); pg.wait_for_timeout(700); ok("the button is gone, quick feedback stays", pg.locator(".svb").count() == 0 and pg.locator("#askBtn").is_visible() and pg.locator(".band").is_visible())
-    pg.reload(); pg.wait_for_timeout(1400); ok("also after opening the app again: one survey per phone", pg.locator(".svb").count() == 0); c.close()
+    ok("thank you", "Thank you" in pg.inner_text("#p-feedback")); pg.tap("#p-feedback [data-t=program]"); pg.wait_for_timeout(700); ok("no more way to a second survey, quick feedback stays", not pg.evaluate("surveyOpen()") and pg.locator("#askBtn").is_visible() and pg.locator(".band").is_visible())
+    pg.reload(); pg.wait_for_timeout(1400); ok("also after opening the app again: one survey per phone", not pg.evaluate("surveyOpen()")); c.close()
     def quick(pg, reco=None):
-        pg.tap(".svb .btn"); pg.wait_for_timeout(800)
+        pg.evaluate("goTab('feedback', true)"); pg.wait_for_timeout(800)
         for _ in range(6): on(pg)
         star(pg, 5)
         if reco is None: on(pg)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     # ---------- a laptop ----------
     c, pg = page(w=1366, h=860, at=END, mobile=False); pg.screenshot(path=SHOTS + "sv_laptop.png"); ok("laptop: the bubble has its word beside it", "FEEDBACK" in pg.inner_text("#askBtn").upper())
     pg.click("#askBtn"); pg.wait_for_timeout(800); pg.screenshot(path=SHOTS + "sv_laptop_quick.png"); pg.click("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(600)
-    pg.click(".svb .btn"); pg.wait_for_timeout(900); pg.screenshot(path=SHOTS + "sv_laptop_survey.png", full_page=True); ok("laptop: fits", pg.evaluate(WIDE) <= 0); c.close()
+    pg.evaluate("goTab('feedback', true)"); pg.wait_for_timeout(900); pg.screenshot(path=SHOTS + "sv_laptop_survey.png", full_page=True); ok("laptop: fits", pg.evaluate(WIDE) <= 0); c.close()
 
     # ---------- the KPI page ----------
     c = br.new_context(viewport={"width": 1366, "height": 900}, service_workers="block"); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))

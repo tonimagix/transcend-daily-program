@@ -260,7 +260,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .btn.out{background:none;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}
 .btn.go{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:auto;max-width:100%;min-height:48px;padding:14px 20px 13px;margin-top:14px;font-size:12.5px}
 .btn.go .pin{width:13px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
-/* Where the ship is: the address and the two ways to get there */
+/* Where the ship is: the place in the team's words and the two ways to get there */
 .shipbox{background:var(--mist);margin:26px 24px 0;padding:22px 20px 22px}
 .shipbox .caps{color:var(--grey)}
 .shipbox p{font-family:var(--display);font-size:23px;line-height:1.3;color:var(--ink);margin:8px 0 18px;text-wrap:balance}
@@ -289,12 +289,6 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .beforepg .hello{font-size:18px;line-height:1.5;margin:0;max-width:34ch}
 .beforepg .opens{font-family:var(--display);font-style:italic;font-size:20px;line-height:1.4;color:var(--taupe-ink);padding:26px 24px 34px}
 @media (min-width:1000px){.dayGrid .shipbox{margin-left:0;margin-right:0}.beforepg{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;max-width:1200px;margin:0 auto;padding:60px 40px 70px;align-items:start}.beforepg .photo{grid-area:auto}.beforepg>div:last-child{grid-area:auto}.beforepg .title{padding-top:0}.beforepg .title,.beforepg .pad,.beforepg .opens{padding-left:0;padding-right:0}.beforepg .shipbox{margin-left:0;margin-right:0}.beforepg h1{font-size:60px}}
-/* The last days: the one button that opens the survey, right above the program */
-.svb{background:var(--navy);color:#fff;padding:26px 24px 28px;text-align:center}
-.svb h2{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.1}
-.svb h2 em{color:var(--butter)}
-.svb p{font-size:17px;line-height:1.45;margin:8px auto 18px;max-width:30ch}
-.svb .btn{background:var(--butter);color:var(--navy)}
 /* The survey: one question on the screen at a time */
 .form.wizard{padding-top:18px;gap:24px;min-height:calc(100dvh - 240px)}
 .sv-top{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--grey)}
@@ -316,6 +310,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .sh .quick{display:flex;flex-direction:column;gap:22px}
 .sh .quick .opts button{min-height:54px;padding:10px 10px;font-size:15.5px}
 .sh .quick .opts button:last-child{grid-column:1/-1}
+.sh .quick .toSv{display:grid;gap:22px;text-align:center}.sh .quick .toSv .caps{color:var(--grey)}
 .sh .quick .word{margin-top:2px;min-height:30px}
 .tabs.off .ind{opacity:0}
 .form{padding:0 24px 44px;display:flex;flex-direction:column;gap:28px}
@@ -513,10 +508,6 @@ body.inst #view{padding-bottom:170px}
   .bar-r{gap:26px}
   .bar .ask span{display:inline}
   .bar .ask svg{width:26px;height:25px}
-  .svb{padding:26px 40px}
-  .svb>div{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1fr 300px;align-items:center;text-align:left;column-gap:40px}
-  .svb p{margin:6px 0 0;max-width:none}
-  .svb .btn{grid-column:2;grid-row:1/3}
   .form.wizard{padding-top:56px;min-height:560px}
   .wizard .stars{margin-left:-14px}
   #p-feedback .sv-q h1,.latepg .sv-q h1{font-size:46px}
@@ -1103,7 +1094,7 @@ function row(e, cls, extra){
     <span class="what"><h3>${esc(e.title)}</h3>${e.venue ? `<span class="caps">${esc(e.venue)}</span>` : ""}${extra||""}</span>${CHEV}</button></li>`;
 }
 /* Where the ship is on a day. Only what the team entered: nothing entered, nothing shown. With the exact point there are two
-   buttons, with an address or a link alone there is one. Uber opens with the ship as the destination. */
+   buttons, with words or a link alone there is one. Uber opens with the ship as the destination. */
 function shipHTML(d){
   if (!d || !(d.shipLink || d.shipAddr || d.shipAt)) return "";
   const to = d.shipAt || d.shipAddr, walk = to ? "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(to) : d.shipLink, at = d.shipAt ? d.shipAt.split(",") : null;
@@ -1200,10 +1191,9 @@ function fillDay(dir){
 function programShell(){
   const vis = visible();
   return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = dayAt(i) || {port: i < 0 ? "Before sailing" : "After sailing"}, rel = relDay(i);
-      return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>${surveyOpen() ? `
-    <section class="svb"><div><h2>How was your <em>cruise?</em></h2><p>${svFor === svKey() && svTouched() ? "You have already started. Go on where you stopped." : "Ten short questions, about two minutes."}</p><button class="btn" data-act="tab" data-t="feedback">${svFor === svKey() && svTouched() ? "Continue your review" : "Leave your review"}</button></div></section>` : ""}
+      return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><span class="credit" id="capC" data-keep></span><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
-    <section class="band"${R < 0 || surveyOpen() ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
+    <section class="band"${R < 0 ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="quick">Share feedback<small>Rate your experience in a few taps</small></button></section>
     <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
@@ -1228,7 +1218,7 @@ const paintStars = (box, v) => box.querySelectorAll("button").forEach((x, i) => 
 let quickOn = false, quickText = "";
 function quickSheet(){
   quickOn = true; track("tab", "feedback");
-  open("Quick feedback", `<div class="quick"><div><h2 id="dlgTitle">How are we <em>doing?</em></h2>${starRow("rate")}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
+  open("Quick feedback", `<div class="quick">${surveyOpen() ? `<div class="toSv"><button class="btn" data-act="nudgego">${svStarted() ? "Continue your review" : "Review your whole cruise"}</button><span class="caps">Or tell us about one thing</span></div>` : ""}<div><h2 id="dlgTitle">How are we <em>doing?</em></h2>${starRow("rate")}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
     <div><span class="caps lg">What is it about?</span><div class="opts">${TOPICS.map(t => `<button aria-pressed="${pick.topic === t}" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
     <div class="field"><label class="caps" for="fbText">Tell us more, if you like</label><textarea id="fbText" placeholder="Type here" aria-describedby="fbCount"></textarea><p class="count" id="fbCount" aria-live="polite"></p></div>
     <button class="btn" data-act="sendfb">Send feedback</button></div>`);
@@ -1259,6 +1249,7 @@ const svSave = () => { try { localStorage.setItem(svKey(), JSON.stringify(sv)); 
 const svLoad = () => { sv = freshSurvey(); svFor = svKey(); try { const v = JSON.parse(localStorage.getItem(svFor) || "null"); if (v && typeof v === "object" && v.a && typeof v.a === "object"){ sv = Object.assign(sv, v); sv.step = Math.min(Math.max(0, Math.round(+sv.step) || 0), ASK.length - 1); sv.notes = sv.notes || {}; } } catch(e){} };
 const svTouched = () => sv.step > 0 || Object.keys(sv.a).length > 0;
 const surveyOpen = () => inEnd() && !hasReviewed();
+const svStarted = () => { if (svFor !== svKey()) svLoad(); return svTouched(); };
 function svStepHTML(){
   const i = sv.step, s = ASK[i], v = s.k ? sv.a[s.k] || 0 : 0, last = i === ASK.length - 1;
   const top = `<div class="sv-top"><button class="caps sv-back" data-act="svback" ${i ? "" : "hidden"}>${CHEV}<span>Back</span></button><span class="caps">Question ${i + 1} of ${ASK.length}</span></div><div class="sv-bar" aria-hidden="true"><i style="width:${((i + 1) / ASK.length * 100).toFixed(0)}%"></i></div>`;
@@ -1609,7 +1600,7 @@ document.addEventListener("click", ev => {
   else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
   else if (a==="close"){ if (pulseOn) pulseBtn = true; close(); }
-  else if (a==="nudgego"){ close(); goTab("feedback", true); track("feedback", "review reminder used"); }
+  else if (a==="nudgego"){ quickOn = false; close(); goTab("feedback", true); track("feedback", "review reminder used"); }
   else if (a==="open") eventSheet(b.dataset.id);
   else if (a==="rate"){ pick.rating = +b.dataset.v; paintStars(b.parentElement, pick.rating); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
     b.parentElement.querySelectorAll("button.on svg").forEach((s,i) => pop(s, .5, i * 40)); }
@@ -1759,13 +1750,13 @@ dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; dlg
   setTimeout(showInstall, 1500); });
 setTimeout(maybePulse, 2600); setInterval(maybePulse, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybePulse, 900); });
-/* ---------- The review reminder. Every cruise, by itself: from 6:00 PM two days before the last day, a phone that has not
-   left a review in these last days is asked to leave one. Once a day at most: that evening, the day before the last, and
-   the last morning. A rating sent earlier in the cruise does not count: that was about a moment, this is about the whole
+/* ---------- The review reminder. Every cruise, by itself: from two days before the last day, a phone that has not
+   left a review in these last days is asked to leave one, as a sheet that comes up when the app is opened. There is no
+   banner on the program page. Once a day at most: that day, the day before the last, and the last morning. A rating sent earlier in the cruise does not count: that was about a moment, this is about the whole
    cruise. A phone that sends a rating in these days is never asked again. Like the mid-cruise question it closes only
    with its Close button, waits while another sheet is open or the guest is typing, and comes instead of the "get the app"
    bar. Not on team devices, the demo link or the welcome page. TC_REVIEWNUDGE=off on the server switches it off. ---------- */
-const NUDGE_FROM = 18 * 60, NUDGE_MAX = 3;
+const NUDGE_FROM = 0, NUDGE_MAX = 3;      /* from the first look at the app on these days */
 /* The end of the cruise starts two days before the last day (a cruise that ends on the 12th: the 10th and the 11th, and the
    last morning). On a short cruise it starts on the day before the last. From that day the Feedback page asks about the
    cruise as a whole: the survey, with one button above the program until it is sent (surveyOpen). */
@@ -1791,7 +1782,7 @@ function maybeNudge(){
   const st = nudgeState(), last = rawIdx() === program.days.length - 1;
   nudgeSet({n:st.n + 1, at:Date.now(), d:rawIdx()}); hideInstall(true); nudgeOn = true; dlg.classList.add("fixed"); track("feedback", "review reminder shown");
   open("Before you go", `<div><h2 id="dlgTitle">How was your <em>cruise?</em></h2><p class="lede">${last ? "Today is your last day with us." : rawIdx() === program.days.length - 2 ? "Tomorrow is your last day with us." : "Your cruise is coming to an end."} Please take a minute to leave a review. It helps us a lot, and you choose whether it carries your name.</p></div>
-    <button class="btn" data-act="nudgego">Leave a review</button><p class="hint">Already left one? Thank you. You can close this.</p>`);
+    <button class="btn" data-act="nudgego">${svStarted() ? "Continue your review" : "Leave a review"}</button><p class="hint">Already left one? Thank you. You can close this.</p>`);
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
 }
 dlg.addEventListener("close", () => { if (!nudgeOn) return; nudgeOn = false; dlg.classList.remove("fixed"); setTimeout(showInstall, 1500); });

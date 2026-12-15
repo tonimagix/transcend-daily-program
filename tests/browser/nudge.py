@@ -1,4 +1,4 @@
-"""The review reminder: from 6:00 PM two days before the last day, a phone that has not left a review in these last days
+"""The review reminder: from two days before the last day, when the app is opened, a phone that has not left a review in these last days
 is asked to leave one ("How was your cruise?", one button to the review page). Once a day at most: that evening, the day
 before the last, and the last morning. A rating sent in these days ends it for good; a rating from earlier in the cruise
 or a "would you recommend" answer does not. It closes only with its Close button. In these days the review page asks
@@ -38,11 +38,9 @@ with sync_playwright() as p:
     store = lambda pairs: "try { " + " ".join(f"localStorage.setItem('{k}', '{v}');" for k, v in pairs) + " } catch(e){}"
     ok("the server lets the reminder through (no switch set)", "nudge" not in get("/api/program"))
 
-    # ---------- two days before the last day, from 6:00 PM ----------
+    # ---------- two days before the last day ----------
     c, pg = page(at=FIRST_EARLY)
-    ok("5:30 PM two days before the last day: not yet", never(pg) and state(pg) is None)
-    pg.clock.fast_forward(31 * 60000); pg.wait_for_timeout(300); pg.clock.fast_forward(61000)
-    ok("6:00 PM: it comes by itself at the next look, without opening the app again", until(pg, ASKED, 3000), pg.evaluate(SHEET)[:120])
+    ok("two days before the last day, in the afternoon: it comes by itself", comes(pg) and until(pg, ASKED, 3000), pg.evaluate(SHEET)[:120])
     pg.wait_for_timeout(500); t = pg.evaluate(SHEET)
     ok("...and it says the cruise is coming to an end", "Your cruise is coming to an end. Please take a minute to leave a review." in t, t)
     c.close()
@@ -106,9 +104,10 @@ with sync_playwright() as p:
     c.close()
 
     # ---------- the days it does not show ----------
-    for at, name in (("2026-12-09T18:05:00Z", "three days before the last day, in the evening"), ("2026-12-08T17:05:00Z", "the middle of the cruise"), ("2026-12-10T10:00:00Z", "the morning two days before the last day")):
+    for at, name in (("2026-12-09T18:05:00Z", "three days before the last day, in the evening"), ("2026-12-08T17:05:00Z", "the middle of the cruise")):
         c, pg = page(at=at); ok(f"{name}: no reminder", never(pg)); c.close()
     c, pg = page(at="2026-12-11T10:00:00Z"); ok("the morning of the day before the last: it asks", comes(pg)); c.close()
+    c, pg = page(at="2026-12-10T08:05:00Z"); ok("the morning two days before the last day: it asks", comes(pg)); c.close()
     # quick feedback, also in the last days, is about a moment: it is not the review of the cruise
     c, pg = page(at="2026-12-11T10:00:00Z"); pg.tap("#askBtn"); pg.wait_for_timeout(700)
     pg.tap("#dlg .stars button:nth-child(4)"); pg.tap('#dlg .opts button >> nth=1'); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
@@ -123,7 +122,7 @@ with sync_playwright() as p:
     off = lambda route: route.fulfill(json={**route.fetch().json(), "nudge": 0})
     c, pg = page(routes=[("**/api/program", off)]); ok("the server can switch it off for every phone at once", never(pg) and state(pg) is None); c.close()
     c, pg = page(routes=[("**/api/program", lambda route: route.abort())]); ok("no connection to the ship's server: it waits", never(pg)); c.close()
-    c, pg = page(); pg.tap(".svb .btn"); pg.wait_for_timeout(600); pg.clock.fast_forward(4000); pg.wait_for_timeout(600)
+    c, pg = page(); pg.evaluate("goTab('feedback', true)"); pg.wait_for_timeout(600); pg.clock.fast_forward(4000); pg.wait_for_timeout(600)
     ok("a guest already on the review page is not interrupted", not pg.evaluate(ASKED)); c.close()
     c, pg = page(); pg.tap("#dayBody .row"); pg.wait_for_timeout(800); held = pg.evaluate(SHEET); pg.clock.fast_forward(4000); pg.wait_for_timeout(500)
     ok("a sheet the guest opened stays: the reminder waits", pg.evaluate("document.getElementById('dlg').open") and not pg.evaluate(ASKED) and pg.evaluate(SHEET) == held)

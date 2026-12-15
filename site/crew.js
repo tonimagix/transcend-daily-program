@@ -188,14 +188,14 @@ function programHTML(){
         <button class="cw-add" data-c="addev"><span>Add an event</span><b>+</b></button></div>
     </div>`;
 }
-/* ---------- Where the ship is. A map link, an address, or both. The server finds the point on the map (server/place.mjs), the
+/* ---------- Where the ship is. A map link, the place in the team's own words (a pier, a landmark, a street), or both. Words the map does not know go to the AI, which names the place for the map and never gives a point itself. The server finds the point on the map (server/place.mjs), the
    team checks it, and guests get Walk to the ship and Get an Uber on that day. Both fields empty: guests see nothing. ---------- */
 function shipEdHTML(d){
   const has = d.shipLink || d.shipAddr, q = d.shipAt || d.shipAddr, busy = S.shipBusy === d;
-  const say = !has ? "Leave both empty and guests see nothing." : busy ? "Looking for it on the map." : d.shipAt ? "Found on the map. Please check the pin. Guests get Walk to the ship and Get an Uber." : d.shipAsked ? "The exact point was not found. Guests get the map button, but no Uber. Try the full address with the city, or a Google Maps link." : "Press Find it, so guests also get the Uber button.";
+  const say = !has ? "Paste a map link, or say where the ship is in your own words. Leave both empty and guests see nothing." : busy ? "Looking for it on the map." : d.shipAt ? (d.shipNear ? `Found on the map, near ${esc(d.shipNear)}. Please check the pin. Guests get Walk to the ship and Get an Uber.` : "Found on the map. Please check the pin. Guests get Walk to the ship and Get an Uber.") : d.shipAsked ? "The exact point was not found. Guests still read your words and get the map button, but no Uber. For the exact point, paste a Google Maps link." : "Press Find it, so guests also get the Uber button.";
   return `<div class="cw-ship"><span class="caps">Where the ship is</span><p class="cw-hint">${say}</p>
     <label class="caps lb" for="shipLink">Map link</label><input class="in" id="shipLink" type="url" inputmode="url" data-df="shipLink" maxlength="600" placeholder="Paste a Google Maps link" value="${esc(d.shipLink || "")}">
-    <label class="caps lb" for="shipAddr">Address</label><input class="in" id="shipAddr" data-df="shipAddr" maxlength="160" placeholder="Street and number, city" value="${esc(d.shipAddr || "")}">
+    <label class="caps lb" for="shipAddr">Where it is, as guests read it</label><input class="in" id="shipAddr" data-df="shipAddr" maxlength="160" placeholder="Pier, landmark or street, in your own words" value="${esc(d.shipAddr || "")}">
     <div class="acts"><button class="cw-btn" data-c="shipfind" ${busy || !has ? "disabled" : ""}>${busy ? "One moment" : "Find it"}</button>${has && !busy ? (q || d.shipLink ? `<a class="cw-link" href="${esc(q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : d.shipLink)}" target="_blank" rel="noopener">Check it on the map</a>` : "") + `<button class="cw-link red" data-c="shiprm">Remove</button>` : ""}</div></div>`;
 }
 async function shipFind(){
@@ -204,7 +204,7 @@ async function shipFind(){
   if (!LIVE()){ toast("This works on the live site."); return; }
   S.shipBusy = d; renderMain();
   try { const r = await TC.api("POST", "place", {shipLink:link, shipAddr:addr, port:str(d.port, 60)}); if (d.shipLink !== link && (d.shipLink || "") !== link || (d.shipAddr || "") !== addr) return;      /* changed while waiting */
-    if (r.at) d.shipAt = r.at; else delete d.shipAt; if (!addr && r.name) d.shipAddr = r.name; d.shipAsked = true; changed(false); toast(r.at ? "Found. Please check the pin on the map." : "The exact point was not found."); }
+    if (r.at) d.shipAt = r.at; else delete d.shipAt; if (r.near && r.at) d.shipNear = r.near; else delete d.shipNear; if (!addr && r.name) d.shipAddr = r.name; d.shipAsked = true; changed(false); toast(r.at ? "Found. Please check the pin on the map." : "The exact point was not found."); }
   catch(e){ if (e.status === 401) return signedOut(); toast(e.message); }
   finally { S.shipBusy = null; renderMain(); }
 }
@@ -1034,7 +1034,7 @@ function changes(a, b){
     for (const [k, lab] of [["arrive","arrival"],["aboard","all aboard"],["depart","departure"]]) if ((x[k]||"") !== (y[k]||"")) out.push(`${P}: ${lab} ${x[k] ? fmt(x[k]) : "empty"} is now ${y[k] ? fmt(y[k]) : "empty"}`);
     if ((x.note||"") !== (y.note||"") || (x.by||"") !== (y.by||"")) out.push(`${P}: day note changed`);
     if ((x.img||"") !== (y.img||"")) out.push(`${P}: photo changed`);
-    if ((x.shipLink||"") !== (y.shipLink||"") || (x.shipAddr||"") !== (y.shipAddr||"") || (x.shipAt||"") !== (y.shipAt||"")) out.push(`${P}: ${y.shipLink || y.shipAddr ? "the location of the ship is " + (y.shipAddr || "a map link") : "the location of the ship is removed"}`);
+    if ((x.shipLink||"") !== (y.shipLink||"") || (x.shipAddr||"") !== (y.shipAddr||"") || (x.shipAt||"") !== (y.shipAt||"")) out.push(`${P}: ${y.shipLink || y.shipAddr ? "the ship is at " + (y.shipAddr || "a map link") : "the location of the ship is removed"}`);
     const xm = new Map(x.events.map(e => [e.id, e])), ym = new Map(y.events.map(e => [e.id, e]));
     for (const e of y.events){ const o = xm.get(e.id);
       if (!o){ out.push(`${P}: added ${e.title || "an event"}${e.t ? " at " + fmt(e.t) : ""}`); continue; }
@@ -1246,7 +1246,7 @@ function onClick(ev){
   else if (c === "rmday"){ if (!sure(b, "Click again to remove this day")) return; draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); }
   else if (c === "cityai"){ if (ownCity(draft.days[dsel]) && !S.cityBusy && !sure(b, LIVE() && S.ai ? "Click again to replace this page" : "Click again to replace the photos")) return; cityAI(); }
   else if (c === "shipfind") shipFind();
-  else if (c === "shiprm"){ if (!sure(b, "Click again to remove")) return; const d = draft.days[dsel]; delete d.shipLink; delete d.shipAddr; delete d.shipAt; delete d.shipAsked; changed(true); }
+  else if (c === "shiprm"){ if (!sure(b, "Click again to remove")) return; const d = draft.days[dsel]; delete d.shipLink; delete d.shipAddr; delete d.shipAt; delete d.shipAsked; delete d.shipNear; changed(true); }
   else if (c === "cityrm"){ if (!sure(b, "Click again to remove")) return; delete draft.days[dsel].city; S.cityRev++; changed(true); }
   else if (c === "cityshot"){ const own = ownCity(draft.days[dsel]); if (!own) return; const src = b.dataset.src, list = own.photos || (own.photos = []), k = list.findIndex(x => x.src === src);
     if (k >= 0) list.splice(k, 1); else { const f = S.cityFound && S.cityFound.list.find(x => x.src === src); if (!f) return; if (list.length >= 6){ toast("Six photos at most. Take one out first."); return; } list.push({src:f.src, by:f.by, lic:f.lic, page:f.page}); }
@@ -1328,7 +1328,7 @@ function onInput(ev){
      that was typed in goes back to what the draft says (after Discard, say) instead of keeping what was typed. */
   { const m = $("#cwMain"); if (m && m.contains(el)) m._h = null; }
   if (el.dataset.gl){ const g = GL.edit && GL.edit[+el.dataset.i]; if (g){ g[el.dataset.gl] = el.value; const tr = el.closest("tr"); if (tr) tr.classList.toggle("bad", !g.name.trim() || !/\d/.test(g.room)); } return; }
-  if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; if (/^ship/.test(el.dataset.df)){ delete d.shipAt; delete d.shipAsked; const f = $("[data-c=shipfind]"); if (f) f.disabled = !(d.shipLink || d.shipAddr); } changed(false); }
+  if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; if (/^ship/.test(el.dataset.df)){ delete d.shipAt; delete d.shipAsked; delete d.shipNear; const f = $("[data-c=shipfind]"); if (f) f.disabled = !(d.shipLink || d.shipAddr); } changed(false); }
   else if (el.dataset.cf){ const own = ownCity(draft.days[dsel]), k = el.dataset.cf; if (!own) return;
     if (k === "lead") own.lead = str(el.textContent, 300);
     else if (k === "know") own.know = el.value.split("\n").map(x => str(x, 320)).filter(Boolean).slice(0, 6);
