@@ -282,6 +282,11 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .signpg .err{text-align:left;margin:0 0 16px;min-height:0}
 .signpg .err:empty{display:none}
 .signpg .hint{margin-top:18px}
+.signpg .latecall{margin-top:40px;padding-top:28px;border-top:1px solid var(--line);text-align:center}
+.signpg .latecall p{font-size:17px;margin-bottom:14px}
+html[data-crew] #askBtn{display:none}
+.crewfoot{text-align:center;padding:0 24px 28px}.crewfoot button{background:none;border:0;font:inherit;font-size:13px;color:#6B6E73;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:44px}
+#dlg .crewlink.tm{display:block;margin:22px auto 0;background:none;border:0;font:inherit;font-size:15px;color:var(--grey);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
 .pickme{display:grid;gap:12px;margin:26px 0 12px}.pickme .btn+.btn{margin-top:0}
 .closedpg .btn.out{margin-top:26px}
 /* Before the cruise: the page a guest gets from the link of the cruise */
@@ -317,6 +322,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .foot{padding:30px 24px 34px;text-align:center;color:var(--grey);font-size:14px}
 .foot .caps{display:block;margin-bottom:6px}
 .crewlink{display:none}
+.foot .crewin{display:block;margin:14px auto 0;background:none;border:0;font:inherit;font-size:13px;color:#6B6E73;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:44px;padding:0 12px}
 /* Privacy and terms: a quiet line at the bottom of every page, and two plain pages behind it. */
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:2px 12px 26px}
 .legal button{min-height:44px;padding:0 9px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
@@ -555,6 +561,7 @@ body.inst #view{padding-bottom:170px}
   .foot{padding:36px 24px 40px;display:flex;justify-content:center;gap:28px;align-items:baseline}
   .foot .caps{display:inline;margin:0}
   .crewlink{display:inline;color:#6B6E73;font-size:13px;text-decoration:underline;text-underline-offset:4px}
+  .foot .crewin{display:inline;margin:0;min-height:0}
   .routewrap{max-width:1200px;margin:0 auto;padding:40px 40px 0}
   .routewrap .title{padding:24px 0 40px;text-align:center}
   .routewrap h1{font-size:60px}
@@ -592,7 +599,7 @@ body.inst #view{padding-bottom:170px}
 <div class="app" id="app">
   <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#00173D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#FAE9AC" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#FAE9AC"/></svg><span>Feedback</span></button></div></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
-    <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
+    <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer><p class="crewfoot" id="crewBtn" hidden><button data-act="crewin">Signed in as crew</button></p></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
     <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
   </nav>
@@ -787,14 +794,21 @@ async function pullWx(){
 }
 const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.got < 18 * 3600e3;
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
-let pulled = Promise.resolve(), pastOn = false, wordAsked = 0;      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
+let pulled = Promise.resolve(), pastOn = false, wordAsked = 0;
+async function crewWord(c){
+  const q = c ? "?c=" + encodeURIComponent(c) : "";
+  if (localStorage.getItem("tc-team") !== "1" && crewToken()){ const r = await fetch("/api/word" + q, {credentials:"omit", cache:"no-store", headers:{"x-tc":"1", "x-crew":crewToken()}}); if (r.status === 401){ localStorage.removeItem("tc-crew"); crewMark(); } return r.ok ? r.json() : null; }
+  return api("GET", "word" + q);
+}
+const crewMark = () => { document.documentElement.toggleAttribute("data-crew", crewOnly()); const b = document.getElementById("crewBtn"); if (b) b.hidden = !crewOnly(); };
+try { crewMark(); } catch(e){}      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
 async function pull(){
   try { let c = askFor(), r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0;
     if (c && !linked(r, c)){ if (pass && pass.sid === c){ pass = null; keepPass(); } r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0; }      /* nobody knows that cruise, or it is long over: the phone goes on as if the link had no cruise in it */ store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; store.nudge = r.nudge !== 0; seen(r.build);
     /* A team phone (hotel manager, reception) never has to sign in as a guest. Its key is for the cruise that was on when it last
        opened the workspace; after the swap it quietly asks for the key of the new cruise, once, and asks for the program again. */
     if (r.signin && teamDevice() && !AS && Date.now() - wordAsked > 60000){ wordAsked = Date.now();
-      try { const w = await api("GET", "word" + (c ? "?c=" + encodeURIComponent(c) : "")); if (w && w.word && w.word !== teamWord()){ localStorage.setItem("tc-word", w.word); r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0; } } catch(e){}
+      try { const w = await crewWord(c); if (w && w.word && w.word !== teamWord()){ localStorage.setItem("tc-word", w.word); r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0; } } catch(e){}
     }
     if (r.signin && !AS && !document.body.classList.contains("crewmode")){ if (pass && (!c || pass.sid === c)) pass = null;
       const was = signOn && closed && P.program.querySelector(".signpg"); signOn = true; signAsked = false; keepPass(); closed = true; barred = false; if (!was) refresh(); drain(); notify("sync"); return; }
@@ -816,7 +830,11 @@ function buzz(p){ try { if (navigator.vibrate) navigator.vibrate(p); else if (IO
    Guests whose browser asks not to be tracked are left out too. Counts are sent in small batches. ---------- */
 const TRK = []; let trkT = null;
 const deviceId = (() => { try { let d = localStorage.getItem("tc-device"); if (!d){ d = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("tc-device", d); } return d; } catch(e){ return "anon"; } })();
-const teamDevice = () => { try { return localStorage.getItem("tc-team") === "1"; } catch(e){ return false; } };
+const crewToken = () => { try { return localStorage.getItem("tc-crew") || ""; } catch(e){ return ""; } };
+/* A team device: a team member signed in to the workspace here, or a crew member signed in with the crew code. Neither is ever
+   asked for feedback, counted in the usage numbers, or tied to a cruise as a guest. */
+const teamDevice = () => { try { return localStorage.getItem("tc-team") === "1" || !!localStorage.getItem("tc-crew"); } catch(e){ return false; } };
+const crewOnly = () => !!crewToken() && (() => { try { return localStorage.getItem("tc-team") !== "1"; } catch(e){ return true; } })();
 function track(kind, name, ref){
   if (AS || closed || store.api !== true || teamDevice() || document.body.classList.contains("crewmode") || navigator.doNotTrack === "1" || navigator.globalPrivacyControl) return;      /* a shown moment is not real use: nothing is counted */
   const n = ship(); TRK.push({k:kind, n:String(name || ""), r:ref === undefined ? "" : String(ref), d:n.y + "-" + String(n.mo).padStart(2,"0") + "-" + String(n.d).padStart(2,"0"), h:n.h});
@@ -1200,7 +1218,7 @@ function programShell(){
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><span class="credit" id="capC" data-keep></span><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
     <section class="band"${R < 0 ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="quick">Share feedback<small>Rate your experience in a few taps</small></button></section>
-    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
+    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewin" data-act="crewin">Crew</button></div>`;
 }
 /* "Would you recommend us", 0 to 10. Asked once per phone and cruise: after a rating, or after the answer to the mid-cruise question. */
 const recoHTML = id => recoAsked() ? "" : `<div class="reco"${id ? ` id="${id}"` : ""}><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`;
@@ -1412,13 +1430,18 @@ function thanksHTML(m){
   lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
   return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would love to hear how your cruise was.</p><button class="btn" data-act="latefb">Leave a review</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">On another cruise? Sign in</button>` : ""}</div>`;
 }
+/* A phone that showed the cruise that just ended, and has not left its review: the sign in page of the next cruise still offers
+   the review of that cruise, for 48 hours. The phone cannot know whether its owner sailed on it or only had a look, so it asks. */
+function lateLine(){ const m = tied(); if (!m || !thanksOn() || m.late || shipText() > plusH(m.b, LATE_HOURS)) return "";
+  return `<div class="latecall"><p>Did your cruise end ${esc(dstrAt(m.b))}?</p><button class="btn out" data-act="latefb">Leave your review</button></div>`; }
+const dstrAt = t => { const [y, mo, d] = String(t).slice(0, 10).split("-").map(Number), x = new Date(y, mo - 1, d), s = ship(); return x.getFullYear() === s.y && x.getMonth() + 1 === s.mo && x.getDate() === s.d ? "today" : "on " + x.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}); };
 function signHTML(){
   if (signPick) return `<div class="signpg"><img src="img/mark.png" alt=""><h1>Who are <em>you?</em></h1><p class="lead">Please tap your name.</p><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div>`;
   return `<div class="signpg" data-keep><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p class="lead">Enter your stateroom number and any part of your name to open your daily program, your itinerary and more.</p>
     <div class="field"><label class="caps" for="siRoom">Stateroom number</label><input id="siRoom" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="204"></div>
     <div class="field"><label class="caps" for="siName">Your name</label><input id="siName" maxlength="120" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First or last name"></div>
-    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Open my program</button><p class="hint">You only do this once. It keeps the program for the guests of your cruise.</p></div>
-    <div class="foot"><span class="caps">Transcend Connect</span><button class="crewlink" data-act="crew">Team</button></div>`;
+    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Open my program</button><p class="hint">You only do this once. It keeps the program for the guests of your cruise.</p>${lateLine()}</div>
+    <div class="foot"><span class="caps">Transcend Connect</span><button class="crewin" data-act="crewin">Crew</button></div>`;
 }
 async function guestSign(pick){
   const n = $("#siName"), r = $("#siRoom"), say = m => { const e = $("#e-sign"); if (e) e.textContent = m; }; if (guestSign.busy) return;
@@ -1445,6 +1468,7 @@ function beforeHTML(m){
     <p class="opens">Your daily program opens here ${left <= 0 ? "today" : left === 1 ? "tomorrow" : "on " + day} at ${fmt(m.a.slice(11))}.</p></div></div>`;
 }
 function closedHTML(){
+  { const m = tied(); if (lateOn && m && thanksOn()) return thanksHTML(m); }      /* writing the review of the cruise that just ended */
   if ((signOn || signAsked) && !AS) return signHTML();
   { const m = soon(); if (m && m.before) return beforeHTML(m); }
   { const m = tied(); if (m && thanksOn()) return thanksHTML(m); }
@@ -1453,7 +1477,7 @@ function closedHTML(){
     line = `Your daily program opens ${same ? "today" : esc(day.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}))} at ${fmt(opensAt.slice(11))}.`; }
   /* The team signs in from here too: a cruise is prepared before it begins. */
   return `<div class="closedpg"><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p>${line}</p>${pastOn ? `<button class="btn out" data-act="signnew">Sailed with us? Sign in</button>` : ""}</div>
-    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
+    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewin" data-act="crewin">Crew</button></div>`;
 }
 function buildProgram(){
   if (closed){ R = NaN; if (lateOn && thanksOn() && P.program.querySelector(".latepg")) return;      /* a guest is writing a review: the page is left alone */
@@ -1508,6 +1532,25 @@ function eventSheet(id){
 }
 const PW = `<p class="hint">At least 8 characters. Something only you know.</p>`;
 const unveil = () => { if (!built) buildAll(); document.documentElement.classList.remove("boot-team"); };
+/* Crew sign in: the crew code from the Hotel Manager. Team members with an email and password sign in below it. */
+function crewSheet(){
+  if (crewOnly()) return open("Crew", `<div><h2 id="dlgTitle">Signed in as <em>crew</em></h2><p class="lede">This phone opens the daily program of every cruise and never asks for feedback.</p></div>
+    <button class="btn out" data-act="crewout">Sign out</button>`);
+  open("Crew", `<div><h2 id="dlgTitle">Crew <em>sign in</em></h2><p class="lede">Type the crew code from your Hotel Manager. This phone then opens every cruise and never asks for feedback.</p></div>
+    <div class="field"><label class="caps" for="cwCode">Crew code</label><input id="cwCode" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="text"></div>
+    <p class="err" id="e-crew" role="alert"></p><button class="btn" data-act="crewgo" id="cwGo">Sign in as crew</button>
+    <button class="crewlink tm" data-act="crew">Team member with an email and password</button>`);
+  const i = $("#cwCode"); if (i){ i.addEventListener("keydown", e => { if (e.key === "Enter") crewGo(); }); setTimeout(() => i.focus(), 300); }
+}
+async function crewGo(){
+  const i = $("#cwCode"), e = $("#e-crew"), b = $("#cwGo"), code = i ? i.value.trim() : ""; if (!code){ if (e) e.textContent = "Please type the crew code."; return; }
+  if (crewGo.busy) return; crewGo.busy = true; if (b){ b.disabled = true; b.textContent = "One moment"; }
+  try { const r = await api("POST", "crew", {code}); localStorage.setItem("tc-crew", r.crew); crewMark(); wordAsked = 0;
+    const w = await crewWord(askFor()); if (w && w.word) localStorage.setItem("tc-word", w.word);
+    signOn = signAsked = false; signPick = null; close(); await pull(); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0);
+  } catch(x){ if (e) e.textContent = x.status ? x.message : "There is no connection right now. Please try again in a moment."; }
+  finally { crewGo.busy = false; const c = $("#cwGo"); if (c){ c.disabled = false; c.textContent = "Sign in as crew"; } }
+}
 async function pinSheet(){
   /* "Who is signed in" is asked while the program is still loading, so the workspace opens without a detour. */
   if (CAN_API && store.api === false) pulled = pull();     /* the last try failed: the connection may be back by now */
@@ -1626,6 +1669,9 @@ document.addEventListener("click", ev => {
   else if (a==="later") hideInstall();
   else if (a==="instdone"){ setInstalled(); track("install", "done"); hideInstall(true); close(); }
   else if (a==="crew") pinSheet();
+  else if (a==="crewin") crewSheet();
+  else if (a==="crewgo") crewGo();
+  else if (a==="crewout"){ try { localStorage.removeItem("tc-crew"); if (localStorage.getItem("tc-team") !== "1") localStorage.removeItem("tc-word"); } catch(e){} crewMark(); close(); P.program._h = null; P.program.innerHTML = ""; pull().then(() => refresh()); }
   else if (a==="signin"){ const role = PINS[$("#pin").value.trim()]; if (role){ close(); enterCrew(role); } else fail("That PIN is not right. Please try again."); }
   else if (a==="login") login();
   else if (a==="setpass") setPassword();
@@ -1792,6 +1838,7 @@ function maybeNudge(){
 }
 dlg.addEventListener("close", () => { if (!nudgeOn) return; nudgeOn = false; dlg.classList.remove("fixed"); setTimeout(showInstall, 1500); });
 setTimeout(maybeNudge, 3400); setInterval(maybeNudge, 60000);
+crewMark();      /* the footer is on the page by now */
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybeNudge, 1700); });
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
 addEventListener("appinstalled", () => { track("install", "installed"); setInstalled(); hideInstall(true); });

@@ -12,7 +12,7 @@
 // the program comes from the shelf, ratings and usage counts wait on the shelf until the team opens the workspace.
 import { q, one } from "../../server/db.mjs";
 import * as A from "../../server/auth.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
 import * as G from "../../server/guests.mjs";
 import { findPlace as findPlace0 } from "../../server/place.mjs";
@@ -430,6 +430,19 @@ export default async (req, context) => {
     // A guest signs in: any part of the name and the stateroom number. All cruises with a guest list are looked at: the one that is
     // running first, then the ones that just ended, then the ones that are coming. So the app knows by itself which cruise a guest
     // belongs to, what it may show, and whether this guest has already left a review.
+    // A crew member signs in with the crew code: the phone then opens every cruise and is never asked for feedback.
+    if (path === "crew" && m === "POST") {
+      const b = await body(req), code = str(b.code, 40).trim().toLowerCase(); if (!code) return fail(400, "Please type the crew code.");
+      const mk = "miss/" + src, miss = (await bx.get(mk, { type: "json" })) || { n: 0, at: 0 }, fresh = clock() - miss.at < 600000; if (fresh && miss.n >= 150) return fail(429, "Too many tries from this network. Please ask your Hotel Manager.");
+      const c = await G.crewCode(bx); if (c && c.code && String(c.code).toLowerCase() === code) return json({ crew: await G.crewToken(bx, c.code) }, 200, { "cache-control": "no-store" });
+      await bx.setJSON(mk, fresh ? { n: miss.n + 1, at: miss.at } : { n: 1, at: clock() });
+      return fail(404, "That crew code is not right. Please ask your Hotel Manager for the code.");
+    }
+    if (path === "word" && m === "GET" && req.headers.get("x-crew")) {
+      if (!(await soft(() => G.crewOk(bx, str(req.headers.get("x-crew"), 40)), false))) return fail(401, "The crew code has changed. Please sign in as crew again.");
+      const want = slug(url.searchParams.get("c")), list = await soft(() => recent(bx), []), x = (want && list.find(y => y.sid === want)) || list.find(y => y.st === "running");
+      return json({ sid: x ? x.sid : "", word: x ? await soft(() => G.openWord(bx, x.sid), "") : "" }, 200, { "cache-control": "no-store" });
+    }
     if (path === "guest" && m === "POST") {
       const b = await body(req), name = str(b.name, 120), room = str(b.room, 20), pickId = str(b.pick, 20); if (!name || !room) return fail(400, "Please type your name and your stateroom number.");
       // A whole ship shares one address, so the limit is generous. It only stops a machine from trying names without end.
@@ -535,6 +548,14 @@ export default async (req, context) => {
     }
     if (me.mustChange) return fail(403, "Choose your own password first.", { mustChange: true });
     const can = (...roles) => roles.includes(me.role), editor = can("ship", "management", "admin"), isAdmin = me.role === "admin";
+    // The crew code: the ship team reads it to give it to the crew, management and admin set a new one.
+    if (path === "crewcode") {
+      if (m === "GET"){ if (!editor) return fail(403, "Your access level does not show the crew code."); return json((await G.crewCode(bx)) || { code: "" }, 200, { "cache-control": "no-store" }); }
+      if (m === "PUT"){ if (!can("management", "admin")) return fail(403, "Only management can change the crew code.");
+        const b = await body(req); let code = str(b.code, 20).trim(); if (code && !/^[a-z0-9-]{4,20}$/i.test(code)) return fail(400, "Use 4 to 20 letters or numbers.");
+        if (!code) code = String(100000 + (randomInt(900000)));
+        await log(me.name, "crew_code", ""); return json(await G.setCrewCode(bx, code, me.name)); }
+    }
     // The key that opens a cruise with a guest list on a team phone: the cruise asked for, or the one running now. Every team member gets it.
     if (path === "word" && m === "GET") {
       const want = slug(url.searchParams.get("c")), list = await soft(() => recent(bx), []), x = (want && list.find(y => y.sid === want)) || list.find(y => y.st === "running");

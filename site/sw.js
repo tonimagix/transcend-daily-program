@@ -1,5 +1,5 @@
 // Transcend Connect Daily Program: keeps the app opening on weak ship Wi-Fi.
-const CACHE = "tc-daily-v10";
+const CACHE = "tc-daily-v11";
 // What the first screen needs. These are saved together when the app is first opened. They are small, so this works on weak Wi-Fi too.
 const CORE = ["./", "index.html", "program.js", "ports.js", "legal.js", "manifest.json", "img/logo.png", "img/mark.png", "img/water.jpg", "img/icon-180.png", "img/icon-192.png",
   "fonts/montserrat-latin-400-normal.woff2", "fonts/montserrat-latin-500-normal.woff2", "fonts/montserrat-latin-600-normal.woff2",
