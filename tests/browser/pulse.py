@@ -133,7 +133,7 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
     ok("the back gesture or the Escape key does not close it", pg.evaluate(ASKED) and state(pg) is None and pg.posts == [])
     pg.tap("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(800)
-    ok("Close: nothing is sent, and the phone remembers", pg.posts == [] and state(pg) == '{"closed":2}' and not pg.evaluate("document.getElementById('dlg').open"), [sent(pg), state(pg)])
+    ok("Close: nothing is sent, and the phone remembers", pg.posts == [] and state(pg) == '{"closed":2,"day":4}' and not pg.evaluate("document.getElementById('dlg').open"), [sent(pg), state(pg)])
     pg.reload(); pg.wait_for_timeout(1300); ok("after Close the question does not come back", never(pg) and pg.posts == [])
     c.close()
     # every other sheet still closes with a swipe and a tap beside it, as before
@@ -143,6 +143,11 @@ with sync_playwright() as p:
     pg.mouse.move(x, y); pg.mouse.down(); [pg.mouse.move(x, y + k * 40) for k in range(1, 9)]; pg.mouse.up(); pg.wait_for_timeout(900)
     ok("other sheets: a swipe down still closes them", not pg.evaluate("document.getElementById('dlg').open"))
     c.close()
+    # closed without an answer: once more on the next day, not later than the rule allows
+    closed = "try { localStorage.setItem('%s', '{\"closed\":2,\"day\":%d}'); } catch(e){}"
+    c, pg = page(before=closed % (STATE, 4), at="2026-12-08T15:00:00Z"); ok("closed without an answer: not again on the same day", never(pg)); c.close()
+    c, pg = page(before=closed % (STATE, 4), at="2026-12-09T09:05:00Z"); ok("...but once more on the next day", comes(pg)); c.close()
+    c, pg = page(before=closed % (STATE, 4), at="2026-12-10T09:05:00Z"); ok("...and not any more when the survey of the last days has begun", never(pg)); c.close()
     # a browser that closes it on its own (Android back, twice, without a tap): not again in this visit, but on the next one
     c, pg = page(); comes(pg); pg.wait_for_timeout(600); pg.evaluate("document.getElementById('dlg').close()"); pg.wait_for_timeout(600)
     ok("closed by the browser, not by the guest: nothing is saved", state(pg) is None and pg.posts == [])
@@ -220,7 +225,7 @@ with sync_playwright() as p:
     blk = ap.evaluate("(() => { const b = document.querySelector('.rp-pulse'); if (!b) return null; const t = e => e.textContent.replace(/\\s+/g, ' ').trim(); return {facts: [...b.querySelectorAll('dl.facts > div')].map(d => [t(d.querySelector('dt')), t(d.querySelector('dd'))]), bars: [...b.querySelectorAll('.bl')].map(x => [t(x.querySelector('span')), t(x.querySelector('em'))]), text: t(b)}; })()")
     dist = {r: sum(1 for f in R if f["rating"] == r) for r in range(1, 6)}
     ok("KPIs: the question has its own block, with the average, the share of Yes or Very much, and how many answered", blk and blk["facts"] == [["Average answer", f"{one(avg)}of 5"], ["Yes or very much", f"{happy}%"], ["Answers", f"{n}of 53 guests"]], blk and blk["facts"])
-    ok("KPIs: it says what was asked, and on which day", blk and '"Are you enjoying your cruise?" Asked once on every guest phone on day 4, Würzburg.' in blk["text"], blk and blk["text"][:200])
+    ok("KPIs: it says what was asked, and on which day", blk and '"Are you enjoying your cruise?" Asked on every guest phone on day 4, Würzburg, and until day 5 on phones that have not answered.' in blk["text"], blk and blk["text"][:200])
     ok("KPIs: how guests answered, from Very much down to Not at all", blk and blk["bars"] == [[WORDS[r - 1], f"{dist[r]}{half(dist[r] / n * 100)}%"] for r in (5, 4, 3, 2, 1)], blk and blk["bars"])
     star = dict(ap.evaluate("[...document.querySelectorAll('.rp > dl.facts.five > div')].map(d => [d.querySelector('dt').childNodes[0].textContent.trim(), d.querySelector('dd').childNodes[0].textContent.trim()])"))
     ok("KPIs: the star numbers are the star ratings alone (3 ratings, 4.7, 100%)", (star.get("Ratings received"), star.get("Average rating"), star.get("Satisfaction")) == ("3", "4.7", "100%"), star)

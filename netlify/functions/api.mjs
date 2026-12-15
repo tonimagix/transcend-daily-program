@@ -14,6 +14,7 @@ import { q, one } from "../../server/db.mjs";
 import * as A from "../../server/auth.mjs";
 import { createHash } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
+import { findPlace } from "../../server/place.mjs";
 import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, builtin } from "../../server/cruises.mjs";
 import { weatherOf, CREDIT as WX_CREDIT } from "../../server/weather.mjs";
 import { assistRules, VIEW_ONLY, LIVE_NOTE } from "../../server/assist.mjs";
@@ -63,18 +64,21 @@ const CID = v => /^[a-zA-Z0-9-]{8,64}$/.test(String(v ?? ""));
 const oneTo5 = v => Number.isInteger(v) && v >= 1 && v <= 5;
 // The rows one waiting answer becomes. The survey: each area, the cruise overall with the comment, and the recommend answer.
 const rowsOf = f => { if (f.kind !== "survey") return [f];
-  const b = { ...f, grp: f.cid, text: "" }, out = AREAS.filter(a => oneTo5((f.answers || {})[a])).map(a => ({ ...b, topic: a, rating: f.answers[a], cid: f.cid + "-" + AREAS.indexOf(a) }));
-  out.push({ ...b, kind: "rating", topic: WHOLE, text: f.text });
+  const b = { ...f, grp: f.cid, text: "" }, out = AREAS.filter(a => oneTo5((f.answers || {})[a])).map(a => ({ ...b, topic: a, text: (f.notes || {})[a] || "", rating: f.answers[a], cid: f.cid + "-" + AREAS.indexOf(a) }));
+  out.push({ ...b, kind: "rating", topic: WHOLE, text: [f.text, (f.notes || {})[WHOLE]].filter(Boolean).join(" ") });
   if (Number.isInteger(f.recommend)) out.push({ ...b, kind: "recommend", topic: "", rating: f.recommend, cid: f.rid || f.cid + "-r" });
   return out; };
 const PULSE_TOPIC = "Mid-cruise question";
+// Where the ship is on a day: a map link, an address, and the point on the map. All of it may be empty: then guests see nothing.
+const shipOf = d => { const o = {}, link = str(d && d.shipLink, 600), addr = str(d && d.shipAddr, 160), at = String((d && d.shipAt) || "");
+  if (/^https:\/\/[^\s"'<>]+$/.test(link)) o.shipLink = link; if (addr) o.shipAddr = addr; if ((o.shipLink || addr) && /^-?\d{1,2}(\.\d{1,6})?,-?\d{1,3}(\.\d{1,6})?$/.test(at)) o.shipAt = at; return o; };
 // Only what the app understands is kept. Anything else in the request is dropped.
 function cleanProgram(p) {
   if (!p || !Array.isArray(p.days) || !p.days.length || p.days.length > 40) return null;
   const days = p.days.map(d => ({
     port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img),
     arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
-    note: str(d && d.note, 400), ...(str(d && d.by, 60) ? { by: str(d.by, 60) } : {}), ...cityOf(d),
+    note: str(d && d.note, 400), ...(str(d && d.by, 60) ? { by: str(d.by, 60) } : {}), ...cityOf(d), ...shipOf(d),
     events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({
       id: str(e && e.id, 40) || "e" + i, t: time(e && e.t), e: time(e && e.e), title: str(e && e.title, 120),
       venue: str(e && e.venue, 80), cat: CATS.includes(e && e.cat) ? e.cat : "ship", note: str(e && e.note, 300) })),
@@ -270,7 +274,20 @@ async function plan(bx) {
 }
 // What guests see right now, without waking the database. The database is asked only when the shelf has no copy yet,
 // or cannot be reached.
-async function current(bx) {
+// want: the cruise a phone asks for by name, because the guest opened the link of that cruise or signed in to it. The phone then
+// hears only about that cruise: before its start when and where it begins (never its program, unless the team opened it
+// early), while it runs its program, and after its end that it is over.
+async function current(bx, want = "") {
+  if (want) {
+    const x = withBuiltin((await plan(bx)).list).find(c => c.sid === want); if (!x || !x.a) return { ver: 0, sid: "", program: null, opens: "", c: "none" };
+    const now = shipNow(), copy = async () => { if (x.builtin) return { ver: 0, sid: x.sid, program: null, p: builtin() }; let c = null; try { c = await bx.get("sail/" + x.sid, { type: "json" }); } catch (e) { console.error("shelf read", e && e.message); }
+      if (!c || c.ver !== x.ver) { const row = await latestOf(x.sid); if (!row) return null; c = guestCopy(row); try { await bx.setJSON("sail/" + x.sid, c); } catch (e) { console.error("shelf write", e && e.message); } } return { ...c, p: c.program }; };
+    const c = await copy(); if (!c) return { ver: 0, sid: "", program: null, opens: "", c: "none" };
+    const { p, ...out } = c, d0 = p.days[0], facts = { sid: x.sid, a: x.a, b: x.b, n: p.days.length, port: str(p.days[p.days.length - 1].port, 60) };
+    if (now > x.b) return { ver: 0, sid: "", program: null, opens: "", c: "over", facts };
+    if (now < x.a && !x.early) return { ver: 0, sid: "", program: null, opens: x.a, c: "before", facts, before: { port: str(d0.port, 60), country: str(d0.country, 60), img: imgKey(d0.img), ...shipOf(d0) } };
+    return { ...out, opens: "", c: "on", facts };
+  }
   // opens: when the next cruise starts, as ship time. A phone on the welcome page shows it. A phone that shows a cruise
   // asks again at that minute, because a cruise that starts later takes over from the one that is running.
   const list = withBuiltin((await plan(bx)).list), pick = choose(list), opens = opensNext(list);
@@ -361,22 +378,29 @@ export default async (req, context) => {
     /* ---------- open to everyone ---------- */
     if (path === "program" && m === "GET") {
       // Guests' phones ask often. The answer comes from the shelf, so the database sleeps, and it is kept at the edge for 30 seconds on top.
-      const cur = await current(bx);
+      const want = slug(url.searchParams.get("c")), cur = await current(bx, want);
       // rule 2: a cruise shows only between its start and its end. A phone follows the answer only when it carries this number.
       // Setting TC_MIDCRUISE to "off" in Netlify stops the mid-cruise question on every phone, on every cruise, with no change to the code.
       const ask = String(process.env.TC_MIDCRUISE || "").trim().toLowerCase() === "off" ? { ask: 0 } : {};
       // TC_REVIEWNUDGE set to "off" stops the reminder to leave a review on the last evening, on every phone.
       const nudge = String(process.env.TC_REVIEWNUDGE || "").trim().toLowerCase() === "off" ? { nudge: 0 } : {};
-      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build, ...ask, ...nudge }, 200,
-        { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
+      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build, ...(want ? { c: cur.c, facts: cur.facts, before: cur.before } : {}), ...ask, ...nudge }, 200,
+        { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120", "netlify-vary": "query=c" });
+    }
+    // The home screen icon of a phone that opened the link of a cruise has to open that cruise again, also on an iPhone, where
+    // the icon starts with an empty memory. So the icon's address carries the cruise.
+    if (path === "manifest" && m === "GET") {
+      const c = slug(url.searchParams.get("c")), icon = n => ({ src: `/img/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any maskable" });
+      return new Response(JSON.stringify({ name: "Transcend Connect Daily Program", short_name: "Transcend", description: "Your daily program on board Transcend Connect", id: "/", start_url: "/?app=1" + (c ? "&c=" + c : ""), scope: "/", display: "standalone", orientation: "portrait", background_color: "#FAE9AC", theme_color: "#FAE9AC", icons: [icon(192), icon(512)] }),
+        { status: 200, headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=300", "netlify-vary": "query=c" } });
     }
     if (path === "weather" && m === "GET") {
       // The weather of the cruise guests see right now, from today on (server/weather.mjs). Like the program it comes from the
       // shelf and never wakes the database. The weather service is asked every three hours at most, and the answer is kept at
       // the edge for five minutes on top. Setting TC_WEATHER to "off" in Netlify takes the weather out of the app at once.
-      const quiet = { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=300, stale-while-revalidate=600" };
+      const quiet = { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=300, stale-while-revalidate=600", "netlify-vary": "query=c" };
       if (String(process.env.TC_WEATHER || "").trim().toLowerCase() === "off") return json({ sid: "", at: 0, days: {} }, 200, quiet);
-      const cur = await current(bx), p = cur.sid ? cur.program || builtin() : null;
+      const cur = await current(bx, slug(url.searchParams.get("c"))), p = cur.sid ? cur.program || builtin() : null;
       if (!p) return json({ sid: "", at: 0, days: {} }, 200, quiet);
       const w = await weatherOf(bx, cur.sid, p, clock(), shipNow().slice(0, 10));
       return json({ sid: cur.sid, at: w.at, days: w.days, credit: WX_CREDIT }, 200, quiet);
@@ -398,6 +422,7 @@ export default async (req, context) => {
         if (x && x.b && shipNow(wrote - LATE_HOURS * 3600e3) > x.b) return fail(410, "The review of this cruise is closed."); }
       const day = Math.round(+b.day), cid = CID(b.cid) ? String(b.cid) : "s-" + newId();
       const sv = kind !== "survey" ? {} : { answers: Object.fromEntries(AREAS.filter(a => oneTo5((b.answers || {})[a])).map(a => [a, b.answers[a]])),
+        notes: Object.fromEntries(AREAS.concat(WHOLE).filter(a => str((b.notes || {})[a], 2000)).map(a => [a, str(b.notes[a], 2000)])),
         recommend: Number.isInteger(b.recommend) && b.recommend >= 0 && b.recommend <= 10 ? b.recommend : null, rid: CID(b.rid) && b.rid !== cid ? String(b.rid) : "", guest: str(b.name, 80), room: str(b.name, 80) ? str(b.room, 12) : "" };
       const low = kind !== "recommend" && (rating <= 2 || Object.values(sv.answers || {}).some(v => v <= 2));
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
@@ -656,6 +681,12 @@ export default async (req, context) => {
       const rows = await q(`SELECT * FROM feedback WHERE sid = $1 AND created_at >= to_timestamp($2::float8 / 1000) ORDER BY created_at DESC LIMIT 3000`, [sid, since]);
       return json({ sid, since, feedback: rows.map(fbRow) });
     }
+    // The point on the map for a link or an address the team typed (server/place.mjs).
+    if (path === "place" && m === "POST") {
+      if (!editor) return fail(403, "Your access level cannot change the program.");
+      const b = await body(req), s = shipOf(b); if (!s.shipLink && !s.shipAddr) return fail(400, "Paste a map link that starts with https, or type an address.");
+      return json(await findPlace({ link: s.shipLink || "", address: s.shipAddr || "", port: str(b.port, 60) }));
+    }
     const fbId = /^feedback\/(\d{1,15})$/.exec(path);
     if (fbId && m === "PATCH") {
       if (!editor) return fail(403, "Your access level cannot change follow ups.");
@@ -837,7 +868,7 @@ function cleanDraft(p) {
     ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}), ...pulseOf(p),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), ...(Number.isFinite(+p.rev) ? { rev: +p.rev } : {}),
     days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
-      note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}), ...cityOf(d),
+      note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}), ...cityOf(d), ...shipOf(d),
       events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({ id: str(e && e.id, 40) || "e" + i, t: time(e && e.t), e: time(e && e.e), title: str(e && e.title, 120), venue: str(e && e.venue, 80), cat: CATS.includes(e && e.cat) ? e.cat : "ship", note: str(e && e.note, 300) })) })) };
 }
 

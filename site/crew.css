@@ -72,6 +72,8 @@
 .cw-rmday{margin-top:18px}
 /* The city page of a port: the AI button, the photos to choose from, the text to check */
 .cw-city{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.cw-ship .acts{margin-top:18px}
+.cw-ship input.in{width:100%;min-height:44px;border-bottom:1.5px solid var(--ink)}
 .cw-city .cw-hint{font-size:18px;padding:6px 0 12px}
 .cw-city .acts{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .cw-city .lb{display:block;color:var(--grey);margin:20px 0 8px}

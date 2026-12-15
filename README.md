@@ -94,6 +94,29 @@ A small "Preview" label says so, tap it to hide it. Nothing is counted in Insigh
 - On every other device only the moments listed under `demo` in the sailing file (`site/program.js`) work. Those are links to send to someone, to show the app in the middle of the sailing. The Magic sailing lists one: December 7 at 2:30 PM.
 - Guests who do not have such a link see the real day, as always.
 
+### The link of one cruise
+
+`/?c=<cruise>` is the link to send to guests before they are on board. The Share page of the workspace shows it for the open cruise,
+with its own QR code. The general address always shows the cruise that is running, so it is the wrong one to send the day before.
+
+- **Before the start:** "Your cruise starts tomorrow", the port, where the ship is and how to get there. Never the program (unless the
+  team opened the cruise early, then its eve with tomorrow's program). Also while another cruise is still running.
+- **From the start:** the daily program, on the same phone, by itself.
+- **The phone belongs to that cruise** from the moment the link is opened, and asks the server for it by name (`/api/program?c=`).
+- **The icon on the home screen** carries the cruise in its address (`/api/manifest?c=`), because on an iPhone the icon starts with
+  an empty memory.
+- A link nobody knows, or of a cruise that is long over: the app works as without it.
+
+### Where the ship is
+
+Every day can have a location: a map link, an address, or both (Program, Where the ship is). Find it looks for the exact point
+(`server/place.mjs`): in the link itself, behind a short Google Maps link, or for an address in OpenStreetMap's public search. The
+team checks the pin, then publishes.
+
+- Guests see the address with **Walk to the ship** (Google Maps, on foot) and **Get an Uber** (Uber with the ship as the destination),
+  on today, tomorrow and on the page before the cruise. Both fields empty: guests see nothing.
+- Without the exact point there is no Uber button, because Uber needs it. Nothing is ever guessed.
+
 ### The weather
 
 Every day from today on shows the weather of its port: the high and the low in Fahrenheit and Celsius, how it feels,
@@ -119,9 +142,11 @@ short line under each port in the itinerary, and on the city page.
 Once per cruise the app asks every guest one thing: "Are you enjoying your cruise?" Five faces, each with its word,
 from Not at all to Very much. One tap answers it.
 
-- **When.** On the middle day of the cruise: day 4 of 7 or 8, day 5 of 10. A phone that was not opened that day is
-  asked the day after. Never on the last day, and never on a cruise of fewer than four days.
-- **Once.** Each phone is asked once per cruise. After an answer or after its Close button it does not come back.
+- **When.** On the middle day of the cruise: day 4 of 7 or 8, day 5 of 10. A phone that has not answered is asked again on
+  the next days, once a day, longer on a longer cruise (`pulseEnd()`): until day 5 of 7 or 8, until day 7 of 10. It stops when the
+  survey of the last days begins, but there is always at least one more day. Never on the last day, and never on a cruise of
+  fewer than four days.
+- **Once.** After an answer it does not come back. Closed without an answer, it comes back on the next day.
 - **Only its Close button closes it.** A swipe, a tap beside it, the back gesture or the Escape key do nothing, so it
   is never closed by accident. If a browser still closes it on its own, it comes back on the next visit. It waits while another sheet is open or the guest is typing, and it comes instead of the "get the app"
   bar, never on top of it. It does not show on a team device, on the demo link or on the welcome page.
@@ -208,7 +233,9 @@ There is no Feedback button in the menu. Guests send feedback in three ways, and
    program and stays until the phone has sent its survey. A cruise that ends on the 12th: the 10th, the 11th and the last morning.
    On a short cruise it starts on the day before the last (`endFrom()`).
 
-The survey asks for stars on six areas (`AREAS`: Cleanliness, Food and dining, Service and crew, Stateroom, Entertainment,
+The survey is a wizard: one question on the screen at a time (`ASK` in `site/index.html`), with Back, Skip and "Question 3 of
+10". Three stars or more move on by themselves, one or two stars first open a line, "What could we have done better?". The
+answers stay on the phone until they are sent, so a guest can stop and go on later. It asks for stars on six areas (`AREAS`: Cleanliness, Food and dining, Service and crew, Stateroom, Entertainment,
 Excursions), the cruise overall, "would you recommend us" from 0 to 10, and one comment. The guest decides at the end: with my name,
 or anonymous. Only the overall stars and that decision are needed. One survey per phone. The same names stand in `site/index.html`
 and in `netlify/functions/api.mjs`; change them together.

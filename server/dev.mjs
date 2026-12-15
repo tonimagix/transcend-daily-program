@@ -38,6 +38,12 @@ setProvider(async (lat, lon, date) => {
     return { timestamp: `${y}-${pad(m)}-${pad(d)}T${pad(h)}:00:00+01:00`, temperature: Math.round((k.t[0] + (k.t[1] - k.t[0]) * warm) * 10) / 10, wind_speed: k.wind, wind_gust_speed: k.gust,
       cloud_cover: k.cloud, condition: c, precipitation: c === "dry" ? 0 : k.rain, precipitation_probability: c === "dry" ? Math.min(k.pop, 20) : k.pop, dew_point: k.dew ?? k.t[0] - 1 }; }) };
 });
+// The same for the map: the local copy cannot reach Google or OpenStreetMap. Short links and addresses with "Mainkai" are found, others are not.
+const { setFetch } = await import("./place.mjs");
+setFetch(async u => { u = String(u); const to = l => new Response(null, { status: 302, headers: { location: l } });
+  if (u.startsWith("https://maps.app.goo.gl/")) return u.includes("pin") ? to("https://www.google.com/maps/place/Mainkai+35,+Frankfurt/@50.10,8.60,17z/data=!3m1!4b1!4m6!3m5!1s0x0!8m2!3d50.1085!4d8.6825") : to("https://maps.google.com/?q=Mainkai+35,+60311+Frankfurt&ftid=0x0");
+  if (u.includes("nominatim")) return Response.json(/Mainkai/.test(decodeURIComponent(u)) ? [{ lat: "50.1084321", lon: "8.6823456" }] : []);
+  return new Response("", { status: 404 }); });
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const port = +process.env.PORT || 8765;
 // The same protection headers the live site sends, read from netlify.toml, so the tests run under the same rules.

@@ -119,7 +119,7 @@ async function save(d, title) {
 function together(lows, rows) {
   const out = [], seen = new Map();
   for (const f of lows) { if (!f.set) { out.push(f); continue; } const s = seen.get(f.set); if (s) { s.low.push(f); if (!f.handledAt) s.handledAt = null; continue; }
-    const g = { ...f, kind: "set", low: [f], text: (rows.find(x => x.set === f.set && x.kind === "rating") || {}).text || "" }; seen.set(f.set, g); out.push(g); }
+    const g = { ...f, kind: "set", low: [f], text: [...rows.filter(x => x.set === f.set && x.kind === "survey" && x.text).map(x => x.topic + ": " + x.text), (rows.find(x => x.set === f.set && x.kind === "rating") || {}).text].filter(Boolean).join(" ") }; seen.set(f.set, g); out.push(g); }
   return out;
 }
 /* ---------- Guest feedback: how the cruise was rated, every low rating and what was done, every comment ---------- */
@@ -156,7 +156,7 @@ export async function feedbackReport(meta, c, rows, all) {
   if (pul.length) {
     const pn = pul.length, pavg = pul.reduce((s, f) => s + f.rating, 0) / pn, ph = pul.filter(f => f.rating >= 4).length, pl = pul.filter(f => f.rating <= 2), words = WORDS;
     d.h2("Mid-cruise", "question");
-    d.gap(8); d.para(`"Are you enjoying your cruise?" was asked once on every phone in the middle of the cruise. ${pn} ${pn === 1 ? "guest" : "guests"} answered${c.guests ? ", of " + c.guests + " on board" : ""}. The average is ${pavg.toFixed(1)} of 5, and ${Math.round(ph / pn * 100)}% answered Yes or Very much.${pl.length ? ` ${pl.length} low ${pl.length === 1 ? "answer" : "answers"}, ${pl.filter(f => f.handledAt).length} handled.` : ""}`, { size: 9.5, lh: 14 });
+    d.gap(8); d.para(`"Are you enjoying your cruise?" was asked in the middle of the cruise. A phone that did not answer was asked again on the next days. ${pn} ${pn === 1 ? "guest" : "guests"} answered${c.guests ? ", of " + c.guests + " on board" : ""}. The average is ${pavg.toFixed(1)} of 5, and ${Math.round(ph / pn * 100)}% answered Yes or Very much.${pl.length ? ` ${pl.length} low ${pl.length === 1 ? "answer" : "answers"}, ${pl.filter(f => f.handledAt).length} handled.` : ""}`, { size: 9.5, lh: 14 });
     d.gap(4); const dist = [5, 4, 3, 2, 1].map(r => [r, pul.filter(f => f.rating === r).length]), mx = Math.max(1, ...dist.map(x => x[1])); dist.forEach(([r, k]) => d.bar(words[r], k, mx, String(k), Math.round(k / pn * 100) + "%"));
   }
   const at = ts => whenText(meta.local(ts));

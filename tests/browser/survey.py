@@ -45,35 +45,50 @@ with sync_playwright() as p:
             pg.tap("#dlg .btn[data-act=close]"); pg.wait_for_timeout(600); pg.tap("#askBtn"); pg.wait_for_timeout(700); ok("the next one starts empty", pg.locator("#dlg .stars .on").count() == 0 and pg.input_value("#fbText") == "")
         c.close()
 
-    # ---------- the last days ----------
-    for w in (360, 412):
+    # ---------- the last days: one question on the screen at a time ----------
+    Q = lambda pg: pg.inner_text("#svQ").replace("\n", " ")
+    N = lambda pg: pg.inner_text(".sv-top").upper()
+    def star(pg, v, wait=1300): pg.tap(f'#svBox .stars button[data-v="{v}"]'); pg.clock.fast_forward(900); pg.wait_for_timeout(wait - 600)
+    def on(pg): pg.tap("#svNext"); pg.wait_for_timeout(600)
+    for w in (320, 360, 412):
         c, pg = page(w=w, at=END); ok(f"{w}: last days, the survey button stands above the program", pg.evaluate("(() => { const s = document.querySelector('.svb').getBoundingClientRect(), d = document.querySelector('.dayGrid').getBoundingClientRect(); return s.height > 80 && s.bottom <= d.top + 1; })()"))
-        pg.tap(".svb .btn"); pg.wait_for_timeout(900); ok(f"{w}: the survey fits", pg.evaluate(WIDE) <= 0); pg.screenshot(path=SHOTS + f"sv_survey_{w}.png", full_page=True); c.close()
-    c, pg = page(at=END); pg.screenshot(path=SHOTS + "sv_lastdays.png")
-    ok("one invitation, not two", pg.locator(".band").is_hidden())
-    pg.tap(".svb .btn"); pg.wait_for_timeout(1200); t = pg.inner_text("#p-feedback")
-    ok("the six areas, overall, recommend, comment, name or anonymous", all(x in t for x in ["Cleanliness", "Food and dining", "Service and crew", "Stateroom", "Entertainment", "Excursions", "Your cruise overall", "recommend Transcend", "Anonymous", "With my name"]), t)
-    axe(pg, "#p-feedback", "the survey"); pg.screenshot(path=SHOTS + "sv_survey_top.png")
-    pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(500); ok("the overall stars are needed", pg.posts == [] and "overall" in pg.inner_text("#e-all"))
-    S = lambda q, v: pg.tap(f'.sv button[data-q="{q}"][data-v="{v}"]')
-    S("Cleanliness", 2); S("Food and dining", 5); S("Service and crew", 5); S("Stateroom", 1); S("Entertainment", 4); S("The whole cruise", 3)
-    pg.tap('[data-act=sreco][data-v="7"]'); pg.fill("#svText", "Our room was cold"); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(400)
-    ok("the guest has to choose: name or anonymous", pg.posts == [] and "anonymous" in pg.inner_text("#e-who")); 
-    pg.tap('[data-act=swho][data-v="1"]'); pg.wait_for_timeout(400); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(300); ok("with a name: the name is needed", pg.posts == [] and "type your name" in pg.inner_text("#e-who"))
-    pg.tap("#tabs [data-t=route]"); pg.wait_for_timeout(500); pg.tap("#tabs [data-t=program]"); pg.wait_for_timeout(500); pg.tap(".svb .btn"); pg.wait_for_timeout(500)
-    ok("a look at the itinerary in between loses nothing", pg.input_value("#svText") == "Our room was cold" and pg.locator(".sv .on").count() == 20)
-    pg.fill("#svName", "Example Guest"); pg.fill("#svRoom", "204"); pg.screenshot(path=SHOTS + "sv_survey_filled.png", full_page=True)
+        pg.tap(".svb .btn"); pg.wait_for_timeout(900); wide = []
+        for i in range(10):
+            wide.append(pg.evaluate(WIDE))
+            if i == 6: star(pg, 4)
+            elif i < 9: on(pg)
+        ok(f"{w}: every question fits", max(wide) <= 0, wide); c.close()
+    c, pg = page(at=END); pg.screenshot(path=SHOTS + "sv_lastdays.png"); ok("one invitation, not two", pg.locator(".band").is_hidden())
+    pg.tap(".svb .btn"); pg.wait_for_timeout(1000); ok("question 1 of 10, a full question about the cleanliness of the stateroom", "QUESTION 1 OF 10" in N(pg) and Q(pg) == "What do you think about the cleanliness of your stateroom?", [N(pg), Q(pg)]); ok("no way back from the first", pg.locator(".sv-back").is_hidden())
+    ok("the button fits on the first screen", pg.evaluate("document.querySelector('#svNext').getBoundingClientRect().bottom < document.querySelector('#tabs').getBoundingClientRect().top")); axe(pg, "#p-feedback", "a star question"); pg.screenshot(path=SHOTS + "w1.png")
+    star(pg, 2); ok("two stars: it waits and asks what we could have done better", "QUESTION 1 OF 10" in N(pg) and pg.locator("#svNoteBox").is_visible()); pg.fill("#svNote", "Dust under the bed"); pg.screenshot(path=SHOTS + "w2.png"); on(pg)
+    ok("then the comfort of the stateroom", "comfortable" in Q(pg) and "QUESTION 2" in N(pg)); star(pg, 1); on(pg)
+    ok("question 3: food and dining", "food and dining" in Q(pg)); star(pg, 5); ok("three stars or more: it moves on by itself", "service" in Q(pg) and "QUESTION 4" in N(pg), Q(pg)); star(pg, 5); star(pg, 4); ok("excursions", "excursions" in Q(pg))
+    pg.tap(".sv-back"); pg.wait_for_timeout(600); ok("back shows the answer that was given", "entertainment" in Q(pg) and pg.locator("#svBox .stars .on").count() == 4); on(pg)
+    ok("a question can be skipped", pg.inner_text("#svNext").upper() == "SKIP THIS QUESTION"); on(pg)
+    ok("the cruise overall cannot", "overall" in Q(pg)); on(pg); ok("...it says what is missing", "overall" in pg.inner_text("#e-sv")); star(pg, 3)
+    ok("recommend, 0 to 10", "recommend" in Q(pg)); pg.screenshot(path=SHOTS + "w3.png"); axe(pg, "#p-feedback", "the recommend question"); pg.tap('[data-act=sreco][data-v="7"]'); pg.clock.fast_forward(800); pg.wait_for_timeout(600)
+    ok("then one comment", "tell us" in Q(pg)); pg.fill("#svText", "Our room was cold"); pg.screenshot(path=SHOTS + "w4.png")
+    pg.tap("#tabs [data-t=program]"); pg.wait_for_timeout(600); pg.evaluate("refresh()"); ok("a look at the program: the button offers to go on", "CONTINUE YOUR REVIEW" in pg.inner_text(".svb").upper())
+    pg.reload(); pg.wait_for_timeout(1500); pg.tap(".svb .btn"); pg.wait_for_timeout(900); ok("the app closed and opened again: the guest goes on at the same question, nothing is lost", "tell us" in Q(pg) and pg.input_value("#svText") == "Our room was cold", Q(pg)); on(pg)
+    ok("last: with a name or anonymous", "QUESTION 10 OF 10" in N(pg) and "name" in Q(pg)); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(400); ok("the guest has to choose", pg.posts == [] and "anonymous" in pg.inner_text("#e-sv"))
+    pg.tap('[data-act=swho][data-v="1"]'); pg.wait_for_timeout(400); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(300); ok("with a name: the name is needed", pg.posts == [] and "type your name" in pg.inner_text("#e-sv"))
+    pg.fill("#svName", "Example Guest"); pg.fill("#svRoom", "204"); pg.screenshot(path=SHOTS + "w5.png"); axe(pg, "#p-feedback", "the last question")
     pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(1200); f = pg.posts[-1] if pg.posts else {}
-    ok("one message with every answer", len(pg.posts) == 1 and f["kind"] == "survey" and f["rating"] == 3 and f["answers"] == {"Cleanliness": 2, "Food and dining": 5, "Service and crew": 5, "Stateroom": 1, "Entertainment": 4} and f["recommend"] == 7 and f["name"] == "Example Guest" and f["room"] == "204" and f["sid"] == MAGIC, f)
-    ok("thank you", "Thank you" in pg.inner_text("#p-feedback")); pg.screenshot(path=SHOTS + "sv_thanks.png")
-    pg.tap("#p-feedback [data-t=program]"); pg.wait_for_timeout(700); ok("the button is gone, quick feedback stays", pg.locator(".svb").count() == 0 and pg.locator("#askBtn").is_visible() and pg.locator(".band").is_visible())
+    ok("one message with every answer", len(pg.posts) == 1 and f["kind"] == "survey" and f["rating"] == 3 and f["answers"] == {"Cleanliness": 2, "Food and dining": 5, "Service and crew": 5, "Stateroom": 1, "Entertainment": 4} and f["notes"] == {"Cleanliness": "Dust under the bed"} and f["recommend"] == 7 and f["text"] == "Our room was cold" and f["name"] == "Example Guest" and f["room"] == "204" and f["sid"] == MAGIC, f)
+    ok("thank you", "Thank you" in pg.inner_text("#p-feedback")); pg.tap("#p-feedback [data-t=program]"); pg.wait_for_timeout(700); ok("the button is gone, quick feedback stays", pg.locator(".svb").count() == 0 and pg.locator("#askBtn").is_visible() and pg.locator(".band").is_visible())
     pg.reload(); pg.wait_for_timeout(1400); ok("also after opening the app again: one survey per phone", pg.locator(".svb").count() == 0); c.close()
-    # anonymous, in a hurry
-    c, pg = page(at=END); pg.tap(".svb .btn"); pg.wait_for_timeout(800); pg.tap('.sv button[data-q="The whole cruise"][data-v="5"]'); pg.tap('[data-act=swho][data-v="1"]'); pg.fill("#svName", "Changed My Mind"); pg.tap('[data-act=swho][data-v="0"]'); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(900); f = pg.posts[-1] if pg.posts else {}
+    def quick(pg, reco=None):
+        pg.tap(".svb .btn"); pg.wait_for_timeout(800)
+        for _ in range(6): on(pg)
+        star(pg, 5)
+        if reco is None: on(pg)
+        else: pg.tap(f'[data-act=sreco][data-v="{reco}"]'); pg.clock.fast_forward(800); pg.wait_for_timeout(500)
+        on(pg)
+    c, pg = page(at=END); quick(pg); pg.tap('[data-act=swho][data-v="1"]'); pg.fill("#svName", "Changed My Mind"); pg.tap('[data-act=swho][data-v="0"]'); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(900); f = pg.posts[-1] if pg.posts else {}
     ok("anonymous: a name typed before is not sent", f.get("name") == "" and f.get("room") == "" and f.get("answers") == {} and f.get("recommend") is None and "Changed" not in json.dumps(f), f); c.close()
     # a guest who answered the recommend question mid cruise and again in the survey counts once, with the newer answer
-    c, pg = page(at=END, before=f"try {{ if (!localStorage.getItem('tc-daily-program-v6-reco-{MAGIC}')) localStorage.setItem('tc-daily-program-v6-reco-{MAGIC}', '{rid}'); }} catch(e){{}}"); pg.tap(".svb .btn"); pg.wait_for_timeout(700)
-    pg.tap('.sv button[data-q="The whole cruise"][data-v="5"]'); pg.tap('[data-act=sreco][data-v="10"]'); pg.tap('[data-act=swho][data-v="0"]'); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(900); ok("the survey names the earlier recommend answer", pg.posts[-1]["rid"] == rid, pg.posts[-1]); c.close()
+    c, pg = page(at=END, before=f"try {{ if (!localStorage.getItem('tc-daily-program-v6-reco-{MAGIC}')) localStorage.setItem('tc-daily-program-v6-reco-{MAGIC}', '{rid}'); }} catch(e){{}}"); quick(pg, 10); pg.tap('[data-act=swho][data-v="0"]'); pg.tap("[data-act=sendsv]"); pg.wait_for_timeout(900); ok("the survey names the earlier recommend answer", pg.posts[-1]["rid"] == rid, pg.posts[-1]); c.close()
 
     # ---------- a laptop ----------
     c, pg = page(w=1366, h=860, at=END, mobile=False); pg.screenshot(path=SHOTS + "sv_laptop.png"); ok("laptop: the bubble has its word beside it", "FEEDBACK" in pg.inner_text("#askBtn").upper())
@@ -89,7 +104,7 @@ with sync_playwright() as p:
     ok("the recommend answer of one phone is stored once, the newer one counts", [f["rating"] for f in rows if f["kind"] == "recommend"].count(8) == 0 and sorted(f["rating"] for f in rows if f["kind"] == "recommend") == [7, 10], [f for f in rows if f["kind"] == "recommend"])
     pg.goto(B + "/#crew"); pg.wait_for_selector("body.crewmode", timeout=9000); pg.wait_for_timeout(1200); pg.click("#cwNav [data-s=feedback]"); pg.wait_for_timeout(1200); t = pg.inner_text("#crew")
     ok("one guest with several low answers is one follow up", "KPI (1)" in pg.inner_text("#cwNav").replace("\n", " ") or "(1)" in pg.inner_text("#cwNav"), pg.inner_text("#cwNav"))
-    ok("the follow up names every low area, the comment and the guest", all(x in t for x in ["Our room was cold", "Example Guest, stateroom 204"]) and "CLEANLINESS 2 OF 5" in t.upper() and "STATEROOM 1 OF 5" in t.upper(), t[-1500:])
+    ok("the follow up names every low area, the comment and the guest", all(x in t for x in ["Our room was cold", "Cleanliness: Dust under the bed", "Example Guest, stateroom 204"]) and "CLEANLINESS 2 OF 5" in t.upper() and "STATEROOM 1 OF 5" in t.upper(), t[-1500:])
     ok("the survey has its own block", "End of cruise survey" in t and "What they rated" in t); pg.screenshot(path=SHOTS + "sv_kpi.png", full_page=True)
     pg.click("[data-c=fbdone]"); pg.wait_for_timeout(500); pg.fill("#fuNote", "New heater, spoke with the guest"); pg.click("[data-c=fbsave]"); pg.wait_for_timeout(900)
     ok("handled once, all of it is handled", "(1)" not in pg.inner_text("#cwNav") and pg.locator("[data-c=fbdone]").count() == 0, pg.inner_text("#cwNav"))

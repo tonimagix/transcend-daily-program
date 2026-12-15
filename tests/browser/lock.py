@@ -72,13 +72,13 @@ with sync_playwright() as p:
     # ---------- the review after the cruise ----------
     pg = open_(c, "2026-12-13T09:00:00+01:00"); before_magic, before_next = len(rows(MAGIC)), len(rows("c-next"))
     pg.tap("[data-act=latefb]"); pg.wait_for_timeout(800)
-    opts = pg.evaluate("[...document.querySelectorAll('.sv h3')].map(b => b.textContent.trim())")
-    ok("Leave a review: the survey, How was your cruise, six areas and the cruise overall", "How was your cruise?" in pg.inner_text("#p-program") and len(opts) == 7 and opts[-1] == "Your cruise overall" and pg.locator("#svText").count() == 1, opts)
+    opts = pg.evaluate("[...document.querySelectorAll('#svQ')].map(b => b.textContent.trim())")
+    ok("Leave a review: the survey opens with its first question", opts == ["What do you think about the cleanliness of your stateroom?"] and "QUESTION 1 OF 10" in pg.inner_text("#p-program").upper(), opts)
     ok("still nothing of the next cruise, and no tabs", (lambda s: s["tabs"] == "none" and NOT_NEXT(s) and s["wide"] <= 0)(pg.evaluate(STATE)))
-    pg.tap(".sv .all .stars button:nth-child(5)"); pg.tap("[data-act=swho][data-v='0']"); pg.fill("#svText", "A wonderful week. Thank you all."); pg.screenshot(path=SHOTS + "lock_review.png")
+    pg.evaluate("sv.step = 6; svSave(); svGo(6)"); pg.wait_for_timeout(500); pg.tap("#svBox .stars button:nth-child(5)"); pg.clock.fast_forward(1000); pg.wait_for_timeout(500); pg.tap("#svNext"); pg.wait_for_timeout(500); pg.fill("#svText", "A wonderful week. Thank you all."); pg.screenshot(path=SHOTS + "lock_review.png")
     for _ in range(2): pg.clock.fast_forward(95000); pg.wait_for_timeout(600)
-    ok("while the guest writes, the page is left alone: the stars and the words stay", pg.evaluate("document.querySelector('#svText').value") == "A wonderful week. Thank you all." and pg.locator(".stars button.on").count() == 5)
-    pg.tap('[data-act="sendsv"]'); pg.wait_for_timeout(1500); s = pg.evaluate(STATE)
+    ok("while the guest writes, the page is left alone: the stars and the words stay", pg.evaluate("document.querySelector('#svText').value") == "A wonderful week. Thank you all." and pg.evaluate("sv.a[WHOLE]") == 5)
+    pg.tap('#svNext'); pg.wait_for_timeout(500); pg.tap("[data-act=swho][data-v='0']"); pg.tap('[data-act="sendsv"]'); pg.wait_for_timeout(1500); s = pg.evaluate(STATE)
     f = pg.posts[0] if pg.posts else {}
     ok("Send: the review goes to the guest's own cruise, on its last day and port", len(pg.posts) == 1 and (f.get("sid"), f.get("day"), f.get("port"), f.get("rating"), f.get("kind"), f.get("text")) == (MAGIC, 8, "Nürnberg", 5, "survey", "A wonderful week. Thank you all."), pg.posts)
     ok("the team finds it under that cruise, and the next cruise has nothing", len(rows(MAGIC)) == before_magic + 1 and len(rows("c-next")) == before_next and rows(MAGIC)[0]["text"] == "A wonderful week. Thank you all.", [len(rows(MAGIC)), len(rows("c-next"))])
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     pg.close(); pg = open_(c, "2026-12-14T12:30:00+01:00"); s = pg.evaluate(STATE)
     ok("after 48 hours: Thank you for sailing with us, and that is all. No button, no link, no next cruise", thanks(s) and s["acts"] == [] and s["line"] == "" and NOT_NEXT(s) and not s["bar"] and "Team" not in s["text"], s)
     pg.screenshot(path=SHOTS + "lock_after.png"); pg.close()
-    pg = open_(c, "2026-12-14T11:50:00+01:00"); pg.tap("[data-act=latefb]"); pg.wait_for_timeout(600); pg.tap(".sv .all .stars button:nth-child(4)"); pg.tap("[data-act=swho][data-v='0']"); move(pg, "2026-12-14T12:05:00+01:00", 900); pg.tap('[data-act="sendsv"]'); pg.wait_for_timeout(1200); s = pg.evaluate(STATE)
+    pg = open_(c, "2026-12-14T11:50:00+01:00"); pg.tap("[data-act=latefb]"); pg.wait_for_timeout(600); pg.evaluate("sv.a[WHOLE] = 4; sv.step = 9; svSave(); svGo(9)"); pg.wait_for_timeout(500); pg.tap("[data-act=swho][data-v='0']"); move(pg, "2026-12-14T12:05:00+01:00", 900); pg.tap('[data-act="sendsv"]'); pg.wait_for_timeout(1200); s = pg.evaluate(STATE)
     ok("a review still open when the 48 hours end is not sent: the page goes back to thank you", pg.posts == [] and thanks(s) and s["acts"] == [], [pg.posts, s["acts"]]); c.close()
     # the server keeps the same rule
     server_at("2026-12-14T13:00:00+01:00"); post = lambda body: anon.post(B + "/api/feedback", headers=H, data=json.dumps(body)).status
@@ -154,7 +154,7 @@ with sync_playwright() as p:
         c = ctx(put([(MINE, MAGIC_MINE)]), w, h); pg = open_(c, "2026-12-12T13:00:00+01:00"); s = pg.evaluate(STATE)
         ok(f"{w} px wide: the thank you page fits", thanks(s) and s["wide"] <= 0 and s["acts"] == ["Leave a review"], s)
         pg.tap("[data-act=latefb]") if w < 1000 else pg.click("[data-act=latefb]"); pg.wait_for_timeout(700)
-        ok(f"{w} px wide: the review page fits", pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0 and pg.locator('[data-act="sendsv"]').count() == 1)
+        ok(f"{w} px wide: the review page fits", pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0 and pg.locator('#svNext').count() == 1)
         if w == 320: pg.screenshot(path=SHOTS + "lock_320.png", full_page=True)
         c.close()
     ok("no errors on any page", errs == [], errs[:5]); br.close()

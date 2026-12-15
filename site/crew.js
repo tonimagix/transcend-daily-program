@@ -180,12 +180,33 @@ function programHTML(){
         <div class="note pad"><p contenteditable="true" spellcheck="true" data-df="note" data-ph="Write a short note for this day">${esc(d.note)}</p><span class="caps" contenteditable="true" spellcheck="false" data-df="by" data-ph="Signed by (optional)">${esc(d.by||"")}</span></div>
         <dl class="cw-kv"><div><dt class="caps">Country</dt><dd contenteditable="true" spellcheck="false" data-df="country" data-ph="Country">${esc(d.country)}</dd></div>
           <div><dt class="caps">Photo</dt><dd><select class="in" data-df="img" aria-label="Photo"><option value="">Automatic${auto ? ", " + cap(auto) : TC.cityShot(d) ? ", first photo of the city page" : ", brand image"}</option>${IMGS.map(k => `<option value="${k}" ${cur===k?"selected":""}>${cap(k)}</option>`).join("")}<option value="none" ${cur==="none"?"selected":""}>Brand image</option></select></dd></div></dl>
+        ${shipEdHTML(d)}
         ${cityHTML(d)}
         <button class="cw-link red cw-rmday" data-c="rmday" ${N<2?"disabled":""}>Remove this day</button>
       </div>
       <div class="g-b cw-b">${live}${sched || `<p class="cw-hint">${LIVE() ? "Nothing on this day yet. Add the first event below." : "Nothing on this day yet. Add an event, or drop your program anywhere on this page."}</p>`}
         <button class="cw-add" data-c="addev"><span>Add an event</span><b>+</b></button></div>
     </div>`;
+}
+/* ---------- Where the ship is. A map link, an address, or both. The server finds the point on the map (server/place.mjs), the
+   team checks it, and guests get Walk to the ship and Get an Uber on that day. Both fields empty: guests see nothing. ---------- */
+function shipEdHTML(d){
+  const has = d.shipLink || d.shipAddr, q = d.shipAt || d.shipAddr, busy = S.shipBusy === d;
+  const say = !has ? "Leave both empty and guests see nothing." : busy ? "Looking for it on the map." : d.shipAt ? "Found on the map. Please check the pin. Guests get Walk to the ship and Get an Uber." : d.shipAsked ? "The exact point was not found. Guests get the map button, but no Uber. Try the full address with the city, or a Google Maps link." : "Press Find it, so guests also get the Uber button.";
+  return `<div class="cw-city cw-ship"><span class="caps">Where the ship is</span><p class="cw-hint">${say}</p>
+    <label class="caps lb" for="shipLink">Map link</label><input class="in" id="shipLink" type="url" inputmode="url" data-df="shipLink" maxlength="600" placeholder="Paste a Google Maps link" value="${esc(d.shipLink || "")}">
+    <label class="caps lb" for="shipAddr">Address</label><input class="in" id="shipAddr" data-df="shipAddr" maxlength="160" placeholder="Street and number, city" value="${esc(d.shipAddr || "")}">
+    <div class="acts"><button class="cw-btn" data-c="shipfind" ${busy || !has ? "disabled" : ""}>${busy ? "One moment" : "Find it"}</button>${has && !busy ? (q || d.shipLink ? `<a class="cw-link" href="${esc(q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : d.shipLink)}" target="_blank" rel="noopener">Check it on the map</a>` : "") + `<button class="cw-link red" data-c="shiprm">Remove</button>` : ""}</div></div>`;
+}
+async function shipFind(){
+  const d = draft.days[dsel], link = str(d.shipLink, 600), addr = str(d.shipAddr, 160); if (S.shipBusy || !(link || addr)) return;
+  if (link && !/^https:\/\//.test(link)){ toast("A map link starts with https. Copy it with Share in Google Maps."); return; }
+  if (!LIVE()){ toast("This works on the live site."); return; }
+  S.shipBusy = d; renderMain();
+  try { const r = await TC.api("POST", "place", {shipLink:link, shipAddr:addr, port:str(d.port, 60)}); if (d.shipLink !== link && (d.shipLink || "") !== link || (d.shipAddr || "") !== addr) return;      /* changed while waiting */
+    if (r.at) d.shipAt = r.at; else delete d.shipAt; if (!addr && r.name) d.shipAddr = r.name; d.shipAsked = true; changed(false); toast(r.at ? "Found. Please check the pin on the map." : "The exact point was not found."); }
+  catch(e){ if (e.status === 401) return signedOut(); toast(e.message); }
+  finally { S.shipBusy = null; renderMain(); }
 }
 /* ---------- The city page of a port. One button: photos are looked up in Wikimedia Commons, the free picture library behind
    Wikipedia, and the AI writes the text and chooses the photos that show the place. The team reads it, changes what it likes,
@@ -279,7 +300,7 @@ function settingsHTML(){
       <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. Guests see this cruise from this moment, and its numbers count from here. The standard is 12:00 PM.</small></div>
       <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div>
       <div class="field wide"><label class="caps" for="sfPulse">Mid-cruise question</label><select id="sfPulse" data-sf="pulse">${(() => { const n = draft.days.length, mid = n >= 4 ? Math.ceil(n / 2) : 0, cur = Number.isInteger(draft.pulse) ? draft.pulse : "";
-          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A phone that was not opened that day is asked the day after. The answers are on the ${FB()} page.</small></div></div>
+          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A guest who does not answer is asked again on the next days, longer on a longer cruise, and never on the last day. The answers are on the ${FB()} page.</small></div></div>
     ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
     <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change the draft of this cruise. Nothing reaches guests until you publish.</p>
@@ -359,7 +380,7 @@ function pulseHTML(pl, isDemo, bar){
   const dist = [0,0,0,0,0,0]; let sum = 0; for (const f of pl){ const r = Math.min(5, Math.max(1, Math.round(+f.rating || 0))); dist[r]++; sum += r; }
   const mx = Math.max(1, ...dist.slice(1)), when = day ? `day ${day}${days[day-1] && days[day-1].port ? ", " + esc(days[day-1].port) : ""}` : "";
   return `<div class="rp-cols rp-pulse"><section><h2 class="h2">Mid-cruise <em>question</em></h2>
-      <p class="cw-hint">"Are you enjoying your cruise?"${day ? ` Asked once on every guest phone on ${when}.` : ""}</p>
+      <p class="cw-hint">"Are you enjoying your cruise?"${day ? ` Asked on every guest phone on ${when}${TC.pulseEnd(P()) > day ? `, and until day ${TC.pulseEnd(P())} on phones that have not answered` : ""}.` : ""}</p>
       ${n ? `<dl class="facts"><div><dt class="caps">Average answer</dt><dd>${(sum / n).toFixed(1)}<small>of 5</small></dd></div><div><dt class="caps">Yes or very much</dt><dd>${Math.round((dist[4] + dist[5]) / n * 100)}%</dd></div><div><dt class="caps">Answers</dt><dd>${n}${g && fbDay === "all" ? `<small>of ${esc(g)} guests</small>` : ""}</dd></div></dl>` : `<p class="body">No answers yet.</p>`}</section>
     <section><h2 class="h2">How guests <em>answered</em></h2>${n ? [5,4,3,2,1].map(r => bar(PULSE_WORDS[r], dist[r], mx, `${dist[r]}<small>${Math.round(dist[r] / n * 100)}%</small>`, `${dist[r]} answered ${PULSE_WORDS[r]}`)).join("") : `<p class="cw-hint">The answers appear here the moment a guest taps a face.</p>`}</section></div>`;
 }
@@ -405,7 +426,7 @@ function kpiHTML(){
   const delta = fbDay === "all" && dn.length > 1 ? dAvg(dn.at(-1)) - dAvg(dn.at(-2)) : null;
   const trend = delta === null ? "" : Math.abs(delta) < .05 ? ` Day ${dn.at(-1)} is level with day ${dn.at(-2)}.` : ` Day ${dn.at(-1)} is ${delta > 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} on day ${dn.at(-2)}.`;
   const who = f => whoTxt(f) ? `<small class="who">${esc(whoTxt(f))}</small>` : "";
-  const head = f => f.kind === "set" ? `<span class="caps"><span><b>Survey</b>&nbsp; ${f.low.map(x => `${esc(x.topic === WHOLE ? "Overall" : x.topic)} ${Math.round(+x.rating)} of 5`).join(", ")}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}${who(f)}` : `<span class="caps"><span>${f.kind === "pulse" ? `<b>${Math.round(+f.rating)||0} of 5</b>` : `<b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>`}&nbsp; ${esc(f.kind === "pulse" ? "Mid-cruise question, " + (PULSE_WORDS[Math.round(+f.rating)] || "") : f.set ? "End of cruise survey" : f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}${who(f)}`;
+  const head = f => f.kind === "set" ? `<span class="caps"><span><b>Survey</b>&nbsp; ${f.low.map(x => `${esc(x.topic === WHOLE ? "Overall" : x.topic)} ${Math.round(+x.rating)} of 5`).join(", ")}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.low.filter(x => x.kind === "survey" && x.text).map(x => `<p>${esc(x.topic)}: ${esc(x.text)}</p>`).join("")}${f.text ? `<p>${esc(f.text)}</p>` : ""}${who(f)}` : `<span class="caps"><span>${f.kind === "pulse" ? `<b>${Math.round(+f.rating)||0} of 5</b>` : `<b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>`}&nbsp; ${esc(f.kind === "pulse" ? "Mid-cruise question, " + (PULSE_WORDS[Math.round(+f.rating)] || "") : f.set ? "End of cruise survey" + (f.kind === "survey" ? ", " + f.topic : "") : f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}${who(f)}`;
   /* what is waiting, in words: star ratings, answers to the mid-cruise question, or both */
   const lowWord = L => { const p = L.filter(f => f.kind === "pulse").length, one = L.length === 1; return !p ? (one ? "low rating" : "low ratings") : p === L.length ? (one ? "low answer" : "low answers") : "low ratings and answers"; };
   const q = f => `<div class="q">${head(f)}</div>`;
@@ -682,7 +703,7 @@ const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
 /* The same program with its fields always in the same order, so "is anything different" never trips over formatting. */
-const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", early:p.early === true, pulse:Number.isInteger(p.pulse) ? p.pulse : null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
+const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", early:p.early === true, pulse:Number.isInteger(p.pulse) ? p.pulse : null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", ship:[d.shipLink||"", d.shipAddr||"", d.shipAt||""], city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
   events:(d.events||[]).map(e => ({id:e.id, t:e.t||"", e:e.e||"", title:e.title||"", venue:e.venue||"", cat:e.cat||"ship", note:e.note||""}))}))});
 
 /* From when to when a cruise runs, as text that compares the way the moments do (the same rule as server/cruises.mjs). */
@@ -783,7 +804,7 @@ async function eoGo(b){
   /* What the team already made for a port stays with that port: its city page and its chosen photo. The note of a day stays when the day keeps its port. */
   const old = draft.days.map(x => clone(x)), keepWork = (day, i) => { const same = old.find(x => x.port && plainName(x.port) === plainName(day.port)), here = old[i] && plainName(old[i].port) === plainName(day.port) ? old[i] : null;
     if (same){ if (same.city) day.city = same.city; if (same.img) day.img = same.img; if (!day.country && same.country) day.country = same.country; }
-    if (here){ if (here.note) day.note = here.note; if (here.by) day.by = here.by; }
+    if (here){ if (here.note) day.note = here.note; if (here.by) day.by = here.by; for (const k of ["shipLink","shipAddr","shipAt"]) if (here[k]) day[k] = here[k]; }
     return day; };
   const one = async i => {
     const d = job.days[i], f = d.facts, L = `Day ${i + 1}`, date = start ? isoOf(TC.dateFor({start}, i)) : "", calls = (job.calls || []).filter(c => c.date === date), call = calls[0] || null, tabT = k => TCEO.timeOf(f[k]);
@@ -940,6 +961,7 @@ function changes(a, b){
     for (const [k, lab] of [["arrive","arrival"],["aboard","all aboard"],["depart","departure"]]) if ((x[k]||"") !== (y[k]||"")) out.push(`${P}: ${lab} ${x[k] ? fmt(x[k]) : "empty"} is now ${y[k] ? fmt(y[k]) : "empty"}`);
     if ((x.note||"") !== (y.note||"") || (x.by||"") !== (y.by||"")) out.push(`${P}: day note changed`);
     if ((x.img||"") !== (y.img||"")) out.push(`${P}: photo changed`);
+    if ((x.shipLink||"") !== (y.shipLink||"") || (x.shipAddr||"") !== (y.shipAddr||"") || (x.shipAt||"") !== (y.shipAt||"")) out.push(`${P}: ${y.shipLink || y.shipAddr ? "the location of the ship is " + (y.shipAddr || "a map link") : "the location of the ship is removed"}`);
     const xm = new Map(x.events.map(e => [e.id, e])), ym = new Map(y.events.map(e => [e.id, e]));
     for (const e of y.events){ const o = xm.get(e.id);
       if (!o){ out.push(`${P}: added ${e.title || "an event"}${e.t ? " at " + fmt(e.t) : ""}`); continue; }
@@ -1125,6 +1147,9 @@ function shareHTML(){
     <div class="share"><div class="card" id="shCard"><img src="img/logo.png" alt="Transcend"><div class="qr" id="shQr" data-keep role="img" aria-label="QR code that opens the app"></div><p class="t">Your daily program</p><p class="s">Point your phone camera at the code</p><p class="u">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</p></div>
       <div><div class="field"><label class="caps" for="shUrl">Guest link</label><input id="shUrl" readonly value="${esc(url)}"></div>
         <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(url)}" data-ok="Link copied.">Copy the link</button><button class="cw-btn out" data-c="printcard">Print the card</button><button class="cw-btn out" data-c="saveqr">Save the code as a picture</button></div>
+        ${(() => { const x = LIVE() && cruiseOf(S.cur); if (!x || x.kind === "draft" || !x.a) return ""; const u = url + "?c=" + encodeURIComponent(x.sid);
+          return `<h2 class="h2">Link for <em>this cruise</em></h2><p class="body"><b>${esc(cruiseLabel(x))}.</b> Send this one to guests before they come on board, also while another cruise is still running. It tells them when their cruise starts and where the ship is. From the start it opens their daily program.</p><div class="field"><label class="caps" for="shCruise">Cruise link</label><input id="shCruise" readonly value="${esc(u)}"></div>
+          <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(u)}" data-ok="Cruise link copied.">Copy the cruise link</button><button class="cw-btn out" data-c="saveqr" data-v="${esc(u)}">Save its code as a picture</button></div>`; })()}
         <h2 class="h2">Where to <em>put it</em></h2><p class="body">Print the card for reception, the staterooms and the daily program sheet. Put the link in the welcome message.</p>
         <h2 class="h2">Team <em>sign in</em></h2><p class="body">For the team only. Do not print this one.</p><div class="field"><label class="caps" for="shTeam">Team link</label><input id="shTeam" readonly value="${esc(team)}"></div>
         <div class="acts"><button class="cw-btn out" data-c="copy" data-v="${esc(team)}" data-ok="Team link copied.">Copy the team link</button></div></div></div></div>`;
@@ -1132,7 +1157,7 @@ function shareHTML(){
 let qrLoad = null;
 const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.min.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
 async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el || (el.dataset.url === appUrl() && el.firstChild)) return; const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); el.dataset.url = appUrl(); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
-async function saveQr(){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#00173D";
+async function saveQr(link){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(link || appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#00173D";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
     const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "transcend-app-code.png"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-app-code.png."); } catch(e){ toast("Saving pictures is blocked in this view."); } }
 
@@ -1147,6 +1172,8 @@ function onClick(ev){
   else if (c === "addday"){ if (!sure(b, "Click again", b.querySelector("span"))) return; draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
   else if (c === "rmday"){ if (!sure(b, "Click again to remove this day")) return; draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); }
   else if (c === "cityai"){ if (ownCity(draft.days[dsel]) && !S.cityBusy && !sure(b, LIVE() && S.ai ? "Click again to replace this page" : "Click again to replace the photos")) return; cityAI(); }
+  else if (c === "shipfind") shipFind();
+  else if (c === "shiprm"){ if (!sure(b, "Click again to remove")) return; const d = draft.days[dsel]; delete d.shipLink; delete d.shipAddr; delete d.shipAt; delete d.shipAsked; changed(true); }
   else if (c === "cityrm"){ if (!sure(b, "Click again to remove")) return; delete draft.days[dsel].city; S.cityRev++; changed(true); }
   else if (c === "cityshot"){ const own = ownCity(draft.days[dsel]); if (!own) return; const src = b.dataset.src, list = own.photos || (own.photos = []), k = list.findIndex(x => x.src === src);
     if (k >= 0) list.splice(k, 1); else { const f = S.cityFound && S.cityFound.list.find(x => x.src === src); if (!f) return; if (list.length >= 6){ toast("Six photos at most. Take one out first."); return; } list.push({src:f.src, by:f.by, lic:f.lic, page:f.page}); }
@@ -1164,7 +1191,7 @@ function onClick(ev){
   else if (c === "goto"){ TC.closeSheet(); if (b.dataset.s){ section = b.dataset.s; } else { section = "program"; dsel = +b.dataset.d || 0; } renderHead(); renderMain(null, true); }
   else if (c === "copy"){ try { navigator.clipboard.writeText(b.dataset.v).then(() => toast(b.dataset.ok || "Copied."), () => toast("Copying is blocked in this view.")); } catch(e){ toast("Copying is blocked in this view."); } }
   else if (c === "printcard"){ document.body.classList.add("printcard"); setTimeout(() => { window.print(); document.body.classList.remove("printcard"); }, 60); }
-  else if (c === "saveqr") saveQr();
+  else if (c === "saveqr") saveQr(b.dataset.v);
   else if (c === "uadd" || c === "ureset" || c === "uoff" || c === "uon") userAction(b, c);
   else if (c === "urolego") roleGo(b);
   else if (c === "opencruise") openCruise(b.dataset.sid);
@@ -1219,7 +1246,7 @@ function onInput(ev){
   /* Typing changes the page without drawing it again. The next drawing therefore compares field by field, so a field
      that was typed in goes back to what the draft says (after Discard, say) instead of keeping what was typed. */
   { const m = $("#cwMain"); if (m && m.contains(el)) m._h = null; }
-  if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; changed(false); }
+  if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; if (/^ship/.test(el.dataset.df)){ delete d.shipAt; delete d.shipAsked; const f = $("[data-c=shipfind]"); if (f) f.disabled = !(d.shipLink || d.shipAddr); } changed(false); }
   else if (el.dataset.cf){ const own = ownCity(draft.days[dsel]), k = el.dataset.cf; if (!own) return;
     if (k === "lead") own.lead = str(el.textContent, 300);
     else if (k === "know") own.know = el.value.split("\n").map(x => str(x, 320)).filter(Boolean).slice(0, 6);
@@ -1240,7 +1267,7 @@ function openSailing(file){
   const r = new FileReader();
   r.onload = () => { try { let t = String(r.result).replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "").replace(/^\s*window\.TC_PROGRAM\s*=\s*/, "").replace(/;\s*$/, ""); const p = JSON.parse(t);
       if (!p || !Array.isArray(p.days) || !p.days.length) throw 0;
-      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), ...(draft.early === true ? {early:true} : {}), ...(Number.isInteger(draft.pulse) ? {pulse:draft.pulse} : {}), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
+      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), ...(draft.early === true ? {early:true} : {}), ...(Number.isInteger(draft.pulse) ? {pulse:draft.pulse} : {}), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); for (const k of ["shipLink","shipAddr","shipAt"]) if (str(d[k])) x[k] = str(d[k], 600); return x; })};
       dsel = 0; section = "program"; changed(true, null, true); toast(`Cruise file opened in your draft: ${draft.days.length} days. Publish when it is right.`);
     } catch(e){ toast("That file is not a cruise file."); } };
   r.readAsText(file);

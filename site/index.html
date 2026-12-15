@@ -260,26 +260,44 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .btn.out{background:none;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}
 .btn.go{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:auto;max-width:100%;min-height:48px;padding:14px 20px 13px;margin-top:14px;font-size:12.5px}
 .btn.go .pin{width:13px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
+/* Where the ship is: the address and the two ways to get there */
+.shipbox{background:var(--mist);margin:26px 24px 0;padding:22px 20px 22px}
+.shipbox .caps{color:var(--grey)}
+.shipbox p{font-family:var(--display);font-size:23px;line-height:1.3;color:var(--ink);margin:8px 0 18px;text-wrap:balance}
+.shipbox .btn{display:flex;align-items:center;justify-content:center;gap:11px}
+.shipbox .btn svg{width:15px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.shipbox .btn .car{width:22px;height:18px}
+.note+.shipbox{margin-top:30px}
+#glance .shipbox{margin-bottom:30px}
+.offday .shipbox{margin:30px 0 0;text-align:left}
+.offday .shipbox p{font-style:normal}
+/* Before the cruise: the page a guest gets from the link of the cruise */
+.beforepg .photo{aspect-ratio:758/520}
+.beforepg .hello{font-size:18px;line-height:1.5;margin:0;max-width:34ch}
+.beforepg .opens{font-family:var(--display);font-style:italic;font-size:20px;line-height:1.4;color:var(--taupe-ink);padding:26px 24px 34px}
+@media (min-width:1000px){.dayGrid .shipbox{margin-left:0;margin-right:0}.beforepg{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;max-width:1200px;margin:0 auto;padding:60px 40px 70px;align-items:start}.beforepg .title{padding-top:0}.beforepg .title,.beforepg .pad,.beforepg .opens{padding-left:0;padding-right:0}.beforepg .shipbox{margin-left:0;margin-right:0}.beforepg h1{font-size:60px}}
 /* The last days: the one button that opens the survey, right above the program */
 .svb{background:var(--navy);color:#fff;padding:26px 24px 28px;text-align:center}
 .svb h2{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.1}
 .svb h2 em{color:var(--butter)}
 .svb p{font-size:17px;line-height:1.45;margin:8px auto 18px;max-width:30ch}
 .svb .btn{background:var(--butter);color:var(--navy)}
-/* The survey: one line per question, a hairline between them */
-.sv{border-top:1px solid var(--line)}
-.sv li{border-bottom:1px solid var(--line);padding:18px 0 12px}
-.sv .q1{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.sv h3{font-family:var(--display);font-weight:400;font-size:24px;line-height:1.2}
-.sv .w{font-family:var(--display);font-style:italic;font-size:19px;color:var(--taupe-ink);white-space:nowrap}
-.sv .stars{margin:4px -12px 0}
-.sv .stars button{height:56px}
-.sv .stars svg{width:min(42px,86%)}
-.sv li.all{border-bottom:0;padding-top:24px}
-.sv li.all h3{font-size:30px}
-.sv li.all .stars svg{width:min(50px,92%)}
+/* The survey: one question on the screen at a time */
+.form.wizard{padding-top:18px;gap:24px;min-height:calc(100dvh - 240px)}
+.sv-top{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--grey)}
+.sv-top>.caps:last-child{margin-left:auto}
+.sv-back{display:flex;align-items:center;gap:10px;min-height:44px;padding-right:14px;color:var(--navy)}
+.sv-back[hidden]{display:none}
+.sv-back .chev{transform:scaleX(-1);color:var(--navy);width:8px;height:14px}
+.sv-bar{height:3px;background:var(--line);margin-top:-14px}
+.sv-bar i{display:block;height:100%;background:var(--navy);transition:width .5s var(--spring)}
+.sv-q h1{font-size:clamp(33px,9.200vw,42px);line-height:1.12;margin-top:14px;outline:none}
+.sv-q .hint{font-size:17px;margin-top:12px}
+.wizard .stars{margin-top:0}
+.wizard .field textarea.tall{min-height:150px}
+.wizard .field[hidden]{display:none}
+.wizard .err.in{margin:0}.wizard .err.in:empty{display:none}
 .form .nps button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
-.form .ask2{font-family:var(--display);font-size:24px;line-height:1.25;margin-bottom:14px}
 .who{display:grid;gap:18px;margin-top:20px}
 .who[hidden]{display:none}
 .sh .quick{display:flex;flex-direction:column;gap:22px}
@@ -325,7 +343,8 @@ li:last-child>.stop{border-bottom:1px solid var(--line)}
 .thankspg .btn{margin-top:30px;width:100%;max-width:340px}
 .latepg{padding-bottom:40px}
 .closedpg p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-top:18px;max-width:17em;text-wrap:balance;font-variant-numeric:lining-nums}
-html.closed .tabs,html.closed .install{display:none}
+html.closed .tabs,html.closed:not(.before) .install{display:none}
+html.before .install{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .offday{padding:2px 24px 44px;display:flex;flex-direction:column;gap:12px}
 .offday p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:16px;font-variant-numeric:lining-nums}
 .offday .btn+.btn{margin-top:0}
@@ -485,7 +504,11 @@ body.inst #view{padding-bottom:170px}
   .svb>div{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1fr 300px;align-items:center;text-align:left;column-gap:40px}
   .svb p{margin:6px 0 0;max-width:none}
   .svb .btn{grid-column:2;grid-row:1/3}
-  .sv .stars{max-width:400px;margin-left:-18px}
+  .form.wizard{padding-top:56px;min-height:560px}
+  .wizard .stars{margin-left:-14px}
+  #p-feedback .sv-q h1,.latepg .sv-q h1{font-size:46px}
+  .wizard .btn{width:360px}
+  .latepg .form{max-width:640px;margin:0 auto}
   .form .nps{grid-template-columns:repeat(11,1fr)}
   .form .nps+.ends2{max-width:none}
   .tabs{top:0;bottom:auto;width:430px;height:76px;background:none;border:0;padding:0}
@@ -589,6 +612,7 @@ const TABS = ["program","route","feedback","health"], NAV = ["program","route","
 const IMGS = ["amsterdam","aschaffenburg","bamberg","basel","cochem","cologne","frankfurt","nurnberg","strasbourg","wertheim","wurzburg"];
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M1 1l7 7-7 7"/></svg>';
+const CAR = '<svg class="car" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 12V9.500l2.200-1L6.500 4h10l3 4.500 2.500 1V12M2 12h20v3H2zM5 15v2M19 15v2M4.500 8.500h15"/></svg>';
 const PIN = '<svg class="pin" viewBox="0 0 14 18" aria-hidden="true"><path d="M7 17s6-5.5 6-10A6 6 0 0 0 1 7c0 4.5 6 10 6 10z"/><circle cx="7" cy="7" r="2.1"/></svg>';
 const PINS = {"2026":"ship", "3030":"management", "4040":"executive"}, KEY = "tc-daily-program-v6";  /* prototype only: the live version uses personal logins */
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -731,7 +755,8 @@ function offer(p, sid, ver, opens){
     return;
   }
   if (hold){ hold = ""; keepHold(); }
-  const next = got || (FILE && sid === sidOf(FILE) ? FILE : null); if (!next) return;       /* a cruise this phone was not given: it keeps what it has */
+  const next = got || (FILE && sid === sidOf(FILE) ? FILE : null); if (!next) return;
+  { const own = soon(); if (own && sidOf(next) !== own.sid) return; }      /* the guest has the link of a cruise that has not begun */       /* a cruise this phone was not given: it keeps what it has */
   { const m = tied(), now = shipText();
     if (m && sidOf(next) !== m.sid && (now >= m.b || laterThanMine(next))){      /* this phone belongs to an earlier cruise: the one on offer is not shown, not kept */
       if (now < m.b && !closed && sidOf(program) === m.sid) return;        /* its own cruise is still on screen and still running: it stays to its end */
@@ -750,7 +775,7 @@ async function pullWx(){
   if (!CAN_API || closed || document.body.classList.contains("crewmode")) return;
   if (WX && WX.sid === sidOf(program) && Date.now() - wxAsked < 20 * 60000) return;
   wxAsked = Date.now();
-  try { const r = await api("GET", "weather"); if (!r || !r.days || typeof r.days !== "object") return;
+  try { const c = askFor(), r = await api("GET", "weather" + (c ? "?c=" + c : "")); if (!r || !r.days || typeof r.days !== "object") return;
     const next = {sid:String(r.sid || ""), got:Date.now(), days:r.days, credit:String(r.credit || "")}, same = WX && JSON.stringify([WX.sid, WX.days, WX.credit]) === JSON.stringify([next.sid, next.days, next.credit]) && wxFresh();
     WX = next; try { localStorage.setItem(KEY + "-wx", JSON.stringify(WX)); } catch(e){}
     if (!same){ wxNew = built ? Date.now() : 0; refresh(); }
@@ -760,7 +785,8 @@ const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.go
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
 let pulled = Promise.resolve();
 async function pull(){
-  try { const r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; store.nudge = r.nudge !== 0; seen(r.build);
+  try { let c = askFor(), r = await api("GET", "program" + (c ? "?c=" + c : "")); if (typeof r.ver !== "number") throw 0;
+    if (c && !linked(r, c)){ r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; }      /* nobody knows that cruise, or it is long over: the phone goes on as if the link had no cruise in it */ store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; store.nudge = r.nudge !== 0; seen(r.build);
     /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
     if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
     if (!opened && !closed){ opened = true; track("open"); }
@@ -859,7 +885,7 @@ function pop(el, from, wait){ if (still || !el || !el.animate) return; try { el.
 const UNITS = {
   program:"#dayTitle, #glance > *, #dayBody > .ticker, #dayBody > .nowband, #dayBody > .h2, #dayBody > ol > li, #dayBody > .more, #dayBody > .empty, #dayBody > .offday > *, #p-program > .band",
   route:".routewrap > .title, .stops > li",
-  feedback:"#p-feedback > .title, .form > *, .done > :not(img)",
+  feedback:".form > *, .done > :not(img)",
   health:"#p-health > .title, .yhc > :not(.feat), .feat > li"};
 /* Coming onto a page. On the program the photo settles from slightly closer. */
 function entrance(wait){
@@ -952,12 +978,33 @@ const nextStart = list => { const now = shipText(); return known(list).map(x => 
    the next cruise. Team devices and the shown moment (?as=) are never tied. If the team replaces a running cruise by
    another one for the same days, the phone follows: only a cruise that starts on or after the last day of its own
    counts as a later cruise. ---------- */
+/* ---------- The link of one cruise (/?c=...). The team sends it to guests before they are on board. A phone that opens it belongs
+   to that cruise from that moment, also while another cruise is still running: before the start it shows when and where
+   the cruise begins ("Your cruise starts tomorrow", where the ship is, how to get there), from the start its daily program.
+   The phone then always asks the server for that cruise by name. The general address without ?c= works as before. ---------- */
+const LINK = (() => { try { const c = new URLSearchParams(location.search).get("c") || ""; return /^[a-z0-9-]{1,80}$/.test(c) ? c : ""; } catch(e){ return ""; } })();
+let linkOn = LINK;      /* emptied when the server does not know the cruise of the link */
 const LATE_HOURS = 48, TIE_DAYS = 30, MINE = KEY + "-mine";
 const plusH = (s, h) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16)) + h * 3600e3).toISOString().slice(0, 16);
 let mine = null, barred = false, lateOn = false;
 try { const m = JSON.parse(localStorage.getItem(MINE) || "null"); if (m && typeof m.sid === "string" && m.sid && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(m.b || "")) mine = m; } catch(e){}
 const keepMine = () => { try { if (mine) localStorage.setItem(MINE, JSON.stringify(mine)); else localStorage.removeItem(MINE); } catch(e){} };
-const guestPhone = () => !AS && !teamDevice();
+const guestPhone = () => !AS && (!teamDevice() || !!LINK);      /* a team member who opens the link of a cruise sees what its guests see */
+const askFor = () => { if (AS) return ""; if (linkOn) return linkOn; const m = tied(); return m && m.link ? m.sid : ""; };
+const waiting = () => !!linkOn && !(mine && mine.sid === linkOn);        /* the link was opened a moment ago and the server has not answered yet */
+const soon = () => { const m = tied(); return !!m && !!m.link && shipText() < m.a ? m : null; };
+/* The icon on the home screen has to open the same cruise. On an iPhone it starts with an empty memory, so its address carries the cruise. */
+function iconLink(){ const c = mine && mine.link && guestPhone() ? mine.sid : "", el = document.querySelector('link[rel="manifest"]'), to = c ? "/api/manifest?c=" + c : "manifest.json"; if (el && CAN_API && el.getAttribute("href") !== to) el.setAttribute("href", to); }
+/* The answer about the cruise this phone asked for by name. True: the rest of the answer is for this phone. */
+function linked(r, c){
+  const f = r.facts && typeof r.facts === "object" && r.facts.sid === c && WHEN.test(r.facts.a || "") && WHEN.test(r.facts.b || "") ? r.facts : null, own = mine && mine.sid === c;
+  if (!f || (r.c === "over" && !own && shipText() > plusH(f.b, LATE_HOURS))){ if (c === linkOn) linkOn = ""; else if (own){ mine = null; keepMine(); } iconLink(); return false; }
+  const next = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:own ? mine.late || 0 : 0, link:1, ...(r.before ? {before:r.before} : own && mine.before ? {before:mine.before} : {})};
+  const changed = JSON.stringify(next) !== JSON.stringify(mine); mine = next; if (changed) keepMine(); iconLink();
+  if (changed && closed) refresh();
+  return true;
+}
+
 const tied = () => { if (!mine || !guestPhone()) return null; if (shipText() >= plusH(mine.b, TIE_DAYS * 24)){ mine = null; keepMine(); return null; } return mine; };
 const mineOver = () => { const m = tied(); return !!m && shipText() >= m.b; };      /* from the minute it ends */
 const laterThanMine = p => { const m = tied(), s = span(p); return !!m && !!s.a && s.a.slice(0, 10) >= m.b.slice(0, 10); };
@@ -966,7 +1013,7 @@ const thanksOn = () => { const m = tied(); return !!m && (shipText() >= m.b || b
 function tie(p){
   if (!guestPhone() || !p || !Array.isArray(p.days) || !p.days.length) return;
   const s = span(p), sid = sidOf(p), now = shipText(), n = p.days.length; if (!s.a || now > s.b) return;      /* a demonstration has no dates. A cruise that is over ties nothing */
-  const m = tied(), facts = {sid, a:s.a, b:s.b, n, port:String((p.days[n - 1] || {}).port || ""), late:m && m.sid === sid ? m.late || 0 : 0};
+  const m = tied(), facts = {sid, a:s.a, b:s.b, n, port:String((p.days[n - 1] || {}).port || ""), late:m && m.sid === sid ? m.late || 0 : 0, ...(m && m.sid === sid && m.link ? {link:1, ...(m.before ? {before:m.before} : {})} : {})};
   if (m && m.sid === sid){ if (m.a !== facts.a || m.b !== facts.b || m.n !== n || m.port !== facts.port){ mine = facts; keepMine(); } return; }      /* its own cruise: the times are kept up to date */
   if (m && (now >= m.b || laterThanMine(p))) return;                 /* a later cruise never takes the phone over */
   if (now.slice(0, 10) >= s.b.slice(0, 10)) return;                  /* first seen on the last day: not tied */
@@ -988,6 +1035,8 @@ const keepHold = () => { try { if (hold) localStorage.setItem(KEY + "-hold", hol
 function settle(list){
   const now = shipText(), held = !AS && !!hold && now < hold; let b = held ? null : running(list);
   const m = tied(); barred = false;
+  if (waiting()){ closed = true; opensAt = ""; return null; }
+  if (soon()){ const own = known(list).find(x => x.k === m.sid && x.p.early === true); b = own ? own.p : null; closed = !b; opensAt = b ? "" : m.a; return b; }      /* the guest has the link of a cruise that has not begun: no other cruise shows here */
   if (m && !(b && sidOf(b) === m.sid)){
     if (now >= m.b) b = null;                                        /* its cruise is over: nothing else shows on this phone */
     else if (b && laterThanMine(b)){ const own = known(list).find(x => x.k === m.sid && x.a <= now && now <= x.b); b = own ? own.p : null; barred = !own; }      /* a later cruise has started: the phone stays with its own while it runs */
@@ -996,6 +1045,7 @@ function settle(list){
   return b;
 }
 tieFromBefore();
+iconLink();
 { const b = settle([FILE, KEPT]); if (b) program = b === FILE ? clone(FILE) : b; }
 /* A port may be typed the English way or without the umlaut. It is still the same port, with the same photo and the same city page. */
 const SAME = {nuremberg:"nurnberg", nuernberg:"nurnberg", wuerzburg:"wurzburg", koln:"cologne", koeln:"cologne", strassburg:"strasbourg", "frankfurt-am-main":"frankfurt"};
@@ -1025,6 +1075,14 @@ function row(e, cls, extra){
     <span class="tm">${fmt(e.t)}${e.e?`<small>to ${fmt(e.e)}</small>`:""}</span>
     <span class="what"><h3>${esc(e.title)}</h3>${e.venue ? `<span class="caps">${esc(e.venue)}</span>` : ""}${extra||""}</span>${CHEV}</button></li>`;
 }
+/* Where the ship is on a day. Only what the team entered: nothing entered, nothing shown. With the exact point there are two
+   buttons, with an address or a link alone there is one. Uber opens with the ship as the destination. */
+function shipHTML(d){
+  if (!d || !(d.shipLink || d.shipAddr || d.shipAt)) return "";
+  const to = d.shipAt || d.shipAddr, walk = to ? "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(to) : d.shipLink, at = d.shipAt ? d.shipAt.split(",") : null;
+  const uber = at ? "https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=" + at[0] + "&dropoff[longitude]=" + at[1] + "&dropoff[nickname]=" + encodeURIComponent("Transcend Connect") + "&dropoff[formatted_address]=" + encodeURIComponent(d.shipAddr || d.port || "") : "";
+  return `<section class="shipbox"><span class="caps">Where the ship is</span><p>${esc(d.shipAddr || "In " + d.port)}</p><a class="btn" href="${esc(walk)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, walk" data-p="${esc(d.port)}">${PIN}<span>${to ? "Walk to the ship" : "Open the map"}</span></a>${uber ? `<a class="btn out" href="${esc(uber)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, Uber" data-p="${esc(d.port)}">${CAR}<span>Get an Uber to the ship</span></a>` : ""}</section>`;
+}
 /* A day outside the sailing. Every word comes from the program itself: the first or last day and its port. */
 function offDay(i){
   const n = program.days.length, before = i < 0, edge = program.days[before ? 0 : n - 1], when = dstr(before ? 0 : n - 1, {weekday:"long", month:"long", day:"numeric"}), today = i === R, left = -R;
@@ -1032,7 +1090,7 @@ function offDay(i){
   const line = (before ? (R >= 0 ? "Your cruise began" : "Your cruise begins") : (R >= n ? "Your cruise ended" : "Your cruise ends")) + ` ${when} in ${esc(edge.port)}.`;
   const near = before ? 0 : n - 1, rel = visible().includes(near) ? relDay(near).toLowerCase() : "";
   const see = rel ? `<button class="btn${before ? "" : " out"}" data-act="day" data-i="${near}">See ${rel}'s program</button>` : "";
-  return {head, html:`<div class="offday"><p>${line}</p>${before ? see + `<button class="btn out" data-act="tab" data-t="route">See your itinerary</button>` : `${surveyOpen() ? `<button class="btn" data-act="tab" data-t="feedback">Leave your review</button>` : ""}` + see}</div>`};
+  return {head, html:`<div class="offday"><p>${line}</p>${before ? see + `<button class="btn out" data-act="tab" data-t="route">See your itinerary</button>` + (today ? shipHTML(edge) : "") : `${surveyOpen() ? `<button class="btn" data-act="tab" data-t="feedback">Leave your review</button>` : ""}` + see}</div>`};
 }
 function titleHTML(){
   if (!dayAt(sel)) return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${offDay(sel).head}</h1></div>`;
@@ -1055,7 +1113,7 @@ function glanceHTML(){
   if (!dayAt(sel)) return "";
   const d = program.days[sel], facts = [["Arrive",d.arrive],["All aboard",d.aboard],["Depart",d.depart]].filter(f => f[1]);
   return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "") + wxHTML(sel)
-    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "");
+    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "") + (sel >= R ? shipHTML(d) : "");
 }
 function bodyHTML(){
   if (!dayAt(sel)) return offDay(sel).html;
@@ -1116,7 +1174,7 @@ function programShell(){
   const vis = visible();
   return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = dayAt(i) || {port: i < 0 ? "Before sailing" : "After sailing"}, rel = relDay(i);
       return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>${surveyOpen() ? `
-    <section class="svb"><div><h2>How was your <em>cruise?</em></h2><p>A few taps, about one minute.</p><button class="btn" data-act="tab" data-t="feedback">Leave your review</button></div></section>` : ""}
+    <section class="svb"><div><h2>How was your <em>cruise?</em></h2><p>${svFor === svKey() && svTouched() ? "You have already started. Go on where you stopped." : "Ten short questions, about two minutes."}</p><button class="btn" data-act="tab" data-t="feedback">${svFor === svKey() && svTouched() ? "Continue your review" : "Leave your review"}</button></div></section>` : ""}
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><span class="credit" id="capC" data-keep></span><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
     <section class="band"${R < 0 || surveyOpen() ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="quick">Share feedback<small>Rate your experience in a few taps</small></button></section>
@@ -1135,7 +1193,7 @@ function countText(el){
   out.textContent = over > 0 ? `Your message is ${nf(over)} ${over === 1 ? "character" : "characters"} too long. Please shorten it, so nothing is cut off.` : n >= TEXT_MAX * .8 ? `${nf(n)} of ${nf(TEXT_MAX)} characters` : "";
   return over;
 }
-document.addEventListener("input", e => { const el = e.target; if (el && /^(fb|sv|pulse)Text$/.test(el.id)) countText(el); if (el && el.id === "svName") clearErr(); });
+document.addEventListener("input", e => { const el = e.target; if (el && /^(fb|sv|pulse)Text$/.test(el.id)) countText(el); if (el && el.id === "svName") clearErr(); if (el && /^sv(Text|Note|Name|Room)$/.test(el.id)) svTake(); });
 const starRow = (act, q) => `<div class="stars" role="group" aria-label="${q ? esc(q) + ", " : ""}from 1 to 5 stars">${[1,2,3,4,5].map(v => `<button data-act="${act}"${q ? ` data-q="${esc(q)}"` : ""} data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div>`;
 const paintStars = (box, v) => box.querySelectorAll("button").forEach((x, i) => { x.classList.toggle("on", i < v); x.setAttribute("aria-pressed", i === v - 1); });
 /* ---------- Quick feedback. The speech bubble at the top of every page opens it, on any day: stars, what it is about, a
@@ -1151,36 +1209,81 @@ function quickSheet(){
   if (quickText){ $("#fbText").value = quickText; countText($("#fbText")); }
   const h = $("#dlgTitle"); h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){}
 }
-/* ---------- The survey at the end of the cruise: six areas, the cruise overall, would you recommend us, one comment, and
-   the guest decides whether it carries a name. Only the overall rating and that decision are needed. ---------- */
-const freshSurvey = () => ({a:{}, all:0, reco:null, named:null});
-let sv = freshSurvey();
-const svTouched = () => !!(sv.all || sv.reco !== null || sv.named !== null || Object.keys(sv.a).length || ($("#svText") && $("#svText").value.trim()));
+/* ---------- The survey at the end of the cruise, one question on the screen at a time: six areas, the cruise overall, would
+   you recommend us, one comment, and the guest decides whether it carries a name. A tap on the stars moves on by itself. One or
+   two stars open a line first: what could we have done better. Back is always there, and anything but the overall rating can be
+   skipped. The answers stay on the phone until they are sent, so a guest can put the phone away and go on later. ---------- */
+const ASK = [
+  {k:"Cleanliness", q:"What do you think about the <em>cleanliness</em> of your stateroom?", h:"Your room, your bathroom and how it was looked after each day."},
+  {k:"Stateroom", q:"How <em>comfortable</em> was your stateroom?", h:"The bed, the temperature, the space and the quiet."},
+  {k:"Food and dining", q:"How did you enjoy the <em>food and dining?</em>", h:"The quality, the choice and the menus."},
+  {k:"Service and crew", q:"How would you rate the <em>service</em> of our crew?", h:"Reception, restaurant, bar and housekeeping."},
+  {k:"Entertainment", q:"What is your rating of the <em>entertainment</em> on board?", h:"The music, the shows and the evenings."},
+  {k:"Excursions", q:"How would you rate the <em>excursions?</em>", h:"The guides, the organization and the places you saw."},
+  {k:WHOLE, q:"And your cruise <em>overall?</em>", h:"Everything together, from the first day to the last."},
+  {t:"reco", q:"How likely are you to <em>recommend</em> Transcend to a friend?", h:""},
+  {t:"text", q:"Anything you would like to <em>tell us?</em>", h:"What you loved, or what we should do better. You can leave it empty."},
+  {t:"who", q:"Send it with your <em>name?</em>", h:"With your name, our team can thank you or put something right. Anonymous means nobody sees who wrote it."}];
+const freshSurvey = () => ({step:0, a:{}, notes:{}, reco:null, text:"", named:null, name:"", room:""});
+let sv = freshSurvey(), svFor = "", svMove = null;
+const svKey = () => KEY + "-survey-" + (lateOn && mine ? mine.sid : sidOf(program));
+const svSave = () => { try { localStorage.setItem(svKey(), JSON.stringify(sv)); } catch(e){} };
+const svLoad = () => { sv = freshSurvey(); svFor = svKey(); try { const v = JSON.parse(localStorage.getItem(svFor) || "null"); if (v && typeof v === "object" && v.a && typeof v.a === "object"){ sv = Object.assign(sv, v); sv.step = Math.min(Math.max(0, Math.round(+sv.step) || 0), ASK.length - 1); sv.notes = sv.notes || {}; } } catch(e){} };
+const svTouched = () => sv.step > 0 || Object.keys(sv.a).length > 0;
 const surveyOpen = () => inEnd() && !hasReviewed();
+function svStepHTML(){
+  const i = sv.step, s = ASK[i], v = s.k ? sv.a[s.k] || 0 : 0, last = i === ASK.length - 1;
+  const top = `<div class="sv-top"><button class="caps sv-back" data-act="svback" ${i ? "" : "hidden"}>${CHEV}<span>Back</span></button><span class="caps">Question ${i + 1} of ${ASK.length}</span></div><div class="sv-bar" aria-hidden="true"><i style="width:${((i + 1) / ASK.length * 100).toFixed(0)}%"></i></div>`;
+  let body = "", next = "Next", quiet = false;
+  if (s.k){
+    body = `<div class="sv-stars">${starRow("srate", s.k)}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="svWord" aria-live="polite">${WORDS[v]}</p></div>
+      <div class="field" id="svNoteBox" ${v && v <= 2 ? "" : "hidden"}><label class="caps" for="svNote">What could we have done better?</label><textarea id="svNote" maxlength="2000" placeholder="Type here, if you like">${esc(sv.notes[s.k] || "")}</textarea></div>`;
+    if (!v){ next = s.k === WHOLE ? "Next" : "Skip this question"; quiet = s.k !== WHOLE; }
+  } else if (s.t === "reco"){
+    body = `<div><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(n => `<button data-act="sreco" data-v="${n}" aria-pressed="${sv.reco === n}">${n}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`;
+    if (sv.reco === null){ next = "Skip this question"; quiet = true; }
+  } else if (s.t === "text"){
+    body = `<div class="field"><label class="caps" for="svText">Your words</label><textarea id="svText" class="tall" placeholder="Type here" aria-describedby="svCount">${esc(sv.text)}</textarea><p class="count" id="svCount" aria-live="polite"></p></div>`;
+  } else {
+    body = `<div><div class="opts"><button data-act="swho" data-v="1" aria-pressed="${sv.named === true}">With my name</button><button data-act="swho" data-v="0" aria-pressed="${sv.named === false}">Anonymous</button></div>
+      <div class="who" id="svWho" ${sv.named ? "" : "hidden"}><div class="field"><label class="caps" for="svName">Your name</label><input id="svName" maxlength="80" autocomplete="name" value="${esc(sv.name)}"></div><div class="field"><label class="caps" for="svRoom">Stateroom number</label><input id="svRoom" maxlength="12" inputmode="numeric" autocomplete="off" value="${esc(sv.room)}"></div></div></div>`;
+  }
+  return `${top}<div class="sv-q"><h1 id="svQ" tabindex="-1">${s.q}</h1>${s.h ? `<p class="hint">${s.h}</p>` : ""}</div>${body}<p class="err in" id="e-sv" role="alert"></p><button class="btn${quiet ? " out" : ""}" id="svNext" data-act="${last ? "sendsv" : "svnext"}">${last ? "Send my review" : next}</button>`;
+}
 function feedbackView(late){
   if (!late && hasReviewed()) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p><button class="btn" data-act="tab" data-t="program">Back to the program</button></div>`;
-  sv = freshSurvey();
-  const line = (q, label, cls) => `<li${cls ? ` class="${cls}"` : ""}><div class="q1"><h3>${label}</h3><span class="w" aria-live="polite"></span></div>${starRow("srate", q)}</li>`;
-  return `<div class="title pad"><span class="caps">About one minute</span><h1>How was your <em>cruise?</em></h1></div>
-    <div class="form">
-    <div><p class="hint">Tap the stars. Skip anything that was not part of your cruise.</p><ul class="sv" style="margin-top:16px">${AREAS.map(q => line(q, q)).join("")}${line(WHOLE, "Your cruise <em>overall</em>", "all")}</ul><p class="err in" id="e-all" role="alert"></p></div>
-    <div><p class="ask2">How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="sreco" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>
-    <div class="field"><label class="caps" for="svText">Anything you would like to tell us?</label><textarea id="svText" placeholder="Type here" aria-describedby="svCount"></textarea><p class="count" id="svCount" aria-live="polite"></p></div>
-    <div><p class="ask2">Send it with your name?</p><div class="opts"><button data-act="swho" data-v="1" aria-pressed="false">With my name</button><button data-act="swho" data-v="0" aria-pressed="false">Anonymous</button></div>
-      <div class="who" id="svWho" hidden><div class="field"><label class="caps" for="svName">Your name</label><input id="svName" maxlength="80" autocomplete="name"></div><div class="field"><label class="caps" for="svRoom">Stateroom number</label><input id="svRoom" maxlength="12" inputmode="numeric" autocomplete="off"></div></div><p class="err in" id="e-who" role="alert"></p></div>
-    <button class="btn" data-act="sendsv">Send my review</button></div>`;
+  if (svFor !== svKey()) svLoad();
+  return `<div class="form wizard" id="svBox">${svStepHTML()}</div>`;
+}
+/* What is typed on the question on screen goes into the answers before the page moves on. */
+function svTake(){ const s = ASK[sv.step], val = id => { const el = $("#" + id); return el ? el.value.trim() : ""; };
+  if (s.k && $("#svNote")){ if (sv.a[s.k] <= 2 && val("svNote")) sv.notes[s.k] = val("svNote"); else delete sv.notes[s.k]; } else if (s.t === "text") sv.text = val("svText"); else if (s.t === "who"){ sv.name = val("svName"); sv.room = val("svRoom"); } svSave(); }
+function svGo(to){
+  clearTimeout(svMove); svMove = null; svTake(); const dir = to > sv.step ? 1 : -1; sv.step = Math.min(Math.max(0, to), ASK.length - 1); svSave();
+  const box = $("#svBox"); if (!box) return; box.innerHTML = svStepHTML(); svPaint(); if (scrollY > 0) scrollTo(0, 0);
+  arrive("page", box, ".sv-q, .sv-stars, .field:not([hidden]), .opts, .nps, .btn", {x:dir * 26, step:24, ms:440}); const h = $("#svQ"); if (h) try { h.focus({preventScroll:true}); } catch(e){}
+}
+function svPaint(){ const s = ASK[sv.step]; if (s.k && sv.a[s.k] && $("#svBox .stars")) paintStars($("#svBox .stars"), sv.a[s.k]); if ($("#svText")) countText($("#svText")); }
+function svNext(){
+  const s = ASK[sv.step]; if (s.k === WHOLE && !sv.a[WHOLE]) return fail("Please tap the stars for your cruise overall.", "e-sv");
+  if (s.t === "text" && countText($("#svText")) > 0) return; svGo(sv.step + 1);
+}
+/* A tap on the stars: three or more move on after a moment, so the guest sees the stars fill. One or two wait for a word. */
+function svRate(b){
+  const s = ASK[sv.step], v = +b.dataset.v, low = v <= 2, was = $("#svNoteBox").hidden; sv.a[s.k] = v; svSave(); paintStars(b.parentElement, v); $("#svWord").innerHTML = `<span>${WORDS[v]}</span>`; clearErr();
+  b.parentElement.querySelectorAll("button.on svg").forEach((x, i) => pop(x, .5, i * 40));
+  $("#svNoteBox").hidden = !low; const n = $("#svNext"); n.textContent = "Next"; n.classList.remove("out"); clearTimeout(svMove);
+  if (low){ if (was) arrive("sheet", $("#svBox"), "#svNoteBox", {}); } else { const at = sv.step; svMove = setTimeout(() => { if (sv.step === at && $("#svBox")) svGo(at + 1); }, still ? 350 : 850); }
 }
 function sendSurvey(){
-  if (!sv.all) return fail("Please tap the stars for your cruise overall.", "e-all");
-  if (countText($("#svText")) > 0){ $("#svCount").scrollIntoView({block:"center", behavior: still ? "auto" : "smooth"}); return; }
-  if (sv.named === null) return fail("Please choose: with your name, or anonymous.", "e-who");
-  const name = sv.named ? $("#svName").value.trim() : "", room = sv.named ? $("#svRoom").value.trim() : "";
-  if (sv.named && !name) return fail("Please type your name, or choose Anonymous.", "e-who");
+  svTake(); if (!sv.a[WHOLE]){ svGo(ASK.findIndex(x => x.k === WHOLE)); return fail("Please tap the stars for your cruise overall.", "e-sv"); }
+  if (sv.named === null) return fail("Please choose: with your name, or anonymous.", "e-sv");
+  if (sv.named && !sv.name) return fail("Please type your name, or choose Anonymous.", "e-sv");
   const m = lateOn ? tied() : null, di = m ? 0 : nearDay();
   if (lateOn && (!m || m.late || shipText() > plusH(m.b, LATE_HOURS))){ lateOn = false; refresh(); return; }
-  const id = sv.reco === null ? null : recoId(m && m.sid);
-  sendFeedback({kind:"survey", sid:m ? m.sid : sidOf(program), rating:sv.all, answers:{...sv.a}, recommend:sv.reco, rid:id || "", text:$("#svText").value.trim(), name, room, port:m ? m.port : program.days[di].port, day:m ? m.n : di + 1, ts:Date.now()});
-  buzz([14,50,22]);
+  const id = sv.reco === null ? null : recoId(m && m.sid), {[WHOLE]:all, ...areas} = sv.a;
+  sendFeedback({kind:"survey", sid:m ? m.sid : sidOf(program), rating:all, answers:areas, notes:{...sv.notes}, recommend:sv.reco, rid:id || "", text:sv.text, name:sv.named ? sv.name : "", room:sv.named ? sv.room : "", port:m ? m.port : program.days[di].port, day:m ? m.n : di + 1, ts:Date.now()});
+  try { localStorage.removeItem(svKey()); } catch(e){} sv = freshSurvey(); svFor = ""; buzz([14,50,22]);
   if (m){ mine.late = 1; keepMine(); lateOn = false; refresh(); scrollTo(0,0); return; }
   P.feedback.innerHTML = feedbackView(); refresh(); scrollTo(0,0); entrance(140);
 }
@@ -1268,7 +1371,7 @@ function citySheet(i){
   tr.addEventListener("scroll", count, {passive:true});
 }
 function chrome(){
-  document.documentElement.classList.toggle("closed", closed && !document.body.classList.contains("crewmode")); if (closed) tab = "program";
+  document.documentElement.classList.toggle("closed", closed && !document.body.classList.contains("crewmode")); if (closed) tab = "program"; document.documentElement.classList.toggle("before", closed && !!(soon() || {}).before);
   const t = $("#tabs"); if (NAV.includes(tab)) t.style.setProperty("--i", NAV.indexOf(tab)); t.classList.toggle("off", !NAV.includes(tab));
   t.querySelectorAll(".tab").forEach(b => b.dataset.t === tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   for (const k of TABS) P[k].hidden = k !== tab;
@@ -1285,7 +1388,16 @@ function thanksHTML(m){
   lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
   return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would love to hear how your cruise was.</p><button class="btn" data-act="latefb">Leave a review</button>` : ""}</div>`;
 }
+/* Before the cruise, on a phone that opened the link of the cruise. Never its program: only the day, the port and where the ship is. */
+function beforeHTML(m){
+  const d = m.before || {}, [y, mo, dd] = m.a.slice(0, 10).split("-").map(Number), t = ship(), left = Math.round((Date.UTC(y, mo - 1, dd) - Date.UTC(t.y, t.mo - 1, t.d)) / 864e5), k = imgOf({port:d.port || "", img:d.img || ""}), day = new Date(y, mo - 1, dd).toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"});
+  return `<div class="beforepg"><div class="photo ${k ? "" : "none"}">${k ? `<div class="stack"><img src="${esc(srcOf(k))}" alt="" referrerpolicy="no-referrer"></div>` : ""}<div class="cap caps"><span>${esc(d.port || "")}${d.country ? ", " + esc(d.country) : ""}</span></div></div>
+    <div><div class="title pad"><span class="caps">${day}</span><h1>Your cruise starts <em>${left <= 0 ? "today" : left === 1 ? "tomorrow" : "in " + left + " days"}</em></h1></div>
+    ${d.port ? `<div class="pad"><p class="hello">We look forward to welcoming you on board Transcend Connect in ${esc(d.port)}.</p></div>` : ""}${shipHTML(d)}
+    <p class="opens">Your daily program opens here ${left <= 0 ? "today" : left === 1 ? "tomorrow" : "on " + day} at ${fmt(m.a.slice(11))}.</p></div></div>`;
+}
 function closedHTML(){
+  { const m = soon(); if (m && m.before) return beforeHTML(m); }
   { const m = tied(); if (m && thanksOn()) return thanksHTML(m); }
   let line = "Your daily program opens when your cruise begins.";
   if (opensAt){ const [y, mo, d] = opensAt.slice(0, 10).split("-").map(Number), day = new Date(y, mo-1, d), t = ship(), same = t.y === y && t.mo === mo && t.d === d;
@@ -1296,19 +1408,19 @@ function closedHTML(){
 }
 function buildProgram(){
   if (closed){ R = NaN; if (lateOn && thanksOn() && P.program.querySelector(".latepg")) return;      /* a guest is writing a review: the page is left alone */
-    if (!P.program.querySelector(".closedpg")){ P.program.innerHTML = ""; P.program._h = null; } morph(P.program, closedHTML()); return; }
+    if (!P.program.querySelector(".closedpg, .beforepg") || !!P.program.querySelector(".beforepg") !== !!(soon() || {}).before){ P.program.innerHTML = ""; P.program._h = null; } morph(P.program, closedHTML()); return; }
   lateOn = false; tie(program);
-  if (P.program.querySelector(".closedpg, .latepg")){ P.program.innerHTML = ""; P.program._h = null; }
+  if (P.program.querySelector(".closedpg, .latepg, .beforepg")){ P.program.innerHTML = ""; P.program._h = null; }
   const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); if (newDay || !visible().includes(sel)){ sel = R; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
 let built = false, late = false;
 function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); ports(); }
-function buildAll(){ built = true; buildProgram(); P.feedback.innerHTML = feedbackView(); if (late){ morph(P.route, routeView()); P.health.innerHTML = healthView(); } chrome(); }
+function buildAll(){ built = true; buildProgram(); P.feedback.innerHTML = feedbackView(); svPaint(); if (late){ morph(P.route, routeView()); P.health.innerHTML = healthView(); } chrome(); }
 function refresh(){ if (!built) return; buildProgram(); if (late) morph(P.route, routeView()); chrome(); }
 const pos = {}; let shown = "program";
 function goTab(t, top){
   if (t === tab){ if (top) scrollTo(0,0); return; }
   buildLate();
-  if (t === "feedback" && !svTouched()){ P.feedback.innerHTML = feedbackView(); pos.feedback = 0; }
+  if (t === "feedback" && (hasReviewed() || svFor !== svKey() || !$("#p-feedback #svBox"))){ P.feedback.innerHTML = feedbackView(); svPaint(); pos.feedback = 0; }
   pos[shown] = scrollY; if (top) pos[t] = 0; tab = t;
   swap(() => { chrome(); shown = tab; scrollTo(0, pos[tab] || 0); fade(); entrance(); }, P[t]);
 }
@@ -1413,7 +1525,7 @@ function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgra
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", pulseDay: p => pulseDay(p), nudgeDue: () => nudgeDue(), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, AREAS, WHOLE, endFrom: p => endFrom(p), IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
+window.TC = { role:"ship", pulseDay: p => pulseDay(p), pulseEnd: p => pulseEnd(p), nudgeDue: () => nudgeDue(), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, AREAS, WHOLE, endFrom: p => endFrom(p), IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
   morph, hard, swap, pic, srcOf, isUrl, cityShot, seen, renew, ship, portKey, ports,
   on: f => listeners.push(f),
@@ -1428,9 +1540,11 @@ document.addEventListener("click", ev => {
   else if (a==="legal"){ const k = ["terms", "disclaimer"].includes(b.dataset.k) ? b.dataset.k : "privacy"; legal().then(() => legalSheet(k)); }
   else if (a==="latefb"){ const m = tied(); if (!m || !thanksOn()) return; lateOn = true; P.feedback.innerHTML = ""; P.program.innerHTML = ""; P.program._h = null; refresh(); scrollTo(0,0); }
   else if (a==="quick") quickSheet();
-  else if (a==="srate"){ const v = +b.dataset.v, q = b.dataset.q, li = b.closest("li"); if (q === WHOLE) sv.all = v; else sv.a[q] = v; paintStars(b.parentElement, v); li.querySelector(".w").textContent = WORDS[v]; clearErr(); b.parentElement.querySelectorAll("button.on svg").forEach((x,i) => pop(x, .5, i * 40)); }
-  else if (a==="sreco"){ sv.reco = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); pop(b, .9); }
-  else if (a==="swho"){ sv.named = b.dataset.v === "1"; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); $("#svWho").hidden = !sv.named; clearErr(); pop(b, .93); if (sv.named) $("#svWho").scrollIntoView({block:"nearest", behavior: still ? "auto" : "smooth"}); }
+  else if (a==="srate") svRate(b);
+  else if (a==="svnext") svNext();
+  else if (a==="svback") svGo(sv.step - 1);
+  else if (a==="sreco"){ sv.reco = +b.dataset.v; svSave(); b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); pop(b, .9); const at = sv.step; clearTimeout(svMove); svMove = setTimeout(() => { if (sv.step === at && $("#svBox")) svGo(at + 1); }, still ? 300 : 650); }
+  else if (a==="swho"){ sv.named = b.dataset.v === "1"; svSave(); b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); $("#svWho").hidden = !sv.named; clearErr(); pop(b, .93); if (sv.named) $("#svWho").scrollIntoView({block:"nearest", behavior: still ? "auto" : "smooth"}); }
   else if (a==="sendsv") sendSurvey();
   else if (a==="city"){ const i = +b.dataset.i, d = program.days[i], k = imgOf(d), first = shotsOf(d)[0]; Promise.race([Promise.all([ports(), first && /^https:/.test(first.src) ? loadImg(first.src) : k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }
@@ -1538,6 +1652,9 @@ async function install(){
 const PULSE_WORDS = ["", "Not at all", "Not really", "It is okay", "Yes", "Very much"];
 const FACE = v => `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="eye" cx="9" cy="10" r="1.1"/><circle class="eye" cx="15" cy="10" r="1.1"/><path d="${["", "M8.2 17c1.9-2.8 5.7-2.8 7.6 0", "M8.6 16.4c1.8-1.5 5-1.5 6.8 0", "M8.5 15.6h7", "M8.6 14.6c1.8 1.6 5 1.6 6.8 0", "M7.9 14c2 3.4 6.2 3.4 8.2 0"][v]}"/></svg>`;
 const pulseDay = p => { const n = p.days.length, d = Number.isInteger(p.pulse) ? p.pulse : (n >= 4 ? Math.ceil(n / 2) : 0); return d >= 1 && d <= n ? d : 0; };
+/* Until which day it keeps asking a phone that has not answered: up to three more days, on a long cruise more than on a short one.
+   It stops before the survey of the last days begins, always has at least the day after, and is never asked on the last day. */
+const pulseEnd = p => { const n = p.days.length, d = pulseDay(p); return Math.min(n - 1 >= d ? Math.max(n - 1, d) : d, Math.max(d + 1, endFrom(p)), d + 3); };
 const pulseKey = () => KEY + "-pulse-" + sidOf(program);
 /* What this phone already did with the question. A browser that keeps nothing (private mode) still remembers it until the page is closed. */
 const pulseMem = {};
@@ -1547,8 +1664,8 @@ const pulseSet = v => { pulseMem[pulseKey()] = v; try { localStorage.setItem(pul
 function pulseDue(){
   /* Only once the server has answered in this visit: its answer can switch the question off for every phone at once. */
   if (AS || closed || !CAN_API || store.api !== true || store.ask === false || teamDevice() || document.body.classList.contains("crewmode")) return false;
-  const d = pulseDay(program), t = rawIdx() + 1; if (!d || !(t === d || (t === d + 1 && t < program.days.length))) return false;
-  return !pulseState();
+  const d = pulseDay(program), t = rawIdx() + 1; if (!d || t < d || t > pulseEnd(program)) return false;
+  const st = pulseState(); return !hasReviewed() && (!st || (!!st.closed && st.day !== t));      /* closed without an answer: once more on the next day */
 }
 let pulseOn = false, pulseBtn = false, pulseLater = false;
 function pulseFinish(rating, text){ const di = nearDay(); pulseSet({done:1}); sendFeedback({kind:"pulse", rating, topic:"", text:String(text || "").trim().slice(0, TEXT_MAX), port:program.days[di].port, day:di+1, ts:Date.now()}); }
@@ -1578,8 +1695,8 @@ function pulseSend(){ const st = pulseState(), el = $("#pulseText"); if (!st || 
 dlg.addEventListener("close", () => { if (quickOn){ quickOn = false; const el = $("#fbText"); quickText = el ? el.value : ""; setTimeout(renew, 400); } });
 dlg.addEventListener("close", () => { if (!pulseOn) return; pulseOn = false; dlg.classList.remove("fixed"); const st = pulseState();
   if (st && st.p) pulseFinish(st.p, "");                                   /* a low answer, no line added */
-  else if (!st && pulseBtn){ pulseSet({closed:2}); track("feedback", "pulse closed"); }      /* closed with its button, without an answer: it is not asked again */
-  else if (!st) pulseLater = true;                                         /* closed by the browser: not again in this visit, but on the next one */
+  else if ((!st || st.closed) && pulseBtn){ pulseSet({closed:2, day:rawIdx() + 1}); track("feedback", "pulse closed"); }      /* closed with its button, without an answer: not again today */
+  else if (!st || st.closed) pulseLater = true;                                         /* closed by the browser: not again in this visit, but on the next one */
   setTimeout(showInstall, 1500); });
 setTimeout(maybePulse, 2600); setInterval(maybePulse, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybePulse, 900); });
@@ -1678,7 +1795,7 @@ if (location.hash === "#crew" || location.hash === "#setup"){ if (teamDevice()) 
 const fontsIn = fontsOf(FONTS), firstPhoto = teamBoot || !dayAt(sel) ? null : imgOf(dayAt(sel));
 const warm = () => { if (!built || closed || document.body.classList.contains("crewmode")) return; const k0 = dayAt(sel) ? imgOf(dayAt(sel)) : null;
   Promise.race([k0 ? pic(k0) : 0, wait(2500)]).then(() => (window.requestIdleCallback || setTimeout)(() => { if (document.body.classList.contains("crewmode")) return; buildLate(); for (const d of program.days){ const k = imgOf(d); if (k) pic(k); } })); };
-Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => { document.documentElement.classList.remove("boot"); if (built && !document.body.classList.contains("crewmode")){ entrance(40); pop($("#track .day.today .caps"), .6, 380); } fontsOf(LATER); warm(); setTimeout(helper, 1200); });
+Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => LINK && waiting() ? Promise.race([pulled, wait(2500)]) : 0).then(() => { document.documentElement.classList.remove("boot"); if (built && !document.body.classList.contains("crewmode")){ entrance(40); pop($("#track .day.today .caps"), .6, 380); } fontsOf(LATER); warm(); setTimeout(helper, 1200); });
 /* The clock moves on: countdowns and "happening now" are brought up to date. Only the lines that changed are touched. */
 const clockMoved = () => { if (built && !drag && !document.body.classList.contains("crewmode")){
   /* The moment may have passed the end of the cruise on screen, or reached the start of the next one. With a connection
