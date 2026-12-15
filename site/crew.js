@@ -18,14 +18,14 @@ const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M
 
 /* Three access levels. In this prototype the PIN picks the level; the live version reads it from the person's login. */
 const ROLES = {
-  ship:       {label:"Ship team",  sections:["program","feedback","share"],                   edit:true},
-  management: {label:"Management", sections:["program","feedback","settings","team","share"], edit:true},
+  ship:       {label:"Ship team",  sections:["program","guests","feedback","share"],                   edit:true},
+  management: {label:"Management", sections:["program","guests","feedback","settings","team","share"], edit:true},
   executive:  {label:"Executive",  sections:["feedback","insights"],                  edit:false},
-  admin:      {label:"Admin",      sections:["program","feedback","insights","settings","team","share"], edit:true}
+  admin:      {label:"Admin",      sections:["program","guests","feedback","insights","settings","team","share"], edit:true}
 };
 /* The ship team calls its ratings page Feedback. Everyone else calls the same page KPI. */
 const FB = role => (role || TC.role) === "ship" ? "Feedback" : "KPI";
-const TABS = {program:"Program", get feedback(){ return FB(); }, settings:"Cruises", team:"Team", share:"Share", insights:"Insights"};
+const TABS = {program:"Program", guests:"Guests", get feedback(){ return FB(); }, settings:"Cruises", team:"Team", share:"Share", insights:"Insights"};
 const me = () => { if (!ROLES[TC.role]){ try { if (!sessionStorage.getItem("tc-role-reload")){ sessionStorage.setItem("tc-role-reload", "1"); location.reload(); } } catch(e){} return ROLES.executive; } return ROLES[TC.role]; };
 
 let draft = null, section = "program", dsel = 0, mounted = false, aiOpen = false;
@@ -134,7 +134,7 @@ function cruiseBar(){
 /* The page under the tabs. Staying on a section, a redraw touches only what changed: nothing blinks, the cursor
    stays put. Moving to another section, the old page dissolves into the new one, and the new one opens at its top. */
 let shownSec = null, mainJob = null;
-const mainHTML = () => section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : settingsHTML();
+const mainHTML = () => section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : section === "guests" ? guestsHTML() : settingsHTML();
 function renderMain(focus, top){
   if (dsel >= draft.days.length) dsel = draft.days.length - 1;
   const main = $("#cwMain"), after = () => { if (top) scrollTo(0,0); if (focus){ const el = root.querySelector(focus); if (el) el.focus(); } };
@@ -303,7 +303,7 @@ function settingsHTML(){
           return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A guest who does not answer is asked again on the next days, longer on a longer cruise, and never on the last day. The answers are on the ${FB()} page.</small></div></div>
     ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
-    ${live ? guestListHTML(c) : ""}
+    ${live ? `<h2 class="h2">Guest <em>list</em></h2><p class="body">Every guest of this cruise, who has signed in, and changes to names and staterooms are on the Guests page.</p><div class="acts"><button class="cw-btn" data-c="nav" data-s="guests">Open the guests</button></div>` : ""}
     <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change the draft of this cruise. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn out" data-c="blank">Start with an empty program</button><button class="cw-btn out" data-c="loadsample">Load the sample program</button></div>
     <h2 class="h2">Cruise <em>file</em></h2><p class="body">One file holds a whole cruise: ports, times, every event. Save it to keep this cruise, or open a saved one to bring it into the draft of this cruise.</p>
@@ -317,7 +317,7 @@ const GL = {sid:"", loading:"", saved:null, edit:null, look:[], file:"", busy:""
 async function loadGuests(force){
   const sid = S.cur; if (!LIVE() || (!force && (GL.sid === sid || GL.loading === sid))) return; GL.loading = sid;
   try { const r = await TC.api("GET", "guests?sid=" + encodeURIComponent(sid)); if (S.cur !== sid) return; if (GL.sid !== sid){ GL.edit = null; GL.look = []; } GL.sid = sid; GL.saved = r; } catch(e){ if (e.status === 401) return signedOut(); GL.sid = sid; GL.saved = null; } finally { GL.loading = ""; }
-  if (section === "settings" || section === "feedback") renderMain(null, true);
+  if (section === "settings" || section === "feedback" || section === "guests") renderMain(null, true);
 }
 function guestListHTML(c){
   const H2 = `<h2 class="h2" id="glTop">Guest <em>list</em></h2>`;
@@ -366,10 +366,56 @@ async function readGuests(f){
 async function saveGuests(b){
   const good = GL.edit.filter(g => g.name.trim() && /\d/.test(g.room)), left = GL.edit.length - good.length; if (!good.length){ toast("No guest has both a name and a stateroom."); return; }
   if (!sure(b, left ? `Click again to save ${good.length}, without the ${left} that ${left === 1 ? "is" : "are"} not complete` : `Click again to save ${good.length} guests`)) return;
-  try { await TC.api("PUT", "guests?sid=" + encodeURIComponent(S.cur), {list:good, file:GL.file}); GL.edit = null; GL.look = []; await loadGuests(true); await loadWorkspace(true); renderAll(); toast(`${good.length} guests saved. Sign in is on for this cruise.`); }
+  try { await TC.api("PUT", "guests?sid=" + encodeURIComponent(S.cur), {list:good, file:GL.file}); GL.edit = null; GL.look = []; GP.ed = null; await loadGuests(true); await loadWorkspace(true); renderAll(); toast(`${good.length} guests saved. Sign in is on for this cruise.`); }
   catch(e){ if (e.status === 401) return signedOut(); toast(e.message); }
 }
 const doneTxt = (d, id, k) => d[id] && d[id][k] ? "Yes" : `<span class="n">Not yet</span>`;
+/* ---------- The Guests page: every guest of the open cruise, by stateroom. Management and admin change a name, move a guest to
+   another stateroom, add or remove a guest, one at a time. Each change is saved at once, after a second click, and a guest keeps
+   their sign in through any change. The ship team sees the same page without the buttons. ---------- */
+const GP = {q:"", show:"all", ed:null, add:null};
+const canGuests = () => ["management", "admin"].includes(TC.role);
+const roomNums = r => (String(r).match(/\d{1,4}/g) || []).join(" + ") || String(r);
+const roomSort = (a, b) => (+((a.room.match(/\d+/) || [0])[0]) - +((b.room.match(/\d+/) || [0])[0])) || a.room.localeCompare(b.room) || a.name.localeCompare(b.name);
+function guestsHTML(){
+  const c = cruiseOf(S.cur), head = `<span class="caps">Guests</span><h1>Guests on <em>board</em></h1>`;
+  if (!LIVE()) return `<div class="pg">${head}<p class="rp-lede">Guest lists work on the live site only.</p></div>`;
+  if (!c || c.kind !== "published") return `<div class="pg">${head}<p class="rp-lede">Publish this cruise first. Then add its guest list here.</p></div>`;
+  if (GL.sid !== S.cur){ loadGuests(); return `<div class="pg">${head}<p class="cw-hint">Loading the guests</p></div>`; }
+  if (GL.busy) return `<div class="pg">${head}<p class="rp-lede">${esc(GL.busy)}</p></div>`;
+  if (GL.edit) return `<div class="pg gp">${head}${guestListHTML(c)}</div>`;      /* a new file is being checked before it is saved */
+  const r = GL.saved, l = (r && r.list) || [], d = (r && r.done) || {}, edit = canGuests(), pick = `<input type="file" id="glFile" accept=".xlsx,.xls,.xlsm,.csv,.pdf,image/jpeg,image/png,image/webp" hidden>`;
+  if (!l.length) return `<div class="pg gp">${head}<p class="rp-lede">No guest list for ${esc(cruiseLabel(c))} yet, so this cruise opens for everyone who has the link.</p>
+    <p class="body">With a list, guests type their stateroom number and any part of their name once. Choose the manifest or the rooming list: Excel, PDF or a photo. Only names and stateroom numbers are kept, and they are deleted 30 days after the cruise.</p>
+    ${edit ? `<div class="acts"><button class="cw-btn" data-c="glpick">Choose the guest list</button>${pick}</div>` : `<p class="cw-hint">Management adds the guest list.</p>`}</div>`;
+  const has = (g, k) => !!(d[g.id] && d[g.id][k]), nIn = l.filter(g => has(g, "in")).length, rooms = new Set(l.map(g => roomNums(g.room))).size;
+  const q = GP.q.trim().toLowerCase(), hit = g => (!q || g.name.toLowerCase().includes(q) || (g.alt || "").toLowerCase().includes(q) || roomNums(g.room).includes(q)) && (GP.show === "all" || (GP.show === "in") === has(g, "in"));
+  const rows = [...l].sort(roomSort).filter(hit), mark = (g, k) => has(g, k) ? `<td class="ok">Yes</td>` : `<td class="n">Not yet</td>`;
+  const inp = (k, v, lab, w) => `<input class="in" data-ge="${k}" value="${esc(v || "")}" maxlength="${k === "room" ? 20 : k === "alt" ? 60 : 120}" aria-label="${lab}" placeholder="${lab}"${w ? ` style="width:${w}"` : ""}>`;
+  const edRow = (g, isNew) => `<tr class="ged" data-id="${esc(g.id || "")}"><td>${inp("room", GP.ed.room, "Stateroom")}</td><td>${inp("name", GP.ed.name, "Full name")}${inp("alt", GP.ed.alt, "Also answers to, e.g. Cathy")}</td>
+    <td colspan="4" class="r"><button class="cw-btn" data-c="gesave">${isNew ? "Add this guest" : "Save"}</button><button class="cw-link" data-c="gecancel">Cancel</button></td></tr>`;
+  let prev = "", body = "";
+  if (GP.ed && GP.ed.isNew) body += edRow({}, true);
+  for (const g of rows){ const rn = roomNums(g.room), first = rn !== prev; prev = rn;
+    if (GP.ed && GP.ed.id === g.id){ body += edRow(g); continue; }
+    body += `<tr class="${first ? "first" : ""}"><td class="rm">${first ? `<b>${esc(rn)}</b>${/suite/i.test(g.room) ? "<small>Suite</small>" : ""}` : ""}</td><th>${esc(g.name)}${g.alt ? `<small>Also answers to ${esc(g.alt)}</small>` : ""}</th>${mark(g, "in")}${mark(g, "mid")}${mark(g, "end")}
+      ${edit ? `<td class="r"><button class="cw-link" data-c="geedit" data-id="${esc(g.id)}">Edit</button><button class="cw-link" data-c="gemove" data-id="${esc(g.id)}">Move</button><button class="cw-link red" data-c="germ" data-id="${esc(g.id)}">Remove</button></td>` : ""}</tr>`; }
+  if (!rows.length && !(GP.ed && GP.ed.isNew)) body = `<tr><td colspan="6" class="cw-hint">No guest matches “${esc(GP.q)}”.</td></tr>`;
+  const chip = (k, t) => `<button class="gp-chip" data-c="geshow" data-v="${k}" aria-pressed="${GP.show === k}">${t}</button>`;
+  return `<div class="pg gp">${head}<p class="rp-lede">${esc(cruiseLabel(c))}, ${l.length} guests in ${rooms} staterooms.</p>
+    <dl class="gp-facts"><div><dt class="caps">On the list</dt><dd>${l.length}</dd></div><div><dt class="caps">Signed in</dt><dd>${nIn}</dd></div><div><dt class="caps">Not yet</dt><dd>${l.length - nIn}</dd></div><div><dt class="caps">Mid-cruise done</dt><dd>${l.filter(g => has(g, "mid")).length}</dd></div><div><dt class="caps">Survey done</dt><dd>${l.filter(g => has(g, "end")).length}</dd></div></dl>
+    <div class="gp-bar"><input class="in gp-q" id="gpQ" type="search" placeholder="Search a name or a stateroom" value="${esc(GP.q)}" aria-label="Search a name or a stateroom">${chip("all", "Everyone")}${chip("out", "Not signed in")}${chip("in", "Signed in")}${edit ? `<button class="cw-btn" data-c="geadd">Add a guest</button>` : ""}</div>
+    <table class="mx gp-t"><colgroup><col class="c-rm"><col><col class="c-st"><col class="c-st"><col class="c-st">${edit ? `<col class="c-act">` : ""}</colgroup><thead><tr><th>Stateroom</th><th>Guest</th><th>Signed in</th><th>Mid-cruise</th><th>Survey</th>${edit ? `<th><span class="vh">Change</span></th>` : ""}</tr></thead><tbody>${body}</tbody></table>
+    <p class="cw-hint gp-note">Guests sign in with the stateroom number and any part of the name, or what they also answer to. A change counts from the next sign in. A guest who already signed in stays signed in.</p>
+    ${edit ? `<h2 class="h2">The whole <em>list</em></h2><p class="body">Saved by ${esc(r.by || "the team")}, ${esc(dayClock(r.at))}${r.file ? `, from ${esc(r.file)}` : ""}. Deleted 30 days after the cruise.</p>
+    <div class="acts"><button class="cw-btn out" data-c="glpick">Replace with a new file</button><button class="cw-link red" data-c="gloff">Remove the whole list</button>${pick}</div>` : ""}</div>`;
+}
+async function guestSave(b, next, label, done){
+  if (!sure(b, label)) return;
+  const list = next.map(g => ({name:g.name, room:g.room, ...(g.alt ? {alt:g.alt} : {}), ...(g.id ? {id:g.id} : {})}));
+  try { await TC.api("PUT", "guests?sid=" + encodeURIComponent(S.cur), {list, file:(GL.saved && GL.saved.file) || ""}); GP.ed = null; await loadGuests(true); renderMain(null, true); toast(done); }
+  catch(e){ if (e.status === 401) return signedOut(); toast(e.message); }
+}
 function guestSheet(){
   const r = GL.saved; if (!r || !r.list) return; const d = r.done || {}, l = [...r.list].sort((a, b) => a.room.localeCompare(b.room, "en", {numeric:true}));
   TC.sheet("Guests", `<div><h2 id="dlgTitle">Who took <em>part</em></h2><p class="lede">It shows who answered, never what they answered.</p></div><table class="mx gs"><thead><tr><th>Guest</th><th>Signed in</th><th>Mid-cruise</th><th>Survey</th></tr></thead><tbody>${l.map(g => `<tr><th>${esc(g.name)}<small>Stateroom ${esc(g.room)}</small></th><td>${doneTxt(d, g.id, "in")}</td><td>${doneTxt(d, g.id, "mid")}</td><td>${doneTxt(d, g.id, "end")}</td></tr>`).join("")}</tbody></table><button class="btn out" data-act="close">Close</button>`);
@@ -385,6 +431,8 @@ function teamHTML(){
     <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
       <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
       ${LIVE() && !S.ai ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
+      <tr><th>Guests: see every guest and who signed in</th>${y}${y}${n}${y}</tr>
+      <tr><th>Guests: add, change, move or remove a guest</th>${n}${y}${n}${y}</tr>
       <tr><th>Feedback (KPI)</th>${y}${y}${v}${y}</tr>
       <tr><th>Mark low ratings as handled</th>${y}${y}${n}${y}</tr>
       <tr><th>Share the app with guests: code and link</th>${y}${y}${n}${y}</tr>
@@ -1281,7 +1329,19 @@ function onClick(ev){
   else if (c === "gladd"){ GL.edit.unshift({name:"", room:""}); renderMain(null, true); const el = $('[data-gl="name"][data-i="0"]'); if (el) el.focus(); }
   else if (c === "glrm"){ GL.edit.splice(+b.dataset.i, 1); renderMain(null, true); }
   else if (c === "glsave") saveGuests(b);
-  else if (c === "glshow"){ loadGuests(true).then(guestSheet); }
+  else if (c === "glshow"){ section = "guests"; renderHead(); renderMain(null, true); }
+  else if (c === "geshow"){ GP.show = b.dataset.v; renderMain(); }
+  else if (c === "geadd"){ GP.ed = {isNew:true, name:"", room:"", alt:""}; GP.q = ""; renderMain(); const el = $('[data-ge="room"]'); if (el) el.focus(); }
+  else if (c === "geedit" || c === "gemove"){ const g = GL.saved.list.find(x => x.id === b.dataset.id); if (!g) return; GP.ed = {id:g.id, name:g.name, room:g.room, alt:g.alt || ""}; renderMain(); const el = $(`[data-ge="${c === "gemove" ? "room" : "name"}"]`); if (el){ el.focus(); el.select(); } }
+  else if (c === "gecancel"){ GP.ed = null; renderMain(); }
+  else if (c === "gesave"){ const e = GP.ed, name = e.name.trim().replace(/\s+/g, " "), room = e.room.trim(), alt = e.alt.trim();
+    if (!name || !/\d/.test(room)){ toast("A guest needs a name and a stateroom number."); return; }
+    const l = GL.saved.list, other = l.find(x => x.id !== e.id && x.name.toLowerCase() === name.toLowerCase() && roomNums(x.room) === roomNums(room)); if (other){ toast("This guest is already in this stateroom."); return; }
+    const old = !e.isNew && l.find(x => x.id === e.id), moved = old && roomNums(old.room) !== roomNums(room);
+    const next = e.isNew ? [...l, {name, room, alt}] : l.map(x => x.id === e.id ? {...x, name, room, alt} : x);
+    guestSave(b, next, e.isNew ? `Click again to add ${name}` : moved ? `Click again to move to ${roomNums(room)}` : "Click again to save", e.isNew ? `${name} added to ${roomNums(room)}.` : moved ? `${name} moved to ${roomNums(room)}.` : `${name} saved.`); }
+  else if (c === "germ"){ const l = GL.saved.list, g = l.find(x => x.id === b.dataset.id); if (!g) return; if (l.length === 1){ toast("This is the last guest. Use Remove the whole list."); return; }
+    guestSave(b, l.filter(x => x.id !== g.id), `Click again to remove ${g.name}`, `${g.name} removed. They can no longer sign in.`); }
   else if (c === "gloff"){ if (!sure(b, "Click again: the names are deleted, the app opens for everyone")) return; TC.api("DELETE", "guests?sid=" + encodeURIComponent(S.cur)).then(() => loadGuests(true)).then(() => toast("The guest list is deleted. The app opens for everyone."), e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "times") timesSheet(b.dataset.sid);
   else if (c === "timesgo") timesGo(b);
@@ -1327,6 +1387,8 @@ function onInput(ev){
   /* Typing changes the page without drawing it again. The next drawing therefore compares field by field, so a field
      that was typed in goes back to what the draft says (after Discard, say) instead of keeping what was typed. */
   { const m = $("#cwMain"); if (m && m.contains(el)) m._h = null; }
+  if (el.dataset.ge){ if (GP.ed) GP.ed[el.dataset.ge] = el.value; return; }
+  if (el.id === "gpQ"){ GP.q = el.value; clearTimeout(GP.t); GP.t = setTimeout(() => { renderMain(); const q = $("#gpQ"); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 180); return; }
   if (el.dataset.gl){ const g = GL.edit && GL.edit[+el.dataset.i]; if (g){ g[el.dataset.gl] = el.value; const tr = el.closest("tr"); if (tr) tr.classList.toggle("bad", !g.name.trim() || !/\d/.test(g.room)); } return; }
   if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; if (/^ship/.test(el.dataset.df)){ delete d.shipAt; delete d.shipAsked; delete d.shipNear; const f = $("[data-c=shipfind]"); if (f) f.disabled = !(d.shipLink || d.shipAddr); } changed(false); }
   else if (el.dataset.cf){ const own = ownCity(draft.days[dsel]), k = el.dataset.cf; if (!own) return;
