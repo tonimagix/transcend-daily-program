@@ -14,6 +14,8 @@ import { q, one } from "../../server/db.mjs";
 import * as A from "../../server/auth.mjs";
 import { createHash } from "node:crypto";
 import { box, newId } from "../../server/box.mjs";
+import * as G from "../../server/guests.mjs";
+import { findPlace } from "../../server/place.mjs";
 import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, builtin } from "../../server/cruises.mjs";
 import { weatherOf, CREDIT as WX_CREDIT } from "../../server/weather.mjs";
 import { assistRules, VIEW_ONLY, LIVE_NOTE } from "../../server/assist.mjs";
@@ -55,16 +57,32 @@ function cleanCity(c) {
 const cityOf = d => { const c = cleanCity(d && d.city); return c ? { city: c } : {}; };
 // The day of the mid-cruise question, when the team has set one: a whole number from 0 (off) to 40.
 const pulseOf = p => (Number.isInteger(p && p.pulse) && p.pulse >= 0 && p.pulse <= 40 ? { pulse: p.pulse } : {});
-// The three kinds of answers guests send: a star rating (1 to 5), the recommend question (0 to 10), the mid-cruise question (1 to 5).
-const KIND = k => (k === "recommend" || k === "pulse" ? k : "rating");
+// What guests send: a star rating (1 to 5), the recommend question (0 to 10), the mid-cruise question (1 to 5), and the
+// survey at the end of the cruise, which arrives in one piece and is stored as one row for each answer.
+const KIND = k => (k === "recommend" || k === "pulse" || k === "survey" ? k : "rating");
+const AREAS = ["Cleanliness", "Food and dining", "Service and crew", "Stateroom", "Entertainment", "Excursions"], WHOLE = "The whole cruise";      // the same names as in site/index.html
+const CID = v => /^[a-zA-Z0-9-]{8,64}$/.test(String(v ?? ""));
+const oneTo5 = v => Number.isInteger(v) && v >= 1 && v <= 5;
+// The rows one waiting answer becomes. The survey: each area, the cruise overall with the comment, and the recommend answer.
+const rowsOf = f => { if (f.kind !== "survey") return [f];
+  const b = { ...f, grp: f.cid, text: "" }, out = AREAS.filter(a => oneTo5((f.answers || {})[a])).map(a => ({ ...b, topic: a, text: (f.notes || {})[a] || "", rating: f.answers[a], cid: f.cid + "-" + AREAS.indexOf(a) }));
+  out.push({ ...b, kind: "rating", topic: WHOLE, text: [f.text, (f.notes || {})[WHOLE]].filter(Boolean).join(" ") });
+  if (Number.isInteger(f.recommend)) out.push({ ...b, kind: "recommend", topic: "", rating: f.recommend, cid: f.rid || f.cid + "-r" });
+  return out; };
 const PULSE_TOPIC = "Mid-cruise question";
+// The guest list lies on the shelf. If the shelf cannot be reached for a moment, the app goes on without it: the daily program
+// stays open for the guests on board (it holds no names), and nothing about a guest is shown or stored.
+const soft = async (f, d) => { try { return await f(); } catch (e) { console.error("guest list", e && e.message); return d; } };
+// Where the ship is on a day: a map link, an address, and the point on the map. All of it may be empty: then guests see nothing.
+const shipOf = d => { const o = {}, link = str(d && d.shipLink, 600), addr = str(d && d.shipAddr, 160), at = String((d && d.shipAt) || "");
+  if (/^https:\/\/[^\s"'<>]+$/.test(link)) o.shipLink = link; if (addr) o.shipAddr = addr; if ((o.shipLink || addr) && /^-?\d{1,2}(\.\d{1,6})?,-?\d{1,3}(\.\d{1,6})?$/.test(at)) o.shipAt = at; return o; };
 // Only what the app understands is kept. Anything else in the request is dropped.
 function cleanProgram(p) {
   if (!p || !Array.isArray(p.days) || !p.days.length || p.days.length > 40) return null;
   const days = p.days.map(d => ({
     port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img),
     arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
-    note: str(d && d.note, 400), ...(str(d && d.by, 60) ? { by: str(d.by, 60) } : {}), ...cityOf(d),
+    note: str(d && d.note, 400), ...(str(d && d.by, 60) ? { by: str(d.by, 60) } : {}), ...cityOf(d), ...shipOf(d),
     events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({
       id: str(e && e.id, 40) || "e" + i, t: time(e && e.t), e: time(e && e.e), title: str(e && e.title, 120),
       venue: str(e && e.venue, 80), cat: CATS.includes(e && e.cat) ? e.cat : "ship", note: str(e && e.note, 300) })),
@@ -234,7 +252,7 @@ const published = () => q(`SELECT DISTINCT ON (sid) ver, sid, program, published
                            WHERE sid NOT IN (SELECT sid FROM cruises_removed) ORDER BY sid, ver DESC`);
 const sha256 = v => createHash("sha256").update(typeof v === "string" ? v : Buffer.from(v.buffer ? v.buffer : v, v.byteOffset || 0, v.byteLength)).digest("hex");
 const log = (actor, kind, detail = "") => q(`INSERT INTO activity (actor, kind, detail) VALUES ($1, $2, $3)`, [str(actor, 80), kind, str(detail, 400)]);
-const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r.topic, text: r.comment, day: r.day, port: r.port, ts: new Date(r.created_at).getTime(),
+const fbRow = r => ({ id: String(r.id), kind: r.kind, rating: r.rating, topic: r.topic, text: r.comment, day: r.day, port: r.port, ts: new Date(r.created_at).getTime(), set: r.grp || "", guest: r.guest_name || "", room: r.guest_room || "",
   handledAt: r.handled_at ? new Date(r.handled_at).getTime() : null, handledBy: r.handled_name, handledNote: r.handled_note });
 const managers = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role IN ('management', 'admin') AND active`)).n;
 const admins = async () => (await one(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND active`)).n;
@@ -260,7 +278,20 @@ async function plan(bx) {
 }
 // What guests see right now, without waking the database. The database is asked only when the shelf has no copy yet,
 // or cannot be reached.
-async function current(bx) {
+// want: the cruise a phone asks for by name, because the guest opened the link of that cruise or signed in to it. The phone then
+// hears only about that cruise: before its start when and where it begins (never its program, unless the team opened it
+// early), while it runs its program, and after its end that it is over.
+async function current(bx, want = "") {
+  if (want) {
+    const x = withBuiltin((await plan(bx)).list).find(c => c.sid === want); if (!x || !x.a) return { ver: 0, sid: "", program: null, opens: "", c: "none" };
+    const now = shipNow(), copy = async () => { if (x.builtin) return { ver: 0, sid: x.sid, program: null, p: builtin() }; let c = null; try { c = await bx.get("sail/" + x.sid, { type: "json" }); } catch (e) { console.error("shelf read", e && e.message); }
+      if (!c || c.ver !== x.ver) { const row = await latestOf(x.sid); if (!row) return null; c = guestCopy(row); try { await bx.setJSON("sail/" + x.sid, c); } catch (e) { console.error("shelf write", e && e.message); } } return { ...c, p: c.program }; };
+    const c = await copy(); if (!c) return { ver: 0, sid: "", program: null, opens: "", c: "none" };
+    const { p, ...out } = c, d0 = p.days[0], facts = { sid: x.sid, a: x.a, b: x.b, n: p.days.length, port: str(p.days[p.days.length - 1].port, 60) };
+    if (now > x.b) return { ver: 0, sid: "", program: null, opens: "", c: "over", facts };
+    if (now < x.a && !x.early) return { ver: 0, sid: "", program: null, opens: x.a, c: "before", facts, before: { port: str(d0.port, 60), country: str(d0.country, 60), img: imgKey(d0.img), ...shipOf(d0) } };
+    return { ...out, opens: "", c: "on", facts };
+  }
   // opens: when the next cruise starts, as ship time. A phone on the welcome page shows it. A phone that shows a cruise
   // asks again at that minute, because a cruise that starts later takes over from the one that is running.
   const list = withBuiltin((await plan(bx)).list), pick = choose(list), opens = opensNext(list);
@@ -272,6 +303,13 @@ async function current(bx) {
   c = guestCopy(row);
   try { await bx.setJSON("sail/" + pick.sid, c); } catch (e) { console.error("shelf write", e && e.message); }
   return { ...c, opens };
+}
+// The cruises a guest can sign in to, in the order they are looked at: running, ended within the time for a late review or as long as
+// the names are kept, and coming. late: the review of this cruise can still be left.
+async function recent(bx) {
+  const now = shipNow(), out = []; for (const x of (await plan(bx)).list) { if (!x.a || !x.b) continue; const st = stateOf(x, now), gone = shipNow(clock() - G.KEEP_DAYS * 864e5) > x.b; if (gone || !(await G.gated(bx, x.sid))) continue;
+    out.push({ sid: x.sid, st, a: x.a, b: x.b, late: st === "ended" && shipNow(clock() - LATE_HOURS * 3600e3) <= x.b }); }
+  const o = { running: 0, ended: 1, coming: 2 }; return out.sort((x, y) => o[x.st] - o[y.st] || (x.st === "ended" ? (x.b < y.b ? 1 : -1) : x.st === "running" ? (x.a < y.a ? 1 : -1) : (x.a < y.a ? -1 : 1)));
 }
 // After a publish or when a cruise is taken off the list, the shelf is brought in line. Three tries. If the shelf cannot be
 // reached, the list is removed if possible, so the next phone is answered from the database instead of an old list.
@@ -298,12 +336,14 @@ async function moveRatings(bx) {
     if (f === undefined) continue;                       // could not be read this time: it stays and is tried again
     if (!f || typeof f !== "object") { await bx.delete(key).catch(() => {}); continue; }
     try {
-      // A whole ship shares one address, so the limit per address is generous: 300 ratings in the hour before this one.
-      await q(`INSERT INTO feedback (sid, kind, rating, topic, comment, day, port, src, cid, created_at)
-               SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000)
-               WHERE (SELECT count(*) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour') < 300
-               ON CONFLICT (cid) WHERE cid IS NOT NULL DO NOTHING`,
-        [slug(f.sid), KIND(f.kind), Math.round(+f.rating), str(f.topic, 60), str(f.text, TEXT_MAX), Number.isInteger(f.day) ? f.day : null, str(f.port, 60), str(f.src, 16), str(f.cid, 64), Number(f.at) || Date.now()]);
+      // A whole ship shares one address, so the limit per address is generous: 300 guests in the hour before this one. A survey
+      // counts as one, however many answers it has. The recommend answer of a phone that is asked again replaces its older one.
+      for (const x of rowsOf(f)) await q(`INSERT INTO feedback AS old (sid, kind, rating, topic, comment, day, port, src, cid, created_at, grp, guest_name, guest_room)
+               SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000), $11::text, $12::text, $13::text
+               WHERE (SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), id::text)) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour' AND grp IS DISTINCT FROM NULLIF($11::text, '')) < 300
+               ON CONFLICT (cid) WHERE cid IS NOT NULL DO UPDATE SET rating = EXCLUDED.rating, day = EXCLUDED.day, port = EXCLUDED.port, created_at = EXCLUDED.created_at, grp = EXCLUDED.grp, guest_name = EXCLUDED.guest_name, guest_room = EXCLUDED.guest_room
+               WHERE old.kind = 'recommend' AND EXCLUDED.kind = 'recommend' AND old.sid = EXCLUDED.sid AND old.created_at < EXCLUDED.created_at`,
+        [slug(x.sid), KIND(x.kind), Math.round(+x.rating), str(x.topic, 60), str(x.text, TEXT_MAX), Number.isInteger(x.day) ? x.day : null, str(x.port, 60), str(x.src, 16), str(x.cid, 70), Number(x.at) || Date.now(), str(x.grp, 64), str(x.guest, 80), str(x.room, 12)]);
       await bx.delete(key).catch(e => console.error("shelf delete", e && e.message)); n++;
     } catch (e) { if (badData(e)) await aside(bx, key, f, e.message); else throw e; }
   }
@@ -349,22 +389,34 @@ export default async (req, context) => {
     /* ---------- open to everyone ---------- */
     if (path === "program" && m === "GET") {
       // Guests' phones ask often. The answer comes from the shelf, so the database sleeps, and it is kept at the edge for 30 seconds on top.
-      const cur = await current(bx);
+      const want = slug(url.searchParams.get("c")); let cur = await current(bx, want);
+      // A cruise with a guest list opens only for a phone that carries its word, which it gets when the guest signs in (server/guests.mjs).
+      const shut = !!cur.sid && await soft(async () => !!(await G.gated(bx, cur.sid)) && !(await G.opens(bx, cur.sid, url.searchParams.get("k"))), false);
+      if (shut) cur = { ver: 0, sid: "", program: null, opens: "", c: "signin", facts: want ? cur.facts : undefined };
+      // No cruise is running, but one with a guest list ended a short while ago: its guests can still sign in to leave their review.
+      const past = !shut && !cur.sid && !want && await soft(async () => (await recent(bx)).some(x => x.late), false);
       // rule 2: a cruise shows only between its start and its end. A phone follows the answer only when it carries this number.
       // Setting TC_MIDCRUISE to "off" in Netlify stops the mid-cruise question on every phone, on every cruise, with no change to the code.
       const ask = String(process.env.TC_MIDCRUISE || "").trim().toLowerCase() === "off" ? { ask: 0 } : {};
       // TC_REVIEWNUDGE set to "off" stops the reminder to leave a review on the last evening, on every phone.
       const nudge = String(process.env.TC_REVIEWNUDGE || "").trim().toLowerCase() === "off" ? { nudge: 0 } : {};
-      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build, ...ask, ...nudge }, 200,
-        { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120" });
+      return json({ ver: cur.ver, sid: cur.sid || "", program: cur.program, opens: cur.opens || "", rule: 2, build, ...(shut ? { signin: 1 } : {}), ...(past ? { past: 1 } : {}), ...(want ? { c: cur.c, facts: cur.facts, before: cur.before } : {}), ...ask, ...nudge }, 200,
+        { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=30, stale-while-revalidate=120", "netlify-vary": "query=c|k" });
+    }
+    // The home screen icon of a phone that opened the link of a cruise has to open that cruise again, also on an iPhone, where
+    // the icon starts with an empty memory. So the icon's address carries the cruise.
+    if (path === "manifest" && m === "GET") {
+      const c = slug(url.searchParams.get("c")), icon = n => ({ src: `/img/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any maskable" });
+      return new Response(JSON.stringify({ name: "Transcend Connect Daily Program", short_name: "Transcend", description: "Your daily program on board Transcend Connect", id: "/", start_url: "/?app=1" + (c ? "&c=" + c : ""), scope: "/", display: "standalone", orientation: "portrait", background_color: "#FAE9AC", theme_color: "#FAE9AC", icons: [icon(192), icon(512)] }),
+        { status: 200, headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=300", "netlify-vary": "query=c" } });
     }
     if (path === "weather" && m === "GET") {
       // The weather of the cruise guests see right now, from today on (server/weather.mjs). Like the program it comes from the
       // shelf and never wakes the database. The weather service is asked every three hours at most, and the answer is kept at
       // the edge for five minutes on top. Setting TC_WEATHER to "off" in Netlify takes the weather out of the app at once.
-      const quiet = { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=300, stale-while-revalidate=600" };
+      const quiet = { "cache-control": "public, max-age=0, must-revalidate", "netlify-cdn-cache-control": "public, max-age=300, stale-while-revalidate=600", "netlify-vary": "query=c|k" };
       if (String(process.env.TC_WEATHER || "").trim().toLowerCase() === "off") return json({ sid: "", at: 0, days: {} }, 200, quiet);
-      const cur = await current(bx), p = cur.sid ? cur.program || builtin() : null;
+      const cur = await current(bx, slug(url.searchParams.get("c"))), p = cur.sid && await soft(async () => !(await G.gated(bx, cur.sid)) || (await G.opens(bx, cur.sid, url.searchParams.get("k"))), true) ? cur.program || builtin() : null;
       if (!p) return json({ sid: "", at: 0, days: {} }, 200, quiet);
       const w = await weatherOf(bx, cur.sid, p, clock(), shipNow().slice(0, 10));
       return json({ sid: cur.sid, at: w.at, days: w.days, credit: WX_CREDIT }, 200, quiet);
@@ -375,6 +427,22 @@ export default async (req, context) => {
       const [s, keys] = await Promise.all([bx.get("stamp").catch(() => null), waiting(bx, "fb", 1000).catch(() => [])]);
       return json({ s: s || "", n: keys.length, low: keys.filter(k => k.startsWith("in/fb/low.")).length });
     }
+    // A guest signs in: any part of the name and the stateroom number. All cruises with a guest list are looked at: the one that is
+    // running first, then the ones that just ended, then the ones that are coming. So the app knows by itself which cruise a guest
+    // belongs to, what it may show, and whether this guest has already left a review.
+    if (path === "guest" && m === "POST") {
+      const b = await body(req), name = str(b.name, 120), room = str(b.room, 20), pickId = str(b.pick, 20); if (!name || !room) return fail(400, "Please type your name and your stateroom number.");
+      // A whole ship shares one address, so the limit is generous. It only stops a machine from trying names without end.
+      const mk = "miss/" + src, miss = (await bx.get(mk, { type: "json" })) || { n: 0, at: 0 }, fresh = clock() - miss.at < 600000; if (fresh && miss.n >= 150) return fail(429, "Too many tries from this network. Please ask at reception.");
+      for (const x of await recent(bx)) { const gl = await G.manifest(bx, x.sid); if (!gl) continue;
+        let hit = G.match(gl.list, name, room); if (pickId) hit = hit.filter(g => g.id === pickId); if (!hit.length) continue;
+        if (hit.length > 1) return json({ choose: hit.map(g => ({ id: g.id, name: g.name })) });
+        const g = hit[0], cur = await current(bx, x.sid), [pass, k, mid, end] = await Promise.all([G.passOf(bx, x.sid, g.id), G.openWord(bx, x.sid), G.hasDone(bx, x.sid, g.id, "mid"), G.hasDone(bx, x.sid, g.id, "end")]);
+        await G.mark(bx, x.sid, g.id, "in");
+        return json({ sid: x.sid, k, pass, id: g.id, name: g.name, room: g.room, facts: cur.facts, before: cur.before, done: { mid, end } }); }
+      await bx.setJSON(mk, fresh ? { n: miss.n + 1, at: miss.at } : { n: 1, at: clock() });
+      return fail(404, "That does not match our guest list.");
+    }
     if (path === "feedback" && m === "POST") {
       const b = await body(req), kind = KIND(b.kind), rating = Math.round(+b.rating);
       if (!Number.isFinite(rating) || rating < (kind === "recommend" ? 0 : 1) || rating > (kind === "recommend" ? 10 : 5)) return fail(400, "That rating is not valid.");
@@ -384,10 +452,19 @@ export default async (req, context) => {
       // (a rating written on board may arrive later, when the phone finds a connection). After that the cruise is closed.
       { const sid = slug(b.sid), x = sid ? withBuiltin((await plan(bx)).list).find(c => c.sid === sid) : null, wrote = Number.isFinite(+b.ts) && +b.ts > 0 ? Math.min(+b.ts, clock()) : clock();
         if (x && x.b && shipNow(wrote - LATE_HOURS * 3600e3) > x.b) return fail(410, "The review of this cruise is closed."); }
-      const day = Math.round(+b.day), cid = /^[a-zA-Z0-9-]{8,64}$/.test(String(b.cid ?? "")) ? String(b.cid) : "s-" + newId();
+      // A guest who signed in: the app knows that this guest answered, never what. Only the survey can carry the name, and only if the guest chose so.
+      const gsid = slug(b.sid), gid = b.pass && gsid ? await soft(() => G.guestOf(bx, gsid, b.pass), "") : "", step = kind === "survey" ? "end" : kind === "pulse" ? "mid" : "";
+      if (gid && kind === "survey") { const was = await bx.get(`done/${gsid}/${gid}/end`, { type: "json" }); if (was && was.c !== A.sha(String(b.cid)).slice(0, 12)) return fail(409, "You have already left your review. Thank you."); }
+      if (gid && kind === "survey" && b.named === true) { const g = ((await G.manifest(bx, gsid)) || { list: [] }).list.find(x => x.id === gid); if (g) { b.name = g.name; b.room = g.room; } }
+      const day = Math.round(+b.day), cid = CID(b.cid) ? String(b.cid) : "s-" + newId();
+      const sv = kind !== "survey" ? {} : { answers: Object.fromEntries(AREAS.filter(a => oneTo5((b.answers || {})[a])).map(a => [a, b.answers[a]])),
+        notes: Object.fromEntries(AREAS.concat(WHOLE).filter(a => str((b.notes || {})[a], 2000)).map(a => [a, str(b.notes[a], 2000)])),
+        recommend: Number.isInteger(b.recommend) && b.recommend >= 0 && b.recommend <= 10 ? b.recommend : null, rid: CID(b.rid) && b.rid !== cid ? String(b.rid) : "", guest: str(b.name, 80), room: str(b.name, 80) ? str(b.room, 12) : "" };
+      const low = kind !== "recommend" && (rating <= 2 || Object.values(sv.answers || {}).some(v => v <= 2));
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
       // A low answer to the mid-cruise question is a low rating too: the team is told the same way.
-      await bx.setJSON("in/fb/" + (kind !== "recommend" && rating <= 2 ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : str(b.topic, 60), text: str(b.text, TEXT_MAX), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock() }, { onlyIfNew: true });
+      await bx.setJSON("in/fb/" + (low ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : kind === "survey" ? WHOLE : str(b.topic, 60), text: str(b.text, TEXT_MAX), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock(), ...sv }, { onlyIfNew: true });
+      if (gid && step) await bx.setJSON(`done/${gsid}/${gid}/${step}`, { day: Number.isFinite(day) ? day : null, ...(step === "end" ? { c: A.sha(cid).slice(0, 12) } : {}) }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
 
@@ -486,15 +563,17 @@ export default async (req, context) => {
       // Which cruise this person is working on: the one they ask for, or the one guests see now.
       const want = slug(url.searchParams.get("cruise")), sel = C.list.find(c => c.sid === want) || C.list.find(c => c.sid === C.near) || C.list[0] || null;
       const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
-      const activity = await q(`SELECT at, actor, kind, detail FROM activity WHERE kind <> 'ai_assist' ORDER BY id DESC LIMIT 40`);     // questions to the assistant are only counted for the daily limit, not listed
+      try { await G.sweep(bx, await plan(bx)); } catch (e) { console.error("sweep", e && e.message); }
+      const word = await soft(async () => (C.live && (await G.gated(bx, C.live)) ? await G.openWord(bx, C.live) : ""), "");       // a team device opens the guest app without a sign in
+      const activity = await q(`SELECT at, actor, kind, detail FROM activity WHERE kind NOT IN ('ai_assist', 'ai_manifest') ORDER BY id DESC LIMIT 40`);     // questions to the assistant are only counted for the daily limit, not listed
       // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
-      const open = await one(`SELECT count(*)::int AS n FROM feedback WHERE kind IN ('rating', 'pulse') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
+      const open = await one(`SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), id::text))::int AS n FROM feedback WHERE kind IN ('rating', 'pulse', 'survey') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
       // The address guests are given on the Share page. On the live site it is the main address of the site,
       // whichever address the team happens to be working on. A preview or a local copy keeps its own address.
       const main = String((context && context.site && context.site.url) || "").replace(/\/+$/, "");
       const home = context && context.deploy && context.deploy.context === "production" && /^https:\/\/[a-z0-9.-]+$/i.test(main) ? main + "/" : "";
-      return json({ user: A.publicUser(me), build, home, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", now: shipNow(),
+      return json({ user: A.publicUser(me), word, gate: sel ? await soft(async () => !!(await G.gated(bx, sel.sid)), false) : false, build, home, ai: aiOn(), aiVia: (doors()[0] || {}).name || "", pulse: mark || "", now: shipNow(),
         cruise: sel ? sel.sid : "", live: C.live, near: C.near, opens: C.opens, cruises: C.list.map(({ since, ...c }) => c),
         ver: row ? Number(row.ver) : 0, program: base, publishedBy: row ? row.by : "", publishedAt: row ? new Date(row.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
@@ -639,24 +718,57 @@ export default async (req, context) => {
     if (path === "feedback" && m === "GET") {
       const C = await cruises(), sid = slug(url.searchParams.get("sid")) || C.live || C.near, since = sinceBy(C.list)[sid] || 0;
       const rows = await q(`SELECT * FROM feedback WHERE sid = $1 AND created_at >= to_timestamp($2::float8 / 1000) ORDER BY created_at DESC LIMIT 3000`, [sid, since]);
-      return json({ sid, since, feedback: rows.map(fbRow) });
+      return json({ sid, since, feedback: rows.map(fbRow), part: await soft(() => G.partOf(bx, sid), null) });
+    }
+    /* ---------- the guest list of a cruise (server/guests.mjs) ---------- */
+    if (path === "guests/read" && m === "POST") {
+      // Only for a PDF, a photo or a table the browser could not read by itself. Long numbers and email addresses were taken out before it was sent.
+      if (!can("management", "admin")) return fail(403, "Only management can add a guest list.");
+      const b = await body(req, 5e6), text = String(b.text ?? "").slice(0, 90000), imgs = (Array.isArray(b.images) ? b.images : []).slice(0, 5).filter(x => x && ASSIST_IMG.test(x.type) && typeof x.data === "string" && /^[A-Za-z0-9+/=]+$/.test(x.data.slice(0, 200)) && x.data.length < 1400000);
+      if (!text.trim() && !imgs.length) return fail(400, "There is nothing to read in this file.");
+      if (!aiOn()) return fail(503, "The AI is not switched on for this site. Use the Excel file.", { off: true });
+      const today = (await one(`SELECT count(*)::int AS n FROM activity WHERE kind = 'ai_manifest' AND at > now() - interval '1 day'`)).n; if (today >= 40) return fail(429, "The AI has read 40 guest lists in the last 24 hours. That is the daily limit.");
+      await log(me.name, "ai_manifest", "");
+      let r = {}; try { r = await askAssist(G.READ_RULES, [{ role: "user", content: [...imgs.map(x => ({ type: "image", source: { type: "base64", media_type: x.type, data: x.data } })), { type: "text", text: text.trim() ? "THE LIST:\n" + text : "Read the guest list in the pictures." }] }]); } catch (e) { console.error("ai", e && e.message); }
+      if (!Array.isArray(r.ops)) return fail(502, "The AI did not answer this time. Please try again.");
+      return json({ list: r.ops.filter(Array.isArray).slice(0, 600).map(x => ({ name: str(x[0], 120), room: str(x[1], 20) })).filter(x => x.name), say: str(r.reply, 300) });
+    }
+    if (path === "guests") {
+      const sid = slug(url.searchParams.get("sid")); if (!sid) return fail(400, "Which cruise?");
+      if (m === "GET") { if (!editor) return fail(403, "Your access level does not show the guest list.");
+        const gl = await G.manifest(bx, sid); if (!gl) return json({ sid, list: null, part: await G.partOf(bx, sid) });
+        return json({ sid, at: gl.at, by: gl.by, file: gl.file, list: gl.list, done: await G.doneBy(bx, sid), part: await G.partOf(bx, sid) }); }
+      if (!can("management", "admin")) return fail(403, "Only management can change the guest list.");
+      const x = (await plan(bx)).list.find(c => c.sid === sid); if (!x) return fail(400, "Publish this cruise first. Then add its guest list.");
+      if (m === "PUT") { const b = await body(req), list = G.cleanList(b.list); if (!list.length) return fail(400, "No guest has both a name and a stateroom.");
+        if (shipNow(clock() - G.KEEP_DAYS * 864e5) > x.b) return fail(410, "This cruise ended more than 30 days ago.");
+        await G.saveManifest(bx, sid, list, me.name, b.file, x.b); await log(me.name, "guest_list", `${list.length} guests, sign in is on`); await bump(bx); return json({ ok: true, n: list.length }); }
+      if (m === "DELETE") { await G.removeManifest(bx, sid); await log(me.name, "guest_list", "Guest list removed, sign in is off"); await bump(bx); return json({ ok: true }); }
+    }
+    // The point on the map for a link or an address the team typed (server/place.mjs).
+    if (path === "place" && m === "POST") {
+      if (!editor) return fail(403, "Your access level cannot change the program.");
+      const b = await body(req), s = shipOf(b); if (!s.shipLink && !s.shipAddr) return fail(400, "Paste a map link that starts with https, or type an address.");
+      return json(await findPlace({ link: s.shipLink || "", address: s.shipAddr || "", port: str(b.port, 60) }));
     }
     const fbId = /^feedback\/(\d{1,15})$/.exec(path);
     if (fbId && m === "PATCH") {
       if (!editor) return fail(403, "Your access level cannot change follow ups.");
       const b = await body(req), done = b.handled !== false;
-      const r = await one(`UPDATE feedback SET handled_at = ${done ? "now()" : "NULL"}, handled_name = $1, handled_note = $2 WHERE id = $3 RETURNING *`, [done ? me.name : "", done ? str(b.note, 400) : "", fbId[1]]);
+      // The low answers of one survey are one follow up: they belong to one guest and are handled together.
+      const rows = await q(`UPDATE feedback SET handled_at = ${done ? "now()" : "NULL"}, handled_name = $1, handled_note = $2
+                            WHERE id = $3 OR (grp <> '' AND kind IN ('rating', 'survey') AND rating <= 2 AND grp = (SELECT grp FROM feedback WHERE id = $3)) RETURNING *`, [done ? me.name : "", done ? str(b.note, 400) : "", fbId[1]]), r = rows.find(x => String(x.id) === fbId[1]);
       if (!r) return fail(404, "That rating no longer exists.");
       await bump(bx);
       if (done) await log(me.name, "followup", `${r.topic || "Rating"}, ${r.rating} of 5${str(b.note, 200) ? ": " + str(b.note, 200) : ""}`);
-      return json({ feedback: fbRow(r) });
+      return json({ feedback: fbRow(r), all: rows.map(fbRow) });
     }
     // Cruise by cruise: the numbers of every cruise side by side. Each cruise counts from its own start.
     const numbers = async (C, usage) => {
       const since = sinceBy(C.list), sids = Object.keys(since), froms = sids.map(k => since[k]);
       const agg = await q(`SELECT f.sid, count(*) FILTER (WHERE kind = 'rating')::int AS n, (avg(rating) FILTER (WHERE kind = 'rating'))::float AS avg,
-          count(*) FILTER (WHERE kind = 'rating' AND rating >= 4)::int AS happy, count(*) FILTER (WHERE kind = 'rating' AND rating <= 2)::int AS low,
-          count(*) FILTER (WHERE kind = 'rating' AND rating <= 2 AND handled_at IS NOT NULL)::int AS handled,
+          count(*) FILTER (WHERE kind = 'rating' AND rating >= 4)::int AS happy, count(DISTINCT COALESCE(NULLIF(grp, ''), f.id::text)) FILTER (WHERE kind IN ('rating', 'survey') AND rating <= 2)::int AS low,
+          count(DISTINCT COALESCE(NULLIF(grp, ''), f.id::text)) FILTER (WHERE kind IN ('rating', 'survey') AND rating <= 2 AND handled_at IS NOT NULL)::int AS handled,
           count(*) FILTER (WHERE kind = 'rating' AND comment <> '')::int AS comments,
           count(*) FILTER (WHERE kind = 'recommend')::int AS rn, count(*) FILTER (WHERE kind = 'recommend' AND rating >= 9)::int AS promoters,
           count(*) FILTER (WHERE kind = 'recommend' AND rating <= 6)::int AS detractors,
@@ -726,17 +838,17 @@ export default async (req, context) => {
       if (!c) return fail(404, "That cruise is not on the list.");
       const all = await numbers(C, kind === "insights"), since = c.since || 0, issuedAt = clock(), cruise = c.name || c.title || sid;
       const rows = kind === "feedback" ? (await q(`SELECT * FROM feedback WHERE sid = $1 AND created_at >= to_timestamp($2::float8 / 1000) ORDER BY id`, [sid, since])).map(fbRow) : null;
-      const ins = kind === "insights" ? await insightsOf(sid, since) : null;
+      const ins = kind === "insights" ? await insightsOf(sid, since) : null, part = kind === "feedback" ? await soft(() => G.partOf(bx, sid), null) : null;
       // The fingerprint of the data: the cruise and every number or rating the report is made from, in a fixed order.
-      const dataHash = sha256(JSON.stringify({ kind, cruise: { sid, title: c.title, name: c.name, a: c.a, b: c.b, guests: c.guests, ports: c.ports, ver: c.ver }, since, rows, ins }));
+      const dataHash = sha256(JSON.stringify({ kind, cruise: { sid, title: c.title, name: c.name, a: c.a, b: c.b, guests: c.guests, ports: c.ports, ver: c.ver }, since, rows, ins, ...(part ? { part } : {}) }));
       const pend = await one(`INSERT INTO reports (number, sid, kind, cruise, issued_name, issued_at, data_hash) VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000), $7) RETURNING id`, ["pending-" + newId(), sid, kind, str(cruise, 120), me.name, issuedAt, dataHash]);
       try {
         const number = `TC-${shipNow(issuedAt).slice(0, 4)}-${String(pend.id).padStart(4, "0")}`, R = await import("../../server/report.mjs");
         const meta = { number, by: me.name, issuedAt, issuedText: R.whenText(shipNow(issuedAt)), dataHash, cruise, local: ms => shipNow(ms) };
-        const pdf = kind === "feedback" ? await R.feedbackReport(meta, c, rows, all) : await R.insightsReport(meta, c, ins, all);
+        const pdf = kind === "feedback" ? await R.feedbackReport(meta, c, rows, all, part) : await R.insightsReport(meta, c, ins, all);
         // The file is put on the shelf exactly as it is, and its fingerprint goes into the register.
         const fileHash = sha256(pdf); await bx.set("rep/" + pend.id, pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength));
-        const sum = kind === "feedback" ? { ratings: rows.filter(f => f.kind === "rating").length, answers: rows.filter(f => f.kind === "recommend").length, pulse: rows.filter(f => f.kind === "pulse").length } : { devices: ins.totals.devices, opens: ins.totals.opens };
+        const sum = kind === "feedback" ? { ratings: rows.filter(f => f.kind === "rating").length, answers: rows.filter(f => f.kind === "recommend").length, pulse: rows.filter(f => f.kind === "pulse").length, surveys: rows.filter(f => f.kind === "rating" && f.set).length } : { devices: ins.totals.devices, opens: ins.totals.opens };
         const row = await one(`UPDATE reports SET number = $1, file_hash = $2, bytes = $3, summary = $4 WHERE id = $5 RETURNING ${REP}`, [number, fileHash, pdf.byteLength, JSON.stringify(sum), pend.id]);
         await log(me.name, "report", `${number}, ${kind === "insights" ? "guest insights" : "guest feedback"}, ${str(cruise, 120)}`);
         return json({ report: repRow(row) }, 201);
@@ -820,7 +932,7 @@ function cleanDraft(p) {
     ...(time(p.from) ? { from: time(p.from) } : {}), ...(time(p.until) ? { until: time(p.until) } : {}), ...(p.early === true ? { early: true } : {}), ...pulseOf(p),
     guests: p.guests === null || p.guests === "" || !Number.isFinite(g) ? null : Math.max(0, Math.min(2000, g)), ...(Number.isFinite(+p.rev) ? { rev: +p.rev } : {}),
     days: p.days.slice(0, 40).map(d => ({ port: str(d && d.port, 60), country: str(d && d.country, 60), img: imgKey(d && d.img), arrive: time(d && d.arrive), aboard: time(d && d.aboard), depart: time(d && d.depart),
-      note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}), ...cityOf(d),
+      note: str(d && d.note, 400), ...(d && d.by !== undefined ? { by: str(d.by, 60) } : {}), ...cityOf(d), ...shipOf(d),
       events: (Array.isArray(d && d.events) ? d.events : []).slice(0, 80).map((e, i) => ({ id: str(e && e.id, 40) || "e" + i, t: time(e && e.t), e: time(e && e.e), title: str(e && e.title, 120), venue: str(e && e.venue, 80), cat: CATS.includes(e && e.cat) ? e.cat : "ship", note: str(e && e.note, 300) })) })) };
 }
 

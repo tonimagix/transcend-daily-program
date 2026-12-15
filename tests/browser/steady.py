@@ -51,10 +51,10 @@ with sync_playwright() as p:
     ok("city pages: every port has a lead, 4 or more facts and 4 or more sights", not bad, bad)
     ok("city pages: the itinerary no longer jumps to the program", pg.evaluate("!document.getElementById('p-route').hidden"))
     # feedback in progress survives a new program arriving
-    pg.tap('#tabs [data-t="feedback"]'); pg.wait_for_timeout(400); pg.tap('.stars button:nth-child(4)'); pg.fill("#fbText", "Lovely evening")
+    pg.tap("#askBtn"); pg.wait_for_timeout(400); pg.tap('#dlg .stars button:nth-child(4)'); pg.fill("#fbText", "Lovely evening")
     pg.evaluate("(() => { const p2 = TC.clone(TC.program); p2.rev = Date.now(); p2.days[3].note = 'Changed by the team'; TC.setProgram(p2); })()"); pg.wait_for_timeout(200)
-    ok("a new program arriving keeps a rating that is being written", pg.evaluate("document.querySelectorAll('.stars button.on').length") == 4 and pg.input_value("#fbText") == "Lovely evening")
-    pg.fill("#fbText", ""); pg.tap('#tabs [data-t="program"]'); pg.wait_for_timeout(400); pg.tap("#track .day:nth-child(2)"); pg.wait_for_timeout(800)
+    ok("a new program arriving keeps a rating that is being written", pg.evaluate("document.querySelectorAll('#dlg .stars button.on').length") == 4 and pg.input_value("#fbText") == "Lovely evening")
+    pg.fill("#fbText", ""); pg.tap("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(500); pg.tap('#tabs [data-t="program"]'); pg.wait_for_timeout(400); pg.tap("#track .day:nth-child(2)"); pg.wait_for_timeout(800)
     ok("a new program arriving shows on the page", "Changed by the team" in pg.inner_text("#glance"))
     c.close()
 
@@ -83,7 +83,7 @@ with sync_playwright() as p:
             ok(f"{label}: yesterday, today and tomorrow are there, today is open", s == want and h1 == head and pg.evaluate("document.querySelector('#track .day.today').getAttribute('aria-selected')") == "true", [s, h1])
         if label == "last day":
             pg.tap("#track .day:nth-child(3)"); pg.wait_for_timeout(900); b = pg.inner_text("#dayBody")
-            ok("last day: tomorrow says when the cruise ends and asks for feedback", "Your cruise ends Saturday, December 12 in Nürnberg." in b and "SHARE YOUR FEEDBACK" in b.upper() and "SEE TODAY'S PROGRAM" in b.upper())
+            ok("last day: tomorrow says when the cruise ends and asks for feedback", "Your cruise ends Saturday, December 12 in Nürnberg." in b and "LEAVE YOUR REVIEW" in b.upper() and "SEE TODAY'S PROGRAM" in b.upper())
         c.close()
     server_at("2026-12-08T09:00:00%2B01:00")
 
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     c, pg = page(has_touch=True, is_mobile=True); pg.goto(B + "/"); pg.wait_for_function("!document.documentElement.classList.contains('boot')")
     started = pg.evaluate(moving); pg.wait_for_timeout(1500)
     ok("launch: the first screen arrives in motion, then stands still, fully there", started > 0 and pg.evaluate(moving) == 0 and not pg.evaluate(faded), [started, pg.evaluate(moving), pg.evaluate(faded)])
-    for tab in ("route", "feedback", "health", "program"):
+    for tab in ("route", "health", "program"):
         pg.tap(f'#tabs [data-t="{tab}"]'); pg.wait_for_timeout(60); started = pg.evaluate(moving); pg.wait_for_timeout(1300)
         ok(f"{tab}: the page arrives in motion, then stands still, fully there", started > 0 and pg.evaluate(moving) == 0 and not pg.evaluate(faded), [started, pg.evaluate(moving), pg.evaluate(faded)])
     pg.tap("#track .day:nth-child(3)"); pg.wait_for_timeout(260); started = pg.evaluate(moving); pg.wait_for_timeout(1300)

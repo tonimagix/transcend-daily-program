@@ -115,12 +115,20 @@ async function save(d, title) {
   return d.doc.save();
 }
 
+// The low answers of one survey belong to one guest: one follow up, with every low area and the guest's comment.
+function together(lows, rows) {
+  const out = [], seen = new Map();
+  for (const f of lows) { if (!f.set) { out.push(f); continue; } const s = seen.get(f.set); if (s) { s.low.push(f); if (!f.handledAt) s.handledAt = null; continue; }
+    const g = { ...f, kind: "set", low: [f], text: [...rows.filter(x => x.set === f.set && x.kind === "survey" && x.text).map(x => x.topic + ": " + x.text), (rows.find(x => x.set === f.set && x.kind === "rating") || {}).text].filter(Boolean).join(" ") }; seen.set(f.set, g); out.push(g); }
+  return out;
+}
 /* ---------- Guest feedback: how the cruise was rated, every low rating and what was done, every comment ---------- */
 const WORDS = { 5: "Very much", 4: "Yes", 3: "It is okay", 2: "Not really", 1: "Not at all" };   // the five answers to "Are you enjoying your cruise?"
-export async function feedbackReport(meta, c, rows, all) {
-  // Three kinds of answers: star ratings, the recommend question, and the mid-cruise question ("Are you enjoying your cruise?", 1 to 5).
-  const d = await open(meta), rat = rows.filter(f => f.kind !== "recommend" && f.kind !== "pulse"), rec = rows.filter(f => f.kind === "recommend"), pul = rows.filter(f => f.kind === "pulse"), n = rat.length;
-  const avg = n ? rat.reduce((s, f) => s + f.rating, 0) / n : 0, happy = rat.filter(f => f.rating >= 4).length, lows = rat.filter(f => f.rating <= 2), handled = lows.filter(f => f.handledAt);
+export async function feedbackReport(meta, c, rows, all, part = null) {
+  // Star ratings, the recommend question, the mid-cruise question ("Are you enjoying your cruise?", 1 to 5) and the survey at the
+  // end of the cruise. The overall rating of a survey is a star rating (it carries "set"), its six areas have their own section.
+  const d = await open(meta), rat = rows.filter(f => f.kind === "rating"), sur = rows.filter(f => f.kind === "survey"), whole = rat.filter(f => f.set), quick = rat.filter(f => !f.set), rec = rows.filter(f => f.kind === "recommend"), pul = rows.filter(f => f.kind === "pulse"), n = rat.length;
+  const avg = n ? rat.reduce((s, f) => s + f.rating, 0) / n : 0, happy = rat.filter(f => f.rating >= 4).length, lows = together([...rat, ...sur].filter(f => f.rating <= 2), rows), handled = lows.filter(f => f.handledAt);
   const nps = rec.length ? Math.round((rec.filter(f => f.rating >= 9).length - rec.filter(f => f.rating <= 6).length) / rec.length * 100) : null;
   head(d, "Guest feedback report", n ? "Guests rated this cruise" : "No ratings for", n ? avg.toFixed(1) + " of 5" : "this cruise", c);
   d.gap(14); d.para(n ? `${n} ${n === 1 ? "rating" : "ratings"}${c.guests ? " from " + c.guests + " guests on board" : ""}. ${Math.round(happy / n * 100)}% gave 4 or 5 stars. ${lows.length ? `${lows.length} low ${lows.length === 1 ? "rating" : "ratings"}, ${handled.length} handled.` : "No low ratings."}`
@@ -128,43 +136,54 @@ export async function feedbackReport(meta, c, rows, all) {
     : "No guest sent a rating between the start of this cruise and the moment this report was issued.", { font: "p400i", size: 12.5, lh: 18, color: NAVY });
   facts(d, [["Satisfaction", n ? Math.round(happy / n * 100) + "%" : "n/a", "4 or 5 stars"], ["Average rating", n ? avg.toFixed(1) : "n/a", "of 5"], ["Recommend score", nps === null ? "n/a" : signed(nps), rec.length + (rec.length === 1 ? " answer" : " answers")],
     ["Ratings received", String(n), c.guests && n ? (n / c.guests).toFixed(1) + " per guest" : ""], ["Low ratings", String(lows.length), handled.length + " handled", lows.length > handled.length]]);
-  // The star ratings and the mid-cruise answers side by side, and the two together (both are 1 to 5).
+  // Everything side by side, in the order guests are asked, and all of it together (every answer here is 1 to 5).
   if (n || pul.length) { const pn = pul.length, ps = pul.reduce((s, f) => s + f.rating, 0), tot = n + pn;
-    facts(d, [["Star ratings", n ? avg.toFixed(1) : "n/a", n + (n === 1 ? " rating" : " ratings")], ["Mid-cruise question", pn ? (ps / pn).toFixed(1) : "n/a", pn + (pn === 1 ? " answer" : " answers")],
-      ["Combined result", ((avg * n + ps) / tot).toFixed(1), "of 5, from " + tot + (tot === 1 ? " answer" : " answers")]]); }
+    const mean = l => (l.length ? (l.reduce((s, f) => s + f.rating, 0) / l.length).toFixed(1) : "n/a");
+    facts(d, [["Quick feedback", mean(quick), quick.length + (quick.length === 1 ? " rating" : " ratings")], ["Mid-cruise question", mean(pul), pn + (pn === 1 ? " answer" : " answers")], ["End of cruise survey", mean(whole), whole.length + (whole.length === 1 ? " guest" : " guests")],
+      ["Combined result", ((avg * n + ps) / tot).toFixed(1), "of 5, from " + tot]]); }
+  // Who took part: only for a cruise with a guest list, where every guest signs in. Numbers only, never a name.
+  if (part && part.guests) { const pc = v => Math.round(v / part.guests * 100) + "%";
+    facts(d, [["On the guest list", String(part.guests), "guests"], ["Signed in", String(part.in), pc(part.in)], ["Mid-cruise done", String(part.mid), pc(part.mid)], ["Survey done", String(part.end), pc(part.end)]]); }
+  if (whole.length) {
+    const wn = whole.length, m = new Map(); for (const f of sur) { const v = m.get(f.topic) || { s: 0, n: 0 }; v.s += f.rating; v.n++; m.set(f.topic, v); }
+    d.h2("End of cruise", "survey");
+    d.gap(8); d.para(`${wn} ${wn === 1 ? "guest" : "guests"} answered the survey in the last days of the cruise${c.guests ? `, ${Math.round(wn / c.guests * 100)}% of ${c.guests} on board` : ""}. They rate the cruise overall ${(whole.reduce((s, f) => s + f.rating, 0) / wn).toFixed(1)} of 5.${m.size ? " The areas they rated:" : ""}`, { size: 9.5, lh: 14 });
+    d.gap(4); [...m].sort((a, b) => b[1].s / b[1].n - a[1].s / a[1].n).forEach(([t, v]) => d.bar(t, v.s / v.n, 5, (v.s / v.n).toFixed(1), v.n + (v.n === 1 ? " guest" : " guests")));
+  }
   if (n) {
-    const by = (key) => { const m = new Map(); for (const f of rat) { const k = key(f); if (k === null) continue; const v = m.get(k) || { s: 0, n: 0 }; v.s += f.rating; v.n++; m.set(k, v); } return m; };
-    d.h2("By", "department"); [...by(f => f.topic || "No department")].sort((a, b) => b[1].s / b[1].n - a[1].s / a[1].n).forEach(([t, v]) => d.bar(t, v.s / v.n, 5, (v.s / v.n).toFixed(1), v.n + (v.n === 1 ? " rating" : " ratings")));
+    const by = (key, list = rat) => { const m = new Map(); for (const f of list) { const k = key(f); if (k === null) continue; const v = m.get(k) || { s: 0, n: 0 }; v.s += f.rating; v.n++; m.set(k, v); } return m; };
+    if (quick.length) d.h2("Quick", "feedback"); [...by(f => f.topic || "No department", quick)].sort((a, b) => b[1].s / b[1].n - a[1].s / a[1].n).forEach(([t, v]) => d.bar(t, v.s / v.n, 5, (v.s / v.n).toFixed(1), v.n + (v.n === 1 ? " rating" : " ratings")));
     d.h2("How guests", "rated"); const dist = [5, 4, 3, 2, 1].map(r => [r, rat.filter(f => f.rating === r).length]), mx = Math.max(1, ...dist.map(x => x[1])); dist.forEach(([r, k]) => d.bar(r + (r === 1 ? " star" : " stars"), k, mx, String(k), Math.round(k / n * 100) + "%"));
     d.h2("Day by", "day"); [...by(f => (Number.isInteger(f.day) && f.day > 0 ? f.day : null))].sort((a, b) => a[0] - b[0]).forEach(([day, v]) => d.bar(`Day ${day}${c.ports && c.ports[day - 1] ? ", " + c.ports[day - 1] : ""}`, v.s / v.n, 5, (v.s / v.n).toFixed(1), v.n + (v.n === 1 ? " rating" : " ratings")));
   }
   if (pul.length) {
     const pn = pul.length, pavg = pul.reduce((s, f) => s + f.rating, 0) / pn, ph = pul.filter(f => f.rating >= 4).length, pl = pul.filter(f => f.rating <= 2), words = WORDS;
     d.h2("Mid-cruise", "question");
-    d.gap(8); d.para(`"Are you enjoying your cruise?" was asked once on every phone in the middle of the cruise. ${pn} ${pn === 1 ? "guest" : "guests"} answered${c.guests ? ", of " + c.guests + " on board" : ""}. The average is ${pavg.toFixed(1)} of 5, and ${Math.round(ph / pn * 100)}% answered Yes or Very much.${pl.length ? ` ${pl.length} low ${pl.length === 1 ? "answer" : "answers"}, ${pl.filter(f => f.handledAt).length} handled.` : ""}`, { size: 9.5, lh: 14 });
+    d.gap(8); d.para(`"Are you enjoying your cruise?" was asked in the middle of the cruise. A phone that did not answer was asked again on the next days. ${pn} ${pn === 1 ? "guest" : "guests"} answered${c.guests ? ", of " + c.guests + " on board" : ""}. The average is ${pavg.toFixed(1)} of 5, and ${Math.round(ph / pn * 100)}% answered Yes or Very much.${pl.length ? ` ${pl.length} low ${pl.length === 1 ? "answer" : "answers"}, ${pl.filter(f => f.handledAt).length} handled.` : ""}`, { size: 9.5, lh: 14 });
     d.gap(4); const dist = [5, 4, 3, 2, 1].map(r => [r, pul.filter(f => f.rating === r).length]), mx = Math.max(1, ...dist.map(x => x[1])); dist.forEach(([r, k]) => d.bar(words[r], k, mx, String(k), Math.round(k / pn * 100) + "%"));
   }
   const at = ts => whenText(meta.local(ts));
   const item = (f, follow) => { const text = d.wrap(f.text || "", "p400i", 10.8, CW), note = follow ? (f.handledAt ? `Handled by ${f.handledBy || "the team"}, ${at(f.handledAt)}${f.handledNote ? ". " + f.handledNote : ""}` : "Not handled when this report was issued.") : "", nl = note ? d.wrap(note, "m400", 8.2, CW) : [];
-    /* a long comment runs on to the next page */ d.need(20 + Math.min(text.length, 8) * 15 + nl.length * 12 + 8); const y = d.y - 15, pulse = f.kind === "pulse", mark = `${Math.round(f.rating)} of 5`;
+    /* a long comment runs on to the next page */ d.need(20 + Math.min(text.length, 8) * 15 + nl.length * 12 + 8); const y = d.y - 15, pulse = f.kind === "pulse", set = f.kind === "set", mark = set ? "Survey" : `${Math.round(f.rating)} of 5`;
     // a star rating shows its stars. An answer to the mid-cruise question is not a star rating: it shows its number and its word.
-    const x = pulse ? (d.caps(mark, M, y + 1, NAVY, 6.8), M + d.width(d.clean("m600", mark).toUpperCase(), "m600", 6.8, 0.9) + 8) : d.stars(Math.round(f.rating), M, y);
-    d.caps(pulse ? `Mid-cruise question, ${WORDS[Math.round(f.rating)] || ""}` : f.topic || "No department", x + 2, y + 1, INK, 6.8); d.right(d.clean("m400", `Day ${f.day || "?"}${f.port ? ", " + f.port : ""}, ${at(f.ts)}`), W - M, y + 1, "m400", 7.3, GREY); d.y -= 22;
+    const x = pulse || set ? (d.caps(mark, M, y + 1, NAVY, 6.8), M + d.width(d.clean("m600", mark).toUpperCase(), "m600", 6.8, 0.9) + 8) : d.stars(Math.round(f.rating), M, y);
+    d.caps(pulse ? `Mid-cruise question, ${WORDS[Math.round(f.rating)] || ""}` : set ? f.low.map(x => `${x.topic === "The whole cruise" ? "Overall" : x.topic} ${x.rating}`).join(", ") + " of 5" : f.set ? "End of cruise survey" : f.topic || "No department", x + 2, y + 1, INK, 6.8); d.right(d.clean("m400", `Day ${f.day || "?"}${f.port ? ", " + f.port : ""}, ${at(f.ts)}`), W - M, y + 1, "m400", 7.3, GREY); d.y -= 22;
     text.forEach((ln, i) => { if (i >= 8) d.need(15 + (i === text.length - 1 ? nl.length * 12 + 8 : 0)); d.put(ln, M, d.y - 10.8, "p400i", 10.8, INK); d.y -= 15; });
     nl.forEach((ln, i) => { d.put(ln, M, d.y - 9, "m400", 8.2, f.handledAt ? GREEN : RED); d.y -= 12; });
     d.y -= 6; d.rule(d.y); };
   const follow = [...lows, ...pul.filter(f => f.rating <= 2)];       // a low answer to the mid-cruise question is followed up like a low rating
   if (follow.length) { d.h2("Follow up on", "low ratings"); follow.sort((a, b) => a.ts - b.ts).forEach(f => item(f, true)); }
-  const said = [...rat, ...pul].filter(f => f.text && f.rating > 2).sort((a, b) => a.ts - b.ts);
+  const said = [...rat, ...pul].filter(f => f.text && f.rating > 2 && !lows.some(l => l.set && l.set === f.set)).sort((a, b) => a.ts - b.ts);
   if (said.length) { d.h2("Every other", "comment"); said.forEach(f => item(f, false)); }
   compare(d, all.filter(x => x.n || x.rn || x.pn || x.sid === c.sid), [["Ratings", x => String(x.n)], ["Average", x => (x.n ? x.avg.toFixed(1) : "n/a")], ["Satisfied", x => (x.n ? Math.round(x.happy / x.n * 100) + "%" : "n/a")],
     ["Mid-cruise", x => (x.pn ? x.pavg.toFixed(1) : "n/a")], ["Recommend", x => (x.rn ? signed(Math.round((x.promoters - x.detractors) / x.rn * 100)) : "n/a")], ["Low", x => String(x.low)], ["Handled", x => String(x.handled)]], c.sid);
   closing(d, [
     "This report was made by the server from the ratings in the database at the moment it was issued. Nobody typed or changed a number by hand.",
     "A cruise counts from its start. Ratings sent before that moment are kept in the database but are not part of this report.",
-    "The mid-cruise question is kept apart from the star ratings: its answers are not part of the average rating or of satisfaction.",
+    "The average rating and satisfaction are made from the star ratings: the quick feedback, and the overall rating of every survey. The mid-cruise question and the six areas of the survey are shown on their own and are not part of them.",
+    "One guest who gave several low answers in the survey counts as one low rating.",
     "Satisfaction is the share of ratings with 4 or 5 stars. The recommend score comes from one question, how likely guests are to recommend us from 0 to 10: the share who answer 9 or 10, minus the share who answer 0 to 6. It runs from -100 to +100.",
-    "Ratings carry no guest name and no stateroom. Comments are printed as guests wrote them. Characters the typefaces of this report do not have, such as emoji, are left out. The full text is in the spreadsheet download."]);
+    "This report names no guest. A guest may send the survey with a name; the team sees it in the workspace. Comments are printed as guests wrote them. Characters the typefaces of this report do not have, such as emoji, are left out. The full text is in the spreadsheet download."]);
   finish(d, "Guest feedback");
   return save(d, `Guest feedback report ${meta.number}`);
 }

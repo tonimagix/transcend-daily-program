@@ -4,7 +4,7 @@
    The assistant reads files and plain requests, and returns a list of edits that are applied to the draft. */
 (function(){
 "use strict";
-const TC = window.TC, {esc, fmt, mins, clone, CATS, VENUES, TOPICS, IMGS} = TC;
+const TC = window.TC, {esc, fmt, mins, clone, CATS, VENUES, TOPICS, AREAS, WHOLE, IMGS} = TC;
 const root = document.getElementById("crew");
 const DKEY = "tc-crew-draft-v3";
 const $ = s => root.querySelector(s);
@@ -180,12 +180,33 @@ function programHTML(){
         <div class="note pad"><p contenteditable="true" spellcheck="true" data-df="note" data-ph="Write a short note for this day">${esc(d.note)}</p><span class="caps" contenteditable="true" spellcheck="false" data-df="by" data-ph="Signed by (optional)">${esc(d.by||"")}</span></div>
         <dl class="cw-kv"><div><dt class="caps">Country</dt><dd contenteditable="true" spellcheck="false" data-df="country" data-ph="Country">${esc(d.country)}</dd></div>
           <div><dt class="caps">Photo</dt><dd><select class="in" data-df="img" aria-label="Photo"><option value="">Automatic${auto ? ", " + cap(auto) : TC.cityShot(d) ? ", first photo of the city page" : ", brand image"}</option>${IMGS.map(k => `<option value="${k}" ${cur===k?"selected":""}>${cap(k)}</option>`).join("")}<option value="none" ${cur==="none"?"selected":""}>Brand image</option></select></dd></div></dl>
+        ${shipEdHTML(d)}
         ${cityHTML(d)}
         <button class="cw-link red cw-rmday" data-c="rmday" ${N<2?"disabled":""}>Remove this day</button>
       </div>
       <div class="g-b cw-b">${live}${sched || `<p class="cw-hint">${LIVE() ? "Nothing on this day yet. Add the first event below." : "Nothing on this day yet. Add an event, or drop your program anywhere on this page."}</p>`}
         <button class="cw-add" data-c="addev"><span>Add an event</span><b>+</b></button></div>
     </div>`;
+}
+/* ---------- Where the ship is. A map link, an address, or both. The server finds the point on the map (server/place.mjs), the
+   team checks it, and guests get Walk to the ship and Get an Uber on that day. Both fields empty: guests see nothing. ---------- */
+function shipEdHTML(d){
+  const has = d.shipLink || d.shipAddr, q = d.shipAt || d.shipAddr, busy = S.shipBusy === d;
+  const say = !has ? "Leave both empty and guests see nothing." : busy ? "Looking for it on the map." : d.shipAt ? "Found on the map. Please check the pin. Guests get Walk to the ship and Get an Uber." : d.shipAsked ? "The exact point was not found. Guests get the map button, but no Uber. Try the full address with the city, or a Google Maps link." : "Press Find it, so guests also get the Uber button.";
+  return `<div class="cw-ship"><span class="caps">Where the ship is</span><p class="cw-hint">${say}</p>
+    <label class="caps lb" for="shipLink">Map link</label><input class="in" id="shipLink" type="url" inputmode="url" data-df="shipLink" maxlength="600" placeholder="Paste a Google Maps link" value="${esc(d.shipLink || "")}">
+    <label class="caps lb" for="shipAddr">Address</label><input class="in" id="shipAddr" data-df="shipAddr" maxlength="160" placeholder="Street and number, city" value="${esc(d.shipAddr || "")}">
+    <div class="acts"><button class="cw-btn" data-c="shipfind" ${busy || !has ? "disabled" : ""}>${busy ? "One moment" : "Find it"}</button>${has && !busy ? (q || d.shipLink ? `<a class="cw-link" href="${esc(q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : d.shipLink)}" target="_blank" rel="noopener">Check it on the map</a>` : "") + `<button class="cw-link red" data-c="shiprm">Remove</button>` : ""}</div></div>`;
+}
+async function shipFind(){
+  const d = draft.days[dsel], link = str(d.shipLink, 600), addr = str(d.shipAddr, 160); if (S.shipBusy || !(link || addr)) return;
+  if (link && !/^https:\/\//.test(link)){ toast("A map link starts with https. Copy it with Share in Google Maps."); return; }
+  if (!LIVE()){ toast("This works on the live site."); return; }
+  S.shipBusy = d; renderMain();
+  try { const r = await TC.api("POST", "place", {shipLink:link, shipAddr:addr, port:str(d.port, 60)}); if (d.shipLink !== link && (d.shipLink || "") !== link || (d.shipAddr || "") !== addr) return;      /* changed while waiting */
+    if (r.at) d.shipAt = r.at; else delete d.shipAt; if (!addr && r.name) d.shipAddr = r.name; d.shipAsked = true; changed(false); toast(r.at ? "Found. Please check the pin on the map." : "The exact point was not found."); }
+  catch(e){ if (e.status === 401) return signedOut(); toast(e.message); }
+  finally { S.shipBusy = null; renderMain(); }
 }
 /* ---------- The city page of a port. One button: photos are looked up in Wikimedia Commons, the free picture library behind
    Wikipedia, and the AI writes the text and chooses the photos that show the place. The team reads it, changes what it likes,
@@ -279,14 +300,84 @@ function settingsHTML(){
       <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. Guests see this cruise from this moment, and its numbers count from here. The standard is 12:00 PM.</small></div>
       <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div>
       <div class="field wide"><label class="caps" for="sfPulse">Mid-cruise question</label><select id="sfPulse" data-sf="pulse">${(() => { const n = draft.days.length, mid = n >= 4 ? Math.ceil(n / 2) : 0, cur = Number.isInteger(draft.pulse) ? draft.pulse : "";
-          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A phone that was not opened that day is asked the day after. The answers are on the ${FB()} page.</small></div></div>
+          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A guest who does not answer is asked again on the next days, longer on a longer cruise, and never on the last day. The answers are on the ${FB()} page.</small></div></div>
     ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
+    ${live ? guestListHTML(c) : ""}
     <h2 class="h2">Start <em>over</em></h2><p class="body">Both only change the draft of this cruise. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn out" data-c="blank">Start with an empty program</button><button class="cw-btn out" data-c="loadsample">Load the sample program</button></div>
     <h2 class="h2">Cruise <em>file</em></h2><p class="body">One file holds a whole cruise: ports, times, every event. Save it to keep this cruise, or open a saved one to bring it into the draft of this cruise.</p>
     <div class="acts"><button class="cw-btn out" data-c="export">Save this cruise as a file</button><button class="cw-btn out" data-c="import">Open a cruise file</button><input type="file" id="sfFile" accept=".js,.json,application/json,text/javascript" hidden></div>
     ${off ? `<h2 class="h2">Take it <em>off the list</em></h2><p class="body">Guests never see this cruise again and it leaves this list. Its ratings and counts stay in the database.</p><div class="acts"><button class="cw-btn out" data-c="rmcruise">Take this cruise off the list</button></div>` : ""}</div>`;
+}
+/* ---------- The guest list (manifest) of a cruise. With a list, guests open this cruise by typing their name and stateroom
+   number. An Excel table is read here in the browser (site/guestlist.js). A PDF, a photo or a table that cannot be read here goes
+   to the AI, without email addresses and long numbers. The team always checks the list before it is saved. ---------- */
+const GL = {sid:"", loading:"", saved:null, edit:null, look:[], file:"", busy:""};
+async function loadGuests(force){
+  const sid = S.cur; if (!LIVE() || (!force && (GL.sid === sid || GL.loading === sid))) return; GL.loading = sid;
+  try { const r = await TC.api("GET", "guests?sid=" + encodeURIComponent(sid)); if (S.cur !== sid) return; if (GL.sid !== sid){ GL.edit = null; GL.look = []; } GL.sid = sid; GL.saved = r; } catch(e){ if (e.status === 401) return signedOut(); GL.sid = sid; GL.saved = null; } finally { GL.loading = ""; }
+  if (section === "settings" || section === "feedback") renderMain(null, true);
+}
+function guestListHTML(c){
+  const H2 = `<h2 class="h2" id="glTop">Guest <em>list</em></h2>`;
+  if (!c || c.kind !== "published") return `${H2}<p class="body">Publish this cruise first. Then add its guest list, and guests sign in with their name and stateroom number.</p>`;
+  if (GL.sid !== S.cur){ loadGuests(); return `${H2}<p class="cw-hint">Loading the guest list</p>`; }
+  const pick = `<input type="file" id="glFile" accept=".xlsx,.xls,.xlsm,.csv,.pdf,image/jpeg,image/png,image/webp" hidden>`, l = GL.saved && GL.saved.list, d = (GL.saved && GL.saved.done) || {};
+  if (GL.busy) return `${H2}<p class="cw-hint">${esc(GL.busy)}</p>`;
+  if (GL.edit){ const bad = GL.edit.filter(g => !g.name.trim() || !/\d/.test(g.room)).length, ok = GL.edit.length - bad;
+    return `${H2}<p class="body"><b>Please check the list.</b> ${ok} ${ok === 1 ? "guest" : "guests"} can sign in.${bad ? ` ${bad} without a stateroom ${bad === 1 ? "stands" : "stand"} first. Add the number, or they cannot sign in.` : ""} Nothing is saved yet.</p>
+      ${GL.look.length ? `<ul class="cw-list warn">${lis(GL.look, 8)}</ul>` : ""}
+      <table class="mx gl"><thead><tr><th>Guest</th><th>Stateroom</th><th><span class="vh">Remove</span></th></tr></thead><tbody>${GL.edit.map((g, i) => `<tr class="${!g.name.trim() || !/\d/.test(g.room) ? "bad" : ""}"><td><input class="in" data-gl="name" data-i="${i}" maxlength="120" aria-label="Name of guest ${i + 1}" value="${esc(g.name)}"></td><td><input class="in" data-gl="room" data-i="${i}" maxlength="20" aria-label="Stateroom of guest ${i + 1}" value="${esc(g.room)}"></td><td class="r"><button class="cw-link red" data-c="glrm" data-i="${i}">Remove</button></td></tr>`).join("")}</tbody></table>
+      <div class="acts"><button class="cw-btn" data-c="glsave">Save and switch on sign in</button><button class="cw-btn out" data-c="gladd">Add a guest</button><button class="cw-link" data-c="glcancel">Cancel</button></div>`; }
+  if (!l) return `${H2}<p class="body">No guest list yet, so this cruise opens for everyone who has the link. With a list, guests type any part of their name and their stateroom number once, and the KPI page shows how many took part. Choose the manifest or the rooming list: Excel, PDF or a photo. Only names and stateroom numbers are kept, and they are deleted 30 days after the cruise.</p>
+    <div class="acts"><button class="cw-btn" data-c="glpick">Choose the guest list</button>${pick}</div>`;
+  const n = l.length, has = k => l.filter(g => d[g.id] && d[g.id][k]).length;
+  return `${H2}<p class="body"><b>${n} ${n === 1 ? "guest" : "guests"}. Sign in is on.</b> ${has("in")} signed in so far. Saved by ${esc(GL.saved.by || "the team")}, ${esc(dayClock(GL.saved.at))}. Deleted 30 days after the cruise.</p>
+    <div class="acts"><button class="cw-btn" data-c="glpick">Choose a new list</button><button class="cw-btn out" data-c="gledit">Change the list</button><button class="cw-btn out" data-c="glshow">Who has signed in</button><button class="cw-link red" data-c="gloff">Remove the list</button>${pick}</div>`;
+}
+async function readGuests(f){
+  if (!f || GL.busy) return; const ext = (f.name.split(".").pop() || "").toLowerCase(); GL.busy = "Reading the guest list."; renderMain(null, true);
+  let list = [], look = [];
+  try {
+    let text = "", images = [];
+    if (["xlsx","xls","xlsm","csv"].includes(ext)){
+      await Promise.all([lib("lib/xlsx.full.min.js"), lib("guestlist.js")]); const wb = XLSX.read(await f.arrayBuffer(), {type:"array"}), named = wb.SheetNames.map(s => [s, XLSX.utils.sheet_to_json(wb.Sheets[s], {header:1, raw:false, defval:""})]);
+      const r = TCGL.sheets(named); list = r.list; look = r.look;
+      if (!list.some(g => g.room)){ list = []; const some = wb.SheetNames.filter(s => /manif|room|guest|pax|passenger|cabin/i.test(s)); for (const s of (some.length ? some : wb.SheetNames).slice(0, 4)) text += `\n# ${s}\n` + XLSX.utils.sheet_to_csv(wb.Sheets[s], {blankrows:false}); }
+    } else { await lib("guestlist.js"); const out = {texts:[], images:[], notes:[]}; await readFile(f, out); if (out.notes.length) throw new Error(out.notes[0]); text = out.images.length ? "" : out.texts.join("\n").replace(/^--- File: .*? ---/, ""); images = (await Promise.all(out.images.slice(0, 5).map(shrink))).filter(x => x && x.data); }
+    if (!list.length){
+      if (!S.ai) throw new Error("This file could not be read as a table, and the AI is not switched on. Use an Excel file with the columns Stateroom, First Name and Last Name.");
+      GL.busy = "The AI is reading the guest list. This takes up to half a minute."; renderMain(null, true);
+      const clean = TCGL.hush(text), r = await TC.api("POST", "guests/read", {text:clean, images}); list = r.list; if (r.say) look.push(r.say);
+      /* a name the AI returns has to be in the file. If it is not, the team is told to look */
+      const flat = v => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), hay = flat(clean); if (text) for (const g of list) if (!flat(g.name).split(/[^a-z0-9]+/).filter(w => w.length > 1).every(w => hay.includes(w))) look.push(`${g.name}: this name is not in the file as it stands here. Please check it.`);
+      look.push("Read by the AI. Please compare it with the file.");
+    }
+    if (!list.length) throw new Error("No guests were found in this file. It needs names and stateroom numbers.");
+    const old = (GL.saved && GL.saved.list) || [], key = g => (g.name + "|" + g.room).toLowerCase(), seen = new Set(), twice = list.filter(g => seen.has(key(g)) || !seen.add(key(g)));
+    if (twice.length) look.push(`${twice.length} ${twice.length === 1 ? "guest is" : "guests are"} in the file twice and ${twice.length === 1 ? "was" : "were"} taken once: ${twice.slice(0, 4).map(g => g.name).join(", ")}.`);
+    seen.clear(); list = list.filter(g => !seen.has(key(g)) && seen.add(key(g))).map(g => { const o = old.find(x => key(x) === key(g)); return {...g, ...(o ? {id:o.id} : {})}; });
+    const want = P().guests; if (want && Math.abs(want - list.length) > 0) look.push(`The cruise settings say ${want} guests, the file has ${list.length}.`);
+    GL.edit = list.sort((a, b) => (/\d/.test(a.room) ? 1 : 0) - (/\d/.test(b.room) ? 1 : 0) || a.room.localeCompare(b.room, "en", {numeric:true})); GL.look = look; GL.file = f.name;
+  } catch(e){ if (e.status === 401) return signedOut(); toast(e.message || "The file could not be read."); }
+  finally { GL.busy = ""; renderMain(null, true); }
+}
+async function saveGuests(b){
+  const good = GL.edit.filter(g => g.name.trim() && /\d/.test(g.room)), left = GL.edit.length - good.length; if (!good.length){ toast("No guest has both a name and a stateroom."); return; }
+  if (!sure(b, left ? `Click again to save ${good.length}, without the ${left} that ${left === 1 ? "is" : "are"} not complete` : `Click again to save ${good.length} guests`)) return;
+  try { await TC.api("PUT", "guests?sid=" + encodeURIComponent(S.cur), {list:good, file:GL.file}); GL.edit = null; GL.look = []; await loadGuests(true); await loadWorkspace(true); renderAll(); toast(`${good.length} guests saved. Sign in is on for this cruise.`); }
+  catch(e){ if (e.status === 401) return signedOut(); toast(e.message); }
+}
+const doneTxt = (d, id, k) => d[id] && d[id][k] ? "Yes" : `<span class="n">Not yet</span>`;
+function guestSheet(){
+  const r = GL.saved; if (!r || !r.list) return; const d = r.done || {}, l = [...r.list].sort((a, b) => a.room.localeCompare(b.room, "en", {numeric:true}));
+  TC.sheet("Guests", `<div><h2 id="dlgTitle">Who took <em>part</em></h2><p class="lede">It shows who answered, never what they answered.</p></div><table class="mx gs"><thead><tr><th>Guest</th><th>Signed in</th><th>Mid-cruise</th><th>Survey</th></tr></thead><tbody>${l.map(g => `<tr><th>${esc(g.name)}<small>Stateroom ${esc(g.room)}</small></th><td>${doneTxt(d, g.id, "in")}</td><td>${doneTxt(d, g.id, "mid")}</td><td>${doneTxt(d, g.id, "end")}</td></tr>`).join("")}</tbody></table><button class="btn out" data-act="close">Close</button>`);
+}
+/* On the KPI page: how many of the guests on the list took part. Only for a cruise with a guest list. */
+function partHTML(isDemo){
+  const p = isDemo ? null : S.part; if (!p || !p.guests || fbDay !== "all") return ""; const cell = (label, n) => `<div><dt class="caps">${label}</dt><dd>${n}<small>${Math.round(n / p.guests * 100)}%</small></dd></div>`;
+  return `<section class="rp-part"><h2 class="h2">Who took <em>part</em></h2><dl class="facts rp-combined"><div><dt class="caps">On the guest list</dt><dd>${p.guests}<small>guests</small></dd></div>${cell("Signed in", p.in)}${cell("Mid-cruise done", p.mid)}${cell("Survey done", p.end)}</dl>${me().edit && GL.sid === S.cur && GL.saved && GL.saved.list ? `<div class="acts"><button class="cw-link" data-c="glshow">Show the guests</button></div>` : ""}</section>`;
 }
 function teamHTML(){
   const y = '<td>Yes</td>', n = '<td class="n">No</td>', v = '<td>View only</td>';
@@ -311,15 +402,19 @@ function demoFeedback(){
   let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const pool = {
     "Food and dining":{5:"Wonderful dinner, the service was perfect.",4:"Lovely lunch, a little slow at the end.",3:"Coffee at breakfast was lukewarm.",2:"Waited a long time for drinks at dinner.",1:"My dinner arrived cold."},
-    "Stateroom and cleanliness":{5:"Our stateroom is spotless every day.",4:"Very comfortable bed.",3:"The bathroom fan is a little loud.",2:"Room was not made up until late afternoon.",1:"Air conditioning in our room does not work."},
+    "Cleanliness":{5:"Our stateroom is spotless every day.",4:"",3:"",2:"Room was not made up until late afternoon.",1:""},
+    "Stateroom":{5:"",4:"Very comfortable bed.",3:"The bathroom fan is a little loud.",2:"",1:"Air conditioning in our room does not work."},
     "Service and crew":{5:"Best crew we have sailed with.",4:"Friendly and quick at reception.",3:"",2:"Nobody answered the phone at reception last night.",1:""},
     "Excursions":{5:"Our guide this morning was excellent.",4:"Great tour, the bus was a bit late.",3:"The walk was long for some of us.",2:"Too little free time after the tour.",1:""},
     "Entertainment":{5:"The evening show was so much fun.",4:"Loved the live music in the lounge.",3:"Music in the lounge was a little loud.",2:"",1:""}};
   const out = [], seen = new Set(), days = P().days, last = Math.max(1, Math.min(days.length, dayNow(P()) >= 0 ? dayNow(P()) + 1 : days.length));
-  for (let i = 0; i < 46; i++){ const x = r(), rating = x < .5 ? 5 : x < .78 ? 4 : x < .9 ? 3 : x < .97 ? 2 : 1, day = 1 + Math.floor(r() * last), topic = TOPICS[1 + Math.floor(r() * 5)];
+  for (let i = 0; i < 46; i++){ const x = r(), rating = x < .5 ? 5 : x < .78 ? 4 : x < .9 ? 3 : x < .97 ? 2 : 1, day = 1 + Math.floor(r() * last), topic = AREAS[Math.floor(r() * AREAS.length)];
     let text = pool[topic][rating] || ""; if ((rating >= 4 && r() < .35) || seen.has(text)) text = ""; if (text) seen.add(text);
     out.push({sample:true, id:"s" + i, rating, topic, text, day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
   for (let i = 0; i < 19; i++){ const x = r(), day = 1 + Math.floor(r() * last); out.push({sample:true, kind:"recommend", rating: x < .62 ? (r() < .5 ? 10 : 9) : x < .85 ? (r() < .5 ? 8 : 7) : 3 + Math.floor(r() * 4), topic:"", text:"", day, port:days[day-1].port, ts:Date.now() - Math.floor(r() * 36e5 * 40)}); }
+  for (let i = 0; i < 24; i++){ const day = days.length, port = days[day-1].port, ts = Date.now() - Math.floor(r() * 36e5 * 20), one = () => { const x = r(); return x < .6 ? 5 : x < .88 ? 4 : x < .97 ? 3 : 2; }, set = "g" + i, named = i % 3 === 0 ? {guest:"Example guest", room:String(201 + i)} : {};
+    for (const a of AREAS) if (r() < .92) out.push({sample:true, id:set + a, kind:"survey", set, rating:one(), topic:a, text:"", day, port, ts, ...named});
+    out.push({sample:true, id:set, set, rating:one(), topic:WHOLE, text:["A wonderful week. Thank you to the whole crew.","We will be back next year.","Please add more free time in the ports."][i] || "", day, port, ts, ...named}); }
   return out.sort((a,b) => b.ts - a.ts);
 }
 function stats(list){
@@ -334,8 +429,8 @@ const TIPS = {
   sat:"The share of ratings that are 4 or 5 stars. This is the classic guest satisfaction score, also called CSAT.",
   avg:"All star ratings added up and divided by how many there are. 5 is the best.",
   nps:"Guests answer one question: how likely are you to recommend us, from 0 to 10. The score is the share who answer 9 or 10, minus the share who answer 0 to 6. It runs from -100 to +100. Also called NPS.",
-  n:"How many star ratings guests have sent. More ratings make every other number here more reliable.",
-  open:"Ratings of 1 or 2 stars, and low answers to the mid-cruise question, that nobody on the team has marked as handled yet. Reaching the guest while still on board is what turns these around."};
+  n:"How many star ratings guests have sent: the quick feedback, and the overall rating of every survey. More ratings make every other number here more reliable.",
+  open:"Ratings of 1 or 2 stars, also in the survey, and low answers to the mid-cruise question, that nobody on the team has marked as handled yet. Reaching the guest while still on board is what turns these around."};
 function fbData(){
   if (LIVE()){ if (!S.fb) return {loading:true}; return S.fb.length || !S.example ? {all:S.fb, demo:false} : {all:demoFeedback(), demo:true}; }
   return TC.feedback.length ? {all:TC.feedback, demo:false} : {all:demoFeedback(), demo:true};
@@ -355,31 +450,53 @@ function pulseHTML(pl, isDemo, bar){
   const dist = [0,0,0,0,0,0]; let sum = 0; for (const f of pl){ const r = Math.min(5, Math.max(1, Math.round(+f.rating || 0))); dist[r]++; sum += r; }
   const mx = Math.max(1, ...dist.slice(1)), when = day ? `day ${day}${days[day-1] && days[day-1].port ? ", " + esc(days[day-1].port) : ""}` : "";
   return `<div class="rp-cols rp-pulse"><section><h2 class="h2">Mid-cruise <em>question</em></h2>
-      <p class="cw-hint">"Are you enjoying your cruise?"${day ? ` Asked once on every guest phone on ${when}.` : ""}</p>
+      <p class="cw-hint">"Are you enjoying your cruise?"${day ? ` Asked on every guest phone on ${when}${TC.pulseEnd(P()) > day ? `, and until day ${TC.pulseEnd(P())} on phones that have not answered` : ""}.` : ""}</p>
       ${n ? `<dl class="facts"><div><dt class="caps">Average answer</dt><dd>${(sum / n).toFixed(1)}<small>of 5</small></dd></div><div><dt class="caps">Yes or very much</dt><dd>${Math.round((dist[4] + dist[5]) / n * 100)}%</dd></div><div><dt class="caps">Answers</dt><dd>${n}${g && fbDay === "all" ? `<small>of ${esc(g)} guests</small>` : ""}</dd></div></dl>` : `<p class="body">No answers yet.</p>`}</section>
     <section><h2 class="h2">How guests <em>answered</em></h2>${n ? [5,4,3,2,1].map(r => bar(PULSE_WORDS[r], dist[r], mx, `${dist[r]}<small>${Math.round(dist[r] / n * 100)}%</small>`, `${dist[r]} answered ${PULSE_WORDS[r]}`)).join("") : `<p class="cw-hint">The answers appear here the moment a guest taps a face.</p>`}</section></div>`;
 }
-/* The star ratings and the mid-cruise answers side by side, and the two together. Both are 1 to 5, so the combined
-   result is the average of every star rating and every mid-cruise answer. The star numbers above stay the star ratings alone. */
-function combinedHTML(st, pl, isDemo){
-  const pn = pl.length, ps = pl.reduce((s, f) => s + Math.min(5, Math.max(1, Math.round(+f.rating || 0))), 0), all = st.n + pn; if (isDemo || !all) return "";
-  const cell = (label, v, note) => `<div><dt class="caps">${label}</dt><dd>${v}<small>${note}</small></dd></div>`;
-  return `<dl class="facts rp-combined">${cell("Star ratings", st.n ? st.avg.toFixed(1) : "n/a", `${st.n} ${st.n === 1 ? "rating" : "ratings"}`)}${cell("Mid-cruise question", pn ? (ps / pn).toFixed(1) : "n/a", `${pn} ${pn === 1 ? "answer" : "answers"}`)}${cell("Combined result", ((st.avg * st.n + ps) / all).toFixed(1), `of 5, from ${all} ${all === 1 ? "answer" : "answers"}`)}</dl>`;
+/* The survey at the end of the cruise: how many guests answered, the cruise overall, and the six areas, the best one first. */
+function surveyHTML(rows, rl, bar){
+  const all = rows.filter(f => f.kind !== "survey"), sets = new Set(rows.map(f => f.set)).size, g = P().guests, by = stats(rows.filter(f => f.kind === "survey")).byTopic, days = P().days, from = TC.endFrom(P()) + 1;
+  if (!sets && fbDay !== "all" && +fbDay < from) return "";
+  const avg = all.length ? all.reduce((s, f) => s + (+f.rating || 0), 0) / all.length : 0, named = new Set(all.filter(f => f.guest).map(f => f.set)).size, rec = npsOf(rl.filter(f => f.set));
+  const areas = Object.entries(by).sort((a, b) => b[1].s / b[1].n - a[1].s / a[1].n);
+  return `<div class="rp-cols rp-survey"><section><h2 class="h2">End of cruise <em>survey</em></h2>
+      <p class="cw-hint">Guests can answer it from day ${from}${days[from - 1] && days[from - 1].port ? ", " + esc(days[from - 1].port) : ""}, until 48 hours after the cruise.</p>
+      ${sets ? `<dl class="facts"><div><dt class="caps">Overall</dt><dd>${avg.toFixed(1)}<small>of 5</small></dd></div><div><dt class="caps">Guests answered</dt><dd>${sets}${g && fbDay === "all" ? `<small>${Math.round(sets / g * 100)}% of ${esc(g)} guests</small>` : `<small>&nbsp;</small>`}</dd></div><div><dt class="caps">Recommend score</dt><dd>${rec === null ? "n/a" : signed(rec)}<small>${named} with a name</small></dd></div></dl>` : `<p class="body">No answers yet.</p>`}</section>
+    <section><h2 class="h2">What they <em>rated</em></h2>${areas.length ? areas.map(([t, v]) => bar(t, v.s / v.n, 5, `${(v.s / v.n).toFixed(1)}<small>${v.n}</small>`, `${t}: ${(v.s / v.n).toFixed(2)} of 5 from ${v.n} guests`)).join("") : `<p class="cw-hint">The six areas appear here with the first survey.</p>`}</section></div>`;
+}
+/* Everything side by side, in the order guests are asked, and the result of all of it together. Every answer here is 1 to 5,
+   so the combined result is the average of every quick rating, every mid-cruise answer and the overall rating of every survey. */
+function combinedHTML(list, pl, isDemo){
+  const sum = l => l.reduce((s, f) => s + Math.min(5, Math.max(1, Math.round(+f.rating || 0))), 0), qk = list.filter(f => !f.set), sv = list.filter(f => f.set), all = list.length + pl.length; if (!all) return "";
+  const cell = (label, l, one, many) => `<div><dt class="caps">${label}</dt><dd>${l.length ? (sum(l) / l.length).toFixed(1) : "n/a"}<small>${l.length} ${l.length === 1 ? one : many}</small></dd></div>`;
+  return `<dl class="facts rp-combined">${cell("Quick feedback", qk, "rating", "ratings")}${cell("Mid-cruise question", pl, "answer", "answers")}${cell("End of cruise survey", sv, "guest", "guests")}<div><dt class="caps">Combined result</dt><dd>${((sum(list) + sum(pl)) / all).toFixed(1)}<small>of 5, from ${all} ${all === 1 ? "answer" : "answers"}</small></dd></div></dl>`;
+}
+/* Who wrote it: only a survey can carry a name, and only if the guest chose so. */
+const whoTxt = f => f.guest ? `${f.guest}${f.room ? ", stateroom " + f.room : ""}` : f.set ? "Anonymous" : "";
+/* The low answers of one survey belong to one guest: they are one follow up, with every low area named and the guest's comment. */
+function groupLows(lows, all){
+  const out = [], seen = {};
+  for (const f of lows){ if (!f.set){ out.push(f); continue; } const s = seen[f.set]; if (s){ s.low.push(f); if (!f.handledAt) s.handledAt = null; continue; }
+    const o = all.find(x => x.set === f.set && x.kind === "rating") || {}, g = seen[f.set] = {...f, kind:"set", low:[f], text:o.text || ""}; out.push(g); }
+  return out;
 }
 function kpiHTML(){
   const data = fbData(); if (data.loading){ loadFeedback(); return `<div class="rp"><p class="cw-hint">Loading guest feedback</p></div>`; }
   const isDemo = data.demo, inDay = f => fbDay === "all" || String(f.day) === fbDay, days = P().days, g = P().guests;
   /* Three kinds of answers: star ratings, the recommend question, and the mid-cruise question (pulse). The mid-cruise answers
      have their own block and are not part of the star numbers. A low one (1 or 2) is followed up like a low rating. */
-  const isStar = f => f.kind !== "recommend" && f.kind !== "pulse";
+  const isStar = f => f.kind !== "recommend" && f.kind !== "pulse" && f.kind !== "survey";      /* the overall rating of a survey is a star rating, its six areas have their own block */
   const list = data.all.filter(f => isStar(f) && inDay(f)), rl = data.all.filter(f => f.kind === "recommend" && inDay(f)), pl = data.all.filter(f => f.kind === "pulse" && inDay(f)), st = stats(list), nps = npsOf(rl);
-  const canHandle = LIVE() && me().edit && !isDemo, lows = data.all.filter(f => f.kind !== "recommend" && inDay(f) && +f.rating <= 2), open = lows.filter(f => !f.handledAt), handled = lows.filter(f => f.handledAt);
+  const svRows = data.all.filter(f => f.set && f.kind !== "recommend" && inDay(f)), qst = stats(list.filter(f => !f.set));
+  const canHandle = LIVE() && me().edit && !isDemo, lows = groupLows(data.all.filter(f => f.kind !== "recommend" && inDay(f) && +f.rating <= 2), data.all), open = lows.filter(f => !f.handledAt), handled = lows.filter(f => f.handledAt);
   const bar = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip)}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
-  const topics = Object.entries(st.byTopic).sort((a,b) => b[1].s/b[1].n - a[1].s/a[1].n), maxDist = Math.max(1, ...st.dist.slice(1));
+  const topics = Object.entries(qst.byTopic).sort((a,b) => b[1].s/b[1].n - a[1].s/a[1].n), maxDist = Math.max(1, ...st.dist.slice(1));
   const dn = Object.keys(st.byDay).map(Number).filter(Boolean).sort((a,b) => a - b), dAvg = n => st.byDay[n].s / st.byDay[n].n;
   const delta = fbDay === "all" && dn.length > 1 ? dAvg(dn.at(-1)) - dAvg(dn.at(-2)) : null;
   const trend = delta === null ? "" : Math.abs(delta) < .05 ? ` Day ${dn.at(-1)} is level with day ${dn.at(-2)}.` : ` Day ${dn.at(-1)} is ${delta > 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} on day ${dn.at(-2)}.`;
-  const head = f => `<span class="caps"><span>${f.kind === "pulse" ? `<b>${Math.round(+f.rating)||0} of 5</b>` : `<b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>`}&nbsp; ${esc(f.kind === "pulse" ? "Mid-cruise question, " + (PULSE_WORDS[Math.round(+f.rating)] || "") : f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}`;
+  const who = f => whoTxt(f) ? `<small class="who">${esc(whoTxt(f))}</small>` : "";
+  const head = f => f.kind === "set" ? `<span class="caps"><span><b>Survey</b>&nbsp; ${f.low.map(x => `${esc(x.topic === WHOLE ? "Overall" : x.topic)} ${Math.round(+x.rating)} of 5`).join(", ")}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.low.filter(x => x.kind === "survey" && x.text).map(x => `<p>${esc(x.topic)}: ${esc(x.text)}</p>`).join("")}${f.text ? `<p>${esc(f.text)}</p>` : ""}${who(f)}` : `<span class="caps"><span>${f.kind === "pulse" ? `<b>${Math.round(+f.rating)||0} of 5</b>` : `<b aria-label="${f.rating} of 5 stars">${starsTxt(Math.round(+f.rating)||0)}</b>`}&nbsp; ${esc(f.kind === "pulse" ? "Mid-cruise question, " + (PULSE_WORDS[Math.round(+f.rating)] || "") : f.set ? "End of cruise survey" + (f.kind === "survey" ? ", " + f.topic : "") : f.topic)}</span><span>Day ${esc(f.day||"")}${f.port ? ", " + esc(f.port) : ""}</span></span>${f.text ? `<p>${esc(f.text)}</p>` : ""}${who(f)}`;
   /* what is waiting, in words: star ratings, answers to the mid-cruise question, or both */
   const lowWord = L => { const p = L.filter(f => f.kind === "pulse").length, one = L.length === 1; return !p ? (one ? "low rating" : "low ratings") : p === L.length ? (one ? "low answer" : "low answers") : "low ratings and answers"; };
   const q = f => `<div class="q">${head(f)}</div>`;
@@ -389,7 +506,8 @@ function kpiHTML(){
   const top = `<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
       <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
         <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
-  if (!st.n && !rl.length && !pl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
+  if (LIVE() && me().edit) loadGuests();
+  if (!st.n && !rl.length && !pl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${partHTML(isDemo)}${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
     ${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
   return `<div class="rp">${top}
     <h1>${st.n ? `Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em>` : `Guests on <em>${scope}</em>`}</h1>
@@ -400,10 +518,12 @@ function kpiHTML(){
       <div><dt class="caps">Recommend score ${TIP(TIPS.nps)}</dt><dd>${nps === null ? "n/a" : signed(nps)}<small>${rl.length} ${rl.length===1?"answer":"answers"}</small></dd></div>
       <div><dt class="caps">Ratings received ${TIP(TIPS.n)}</dt><dd>${st.n}${g && fbDay === "all" ? `<small>${(st.n / g).toFixed(1)} per guest</small>` : ""}</dd></div>
       <div class="${open.length?"warn":""}"><dt class="caps">Open follow ups ${TIP(TIPS.open)}</dt><dd>${open.length}<small>${handled.length} handled</small></dd></div></dl>
-    ${combinedHTML(st, pl, isDemo)}
+    ${combinedHTML(list, pl, isDemo)}
+    ${partHTML(isDemo)}
+    ${surveyHTML(svRows, rl, bar)}
     ${pulseHTML(pl, isDemo, bar)}
     <div class="rp-cols">
-      <section><h2 class="h2">By <em>department</em></h2>${topics.map(([t,v]) => bar(t, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${v.n}</small>`, `${t}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`)).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
+      <section><h2 class="h2">Quick <em>feedback</em></h2>${topics.map(([t,v]) => bar(t, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${v.n}</small>`, `${t}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`)).join("") || `<p class="cw-hint">No quick feedback yet. Guests send it with the speech bubble at the top of the app.</p>`}</section>
       <section><h2 class="h2">How guests <em>rated</em></h2>${st.n ? [5,4,3,2,1].map(r => bar(r + (r===1?" star":" stars"), st.dist[r], maxDist, `${st.dist[r]}<small>${Math.round(st.dist[r]/st.n*100)}%</small>`, `${st.dist[r]} ratings of ${r}`)).join("") : `<p class="cw-hint">No star ratings yet.</p>`}</section>
       <section><h2 class="h2">Day by <em>day</em></h2>${dn.map((n, k) => { const v = st.byDay[n], d = days[n-1], dl = k ? dAvg(n) - dAvg(dn[k-1]) : 0; return bar(`Day ${n}${d ? ", " + d.port : ""}`, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${k && Math.abs(dl) >= .05 ? (dl > 0 ? "up " : "down ") + Math.abs(dl).toFixed(1) : v.n}</small>`, `Day ${n}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`); }).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
       <section><h2 class="h2">Follow <em>up</em></h2>${lows.length ? open.map(fu).join("") + handled.map(fu).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars${pl.length ? ", and no low answers to the mid-cruise question" : ""}.</p>`}</section></div>
@@ -474,7 +594,7 @@ async function repCheck(file){
 function fbCsv(){
   const d = fbData(), all = d.all || [], /* Guests write the comments. A comment that starts like a spreadsheet formula (= + - @) gets a leading apostrophe, so Excel shows it as text and never runs it. */
     cell = v => { let s = String(v ?? "").replace(/[\r\n\t]+/g, " "); if (typeof v !== "number" && /^\s*[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  return ["Day,Port,Question,Score,Department,Comment,When,Handled by,Handled note", ...all.map(f => [f.day, f.port, f.kind === "recommend" ? "Recommend 0 to 10" : f.kind === "pulse" ? "Enjoying the cruise 1 to 5" : "Stars 1 to 5", f.rating, f.topic, f.text, when(f.ts), f.handledBy, f.handledNote].map(cell).join(","))].join("\r\n");
+  return ["Day,Port,Question,Score,Department,Comment,When,Handled by,Handled note,Guest,Stateroom", ...all.map(f => [f.day, f.port, f.kind === "recommend" ? "Recommend 0 to 10" : f.kind === "pulse" ? "Enjoying the cruise 1 to 5" : f.set ? "End of cruise survey 1 to 5" : "Stars 1 to 5", f.rating, f.topic, f.text, when(f.ts), f.handledBy, f.handledNote, f.guest, f.room].map(cell).join(","))].join("\r\n");
 }
 
 /* ---------- assistant ---------- */
@@ -655,7 +775,7 @@ const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
 /* The same program with its fields always in the same order, so "is anything different" never trips over formatting. */
-const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", early:p.early === true, pulse:Number.isInteger(p.pulse) ? p.pulse : null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
+const canon = p => JSON.stringify({title:str(p.title,120), name:str(p.name,80), start:p.start||null, from:p.from||"", until:p.until||"", early:p.early === true, pulse:Number.isInteger(p.pulse) ? p.pulse : null, guests:p.guests ?? null, days:(p.days||[]).map(d => ({port:d.port||"", country:d.country||"", img:d.img||"", arrive:d.arrive||"", aboard:d.aboard||"", depart:d.depart||"", note:d.note||"", by:d.by||"", ship:[d.shipLink||"", d.shipAddr||"", d.shipAt||""], city:d.city ? [d.city.port||"", d.city.lead||"", d.city.know||[], d.city.see||[], (d.city.photos||[]).map(x => [x.src, x.by||"", x.lic||"", x.page||""])] : null,
   events:(d.events||[]).map(e => ({id:e.id, t:e.t||"", e:e.e||"", title:e.title||"", venue:e.venue||"", cat:e.cat||"ship", note:e.note||""}))}))});
 
 /* From when to when a cruise runs, as text that compares the way the moments do (the same rule as server/cruises.mjs). */
@@ -686,7 +806,8 @@ async function loadWorkspace(first, force, want){
   const asked = want || S.cur || pref(), r = await TC.api("GET", "workspace?cruise=" + encodeURIComponent(asked)), prevVer = S.ver, prevOpen = S.open, moved = r.cruise !== S.cur;
   TC.store.user = r.user; TC.role = r.user.role;
   if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
-  Object.assign(S, {cur:r.cruise || "", live:r.live || "", near:r.near || r.live || "", opens:typeof r.opens === "string" ? r.opens : "", cruises:Array.isArray(r.cruises) ? r.cruises : [], base:r.program || null, ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, now:typeof r.now === "string" ? r.now : "", loadedAt:Date.now()});
+  try { if (r.word) localStorage.setItem("tc-word", r.word); else localStorage.removeItem("tc-word"); } catch(e){}      /* this device opens the guest app without a guest sign in */
+  Object.assign(S, {gate:!!r.gate, cur:r.cruise || "", live:r.live || "", near:r.near || r.live || "", opens:typeof r.opens === "string" ? r.opens : "", cruises:Array.isArray(r.cruises) ? r.cruises : [], base:r.program || null, ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, now:typeof r.now === "string" ? r.now : "", loadedAt:Date.now()});
   try { sessionStorage.setItem("tc-cruise", S.cur); } catch(e){}
   /* The guest side of this device follows the same rule as every phone: if the open cruise is the one guests see, its newest version is handed over. */
   if (r.program && r.ver > 0 && r.cruise === r.live) TC.offer(r.program, r.cruise, r.ver);
@@ -694,7 +815,7 @@ async function loadWorkspace(first, force, want){
   if (first || force || moved || sd.ver > S.draftVer){
     if (!first && !moved && theirs && sd.by && sd.by !== who()) toast(`${sd.by} changed the draft. You now see their version.`);
     draft = theirs || clone(S.base || TC.program); S.draftVer = sd.ver || 0; S.draftBy = theirs ? sd.by || "" : ""; S.draftAt = theirs ? sd.at || null : null;
-    if (moved){ dsel = Math.max(0, dayNow(draft)); history = []; S.fb = S.ins = S.reports = null; fbDay = "all"; S.example = S.insExample = false; }
+    if (moved){ dsel = Math.max(0, dayNow(draft)); history = []; S.fb = S.ins = S.reports = S.part = null; fbDay = "all"; S.example = S.insExample = false; }
   }
   if (!first && !moved && r.ver !== prevVer && r.publishedBy && r.publishedBy !== who()) toast(`${r.publishedBy} published a new version of this cruise.`);
   if (!first && r.openFollowUps > prevOpen) toast("A new low rating needs follow up.");
@@ -756,7 +877,7 @@ async function eoGo(b){
   /* What the team already made for a port stays with that port: its city page and its chosen photo. The note of a day stays when the day keeps its port. */
   const old = draft.days.map(x => clone(x)), keepWork = (day, i) => { const same = old.find(x => x.port && plainName(x.port) === plainName(day.port)), here = old[i] && plainName(old[i].port) === plainName(day.port) ? old[i] : null;
     if (same){ if (same.city) day.city = same.city; if (same.img) day.img = same.img; if (!day.country && same.country) day.country = same.country; }
-    if (here){ if (here.note) day.note = here.note; if (here.by) day.by = here.by; }
+    if (here){ if (here.note) day.note = here.note; if (here.by) day.by = here.by; for (const k of ["shipLink","shipAddr","shipAt"]) if (here[k]) day[k] = here[k]; }
     return day; };
   const one = async i => {
     const d = job.days[i], f = d.facts, L = `Day ${i + 1}`, date = start ? isoOf(TC.dateFor({start}, i)) : "", calls = (job.calls || []).filter(c => c.date === date), call = calls[0] || null, tabT = k => TCEO.timeOf(f[k]);
@@ -856,7 +977,7 @@ function flushDraft(){
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushDraft(); }); addEventListener("pagehide", flushDraft);
 function signedOut(){ saving = false; toast("You were signed out. Please sign in again."); TC.exit(); location.hash = "#crew"; }
 async function loadFeedback(){
-  try { const [f, s] = await Promise.all([TC.api("GET", "feedback?sid=" + encodeURIComponent(SID())), TC.api("GET", "sailings")]); if (f.sid && f.sid !== SID()) return; S.fb = f.feedback; S.sailings = s.sailings; }
+  try { const [f, s] = await Promise.all([TC.api("GET", "feedback?sid=" + encodeURIComponent(SID())), TC.api("GET", "sailings")]); if (f.sid && f.sid !== SID()) return; S.fb = f.feedback; S.part = f.part || null; S.sailings = s.sailings; }
   catch(e){ if (e.status === 401) return signedOut(); S.fb = S.fb || []; toast("Guest feedback could not be loaded."); }
   renderHead(); if (section === "feedback") renderMain();
 }
@@ -913,6 +1034,7 @@ function changes(a, b){
     for (const [k, lab] of [["arrive","arrival"],["aboard","all aboard"],["depart","departure"]]) if ((x[k]||"") !== (y[k]||"")) out.push(`${P}: ${lab} ${x[k] ? fmt(x[k]) : "empty"} is now ${y[k] ? fmt(y[k]) : "empty"}`);
     if ((x.note||"") !== (y.note||"") || (x.by||"") !== (y.by||"")) out.push(`${P}: day note changed`);
     if ((x.img||"") !== (y.img||"")) out.push(`${P}: photo changed`);
+    if ((x.shipLink||"") !== (y.shipLink||"") || (x.shipAddr||"") !== (y.shipAddr||"") || (x.shipAt||"") !== (y.shipAt||"")) out.push(`${P}: ${y.shipLink || y.shipAddr ? "the location of the ship is " + (y.shipAddr || "a map link") : "the location of the ship is removed"}`);
     const xm = new Map(x.events.map(e => [e.id, e])), ym = new Map(y.events.map(e => [e.id, e]));
     for (const e of y.events){ const o = xm.get(e.id);
       if (!o){ out.push(`${P}: added ${e.title || "an event"}${e.t ? " at " + fmt(e.t) : ""}`); continue; }
@@ -1098,6 +1220,9 @@ function shareHTML(){
     <div class="share"><div class="card" id="shCard"><img src="img/logo.png" alt="Transcend"><div class="qr" id="shQr" data-keep role="img" aria-label="QR code that opens the app"></div><p class="t">Your daily program</p><p class="s">Point your phone camera at the code</p><p class="u">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</p></div>
       <div><div class="field"><label class="caps" for="shUrl">Guest link</label><input id="shUrl" readonly value="${esc(url)}"></div>
         <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(url)}" data-ok="Link copied.">Copy the link</button><button class="cw-btn out" data-c="printcard">Print the card</button><button class="cw-btn out" data-c="saveqr">Save the code as a picture</button></div>
+        ${(() => { const x = LIVE() && cruiseOf(S.cur); if (!x || x.kind === "draft" || !x.a) return ""; const u = url + "?c=" + encodeURIComponent(x.sid);
+          return `<h2 class="h2">Link for <em>this cruise</em></h2><p class="body"><b>${esc(cruiseLabel(x))}.</b> Send this one to guests before they come on board, also while another cruise is still running. It tells them when their cruise starts and where the ship is. From the start it opens their daily program.</p><div class="field"><label class="caps" for="shCruise">Cruise link</label><input id="shCruise" readonly value="${esc(u)}"></div>
+          <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(u)}" data-ok="Cruise link copied.">Copy the cruise link</button><button class="cw-btn out" data-c="saveqr" data-v="${esc(u)}">Save its code as a picture</button></div>`; })()}
         <h2 class="h2">Where to <em>put it</em></h2><p class="body">Print the card for reception, the staterooms and the daily program sheet. Put the link in the welcome message.</p>
         <h2 class="h2">Team <em>sign in</em></h2><p class="body">For the team only. Do not print this one.</p><div class="field"><label class="caps" for="shTeam">Team link</label><input id="shTeam" readonly value="${esc(team)}"></div>
         <div class="acts"><button class="cw-btn out" data-c="copy" data-v="${esc(team)}" data-ok="Team link copied.">Copy the team link</button></div></div></div></div>`;
@@ -1105,7 +1230,7 @@ function shareHTML(){
 let qrLoad = null;
 const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.min.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
 async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el || (el.dataset.url === appUrl() && el.firstChild)) return; const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); el.dataset.url = appUrl(); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
-async function saveQr(){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#00173D";
+async function saveQr(link){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(link || appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#00173D";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
     const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "transcend-app-code.png"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-app-code.png."); } catch(e){ toast("Saving pictures is blocked in this view."); } }
 
@@ -1120,6 +1245,8 @@ function onClick(ev){
   else if (c === "addday"){ if (!sure(b, "Click again", b.querySelector("span"))) return; draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
   else if (c === "rmday"){ if (!sure(b, "Click again to remove this day")) return; draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); }
   else if (c === "cityai"){ if (ownCity(draft.days[dsel]) && !S.cityBusy && !sure(b, LIVE() && S.ai ? "Click again to replace this page" : "Click again to replace the photos")) return; cityAI(); }
+  else if (c === "shipfind") shipFind();
+  else if (c === "shiprm"){ if (!sure(b, "Click again to remove")) return; const d = draft.days[dsel]; delete d.shipLink; delete d.shipAddr; delete d.shipAt; delete d.shipAsked; changed(true); }
   else if (c === "cityrm"){ if (!sure(b, "Click again to remove")) return; delete draft.days[dsel].city; S.cityRev++; changed(true); }
   else if (c === "cityshot"){ const own = ownCity(draft.days[dsel]); if (!own) return; const src = b.dataset.src, list = own.photos || (own.photos = []), k = list.findIndex(x => x.src === src);
     if (k >= 0) list.splice(k, 1); else { const f = S.cityFound && S.cityFound.list.find(x => x.src === src); if (!f) return; if (list.length >= 6){ toast("Six photos at most. Take one out first."); return; } list.push({src:f.src, by:f.by, lic:f.lic, page:f.page}); }
@@ -1137,7 +1264,7 @@ function onClick(ev){
   else if (c === "goto"){ TC.closeSheet(); if (b.dataset.s){ section = b.dataset.s; } else { section = "program"; dsel = +b.dataset.d || 0; } renderHead(); renderMain(null, true); }
   else if (c === "copy"){ try { navigator.clipboard.writeText(b.dataset.v).then(() => toast(b.dataset.ok || "Copied."), () => toast("Copying is blocked in this view.")); } catch(e){ toast("Copying is blocked in this view."); } }
   else if (c === "printcard"){ document.body.classList.add("printcard"); setTimeout(() => { window.print(); document.body.classList.remove("printcard"); }, 60); }
-  else if (c === "saveqr") saveQr();
+  else if (c === "saveqr") saveQr(b.dataset.v);
   else if (c === "uadd" || c === "ureset" || c === "uoff" || c === "uon") userAction(b, c);
   else if (c === "urolego") roleGo(b);
   else if (c === "opencruise") openCruise(b.dataset.sid);
@@ -1148,6 +1275,14 @@ function onClick(ev){
   else if (c === "eopick") $("#eoFile").click();
   else if (c === "eogo") eoGo(b);
   else if (c === "eolast") eoResult();
+  else if (c === "glpick") $("#glFile").click();
+  else if (c === "gledit"){ GL.edit = GL.saved.list.map(g => ({...g})); GL.look = []; GL.file = GL.saved.file || ""; renderMain(null, true); }
+  else if (c === "glcancel"){ GL.edit = null; GL.look = []; renderMain(null, true); }
+  else if (c === "gladd"){ GL.edit.unshift({name:"", room:""}); renderMain(null, true); const el = $('[data-gl="name"][data-i="0"]'); if (el) el.focus(); }
+  else if (c === "glrm"){ GL.edit.splice(+b.dataset.i, 1); renderMain(null, true); }
+  else if (c === "glsave") saveGuests(b);
+  else if (c === "glshow"){ loadGuests(true).then(guestSheet); }
+  else if (c === "gloff"){ if (!sure(b, "Click again: the names are deleted, the app opens for everyone")) return; TC.api("DELETE", "guests?sid=" + encodeURIComponent(S.cur)).then(() => loadGuests(true)).then(() => toast("The guest list is deleted. The app opens for everyone."), e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "times") timesSheet(b.dataset.sid);
   else if (c === "timesgo") timesGo(b);
   else if (c === "tmearly"){ b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); }
@@ -1161,7 +1296,7 @@ function onClick(ev){
   else if (c === "fbcsv"){ try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + fbCsv()], {type:"text/csv"})); a.download = "transcend-guest-feedback.csv"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-guest-feedback.csv."); } catch(e){ toast("Saving files is blocked in this view."); } }
   else if (c === "fbdone"){ const id = b.closest(".q").dataset.id; TC.sheet("Follow up", `<div><h2 id="dlgTitle">Mark as <em>handled</em></h2><p class="lede">Your name and the time are saved with it.</p></div><div class="field"><label class="caps" for="fuNote">What was done, in a few words</label><textarea id="fuNote" placeholder="For example: spoke with the guest, room serviced again"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn" data-c="fbsave" data-id="${esc(id)}">Save</button>`); }
   else if (c === "fbsave" || c === "fbreopen"){ if (c === "fbreopen" && !sure(b, "Click again to reopen")) return; const id = c === "fbsave" ? b.dataset.id : b.closest(".q").dataset.id, note = c === "fbsave" ? document.getElementById("fuNote").value : "";
-    TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { const k = S.fb.findIndex(f => f.id === id); if (k >= 0) S.fb[k] = r.feedback; S.open = S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).length; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
+    TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { for (const x of r.all || [r.feedback]){ const k = S.fb.findIndex(f => f.id === x.id); if (k >= 0) S.fb[k] = x; } S.open = new Set(S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).map(f => f.set || f.id)).size; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "discard"){ if (sure(b, "Click again")){
       if (fresh()){ /* a cruise that was never published: without its draft it is gone */
         clearTimeout(saveT); saveT = null; const gone = S.cur;
@@ -1192,7 +1327,8 @@ function onInput(ev){
   /* Typing changes the page without drawing it again. The next drawing therefore compares field by field, so a field
      that was typed in goes back to what the draft says (after Discard, say) instead of keeping what was typed. */
   { const m = $("#cwMain"); if (m && m.contains(el)) m._h = null; }
-  if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; changed(false); }
+  if (el.dataset.gl){ const g = GL.edit && GL.edit[+el.dataset.i]; if (g){ g[el.dataset.gl] = el.value; const tr = el.closest("tr"); if (tr) tr.classList.toggle("bad", !g.name.trim() || !/\d/.test(g.room)); } return; }
+  if (el.dataset.df){ const d = draft.days[dsel]; d[el.dataset.df] = valOf(el); if (el.dataset.df === "port" && d.img !== "none") d.img = ""; if (/^ship/.test(el.dataset.df)){ delete d.shipAt; delete d.shipAsked; const f = $("[data-c=shipfind]"); if (f) f.disabled = !(d.shipLink || d.shipAddr); } changed(false); }
   else if (el.dataset.cf){ const own = ownCity(draft.days[dsel]), k = el.dataset.cf; if (!own) return;
     if (k === "lead") own.lead = str(el.textContent, 300);
     else if (k === "know") own.know = el.value.split("\n").map(x => str(x, 320)).filter(Boolean).slice(0, 6);
@@ -1213,7 +1349,7 @@ function openSailing(file){
   const r = new FileReader();
   r.onload = () => { try { let t = String(r.result).replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "").replace(/^\s*window\.TC_PROGRAM\s*=\s*/, "").replace(/;\s*$/, ""); const p = JSON.parse(t);
       if (!p || !Array.isArray(p.days) || !p.days.length) throw 0;
-      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), ...(draft.early === true ? {early:true} : {}), ...(Number.isInteger(draft.pulse) ? {pulse:draft.pulse} : {}), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); return x; })};
+      history.push(JSON.stringify(draft)); draft = {...(LIVE() ? {sid:S.cur} : TC.slug(p.sid) ? {sid:TC.slug(p.sid)} : {}), title:str(p.title, 80), name:str(p.name, 80), start:ISO.test(p.start||"") ? p.start : null, from:normTime(p.from), until:normTime(p.until), ...(draft.early === true ? {early:true} : {}), ...(Number.isInteger(draft.pulse) ? {pulse:draft.pulse} : {}), guests:Number.isFinite(+p.guests) && p.guests !== null && p.guests !== "" ? Math.max(0, Math.round(+p.guests)) : null, days:p.days.slice(0, 30).map(d => { const x = mkDay(d, []); if (IMGS.includes(d.img) || d.img === "none") x.img = d.img; if (str(d.by)) x.by = str(d.by, 60); for (const k of ["shipLink","shipAddr","shipAt"]) if (str(d[k])) x[k] = str(d[k], 600); return x; })};
       dsel = 0; section = "program"; changed(true, null, true); toast(`Cruise file opened in your draft: ${draft.days.length} days. Publish when it is right.`);
     } catch(e){ toast("That file is not a cruise file."); } };
   r.readAsText(file);
@@ -1223,6 +1359,7 @@ function onChange(ev){
   if (el.dataset.u === "role"){ roleSheet(el); return; }
   if (el.id === "sfFile"){ if (el.files[0]) openSailing(el.files[0]); el.value = ""; return; }
   if (el.id === "repFile"){ if (el.files[0]) repCheck(el.files[0]); el.value = ""; return; }
+  if (el.id === "glFile"){ if (el.files[0]) readGuests(el.files[0]); el.value = ""; return; }
   if (el.id === "eoFile"){ if (el.files[0]) eoRead(el.files[0]); el.value = ""; return; }
   if (el.dataset.c2 === "cruise"){ openCruise(el.value); return; }
   if (el.dataset.c2 === "fbday"){ fbDay = el.value; renderMain(); }
@@ -1238,7 +1375,7 @@ TC.crewStart = async function(){
     const extra = Promise.all([quiet(TC.api("GET", "feedback?sid=" + q)), quiet(TC.api("GET", "sailings")), can("team") ? quiet(TC.api("GET", "users")) : null, can("insights") ? quiet(TC.api("GET", "insights?sid=" + q)) : null]);
     try { await loadWorkspace(true); } catch(e){ if (e.status === 401 || e.status === 403){ TC.exit(); location.hash = ""; location.hash = "#crew"; return false; } draft = draft || clone(TC.program); toast("The server could not be reached. You see the last program this device has."); }
     /* Numbers of another cruise are never shown: if the answer is about a different cruise than the one that is open, it is dropped and asked again when its page opens. */
-    const take = ([f, s, u, i]) => { if (f && !S.fb && f.sid === SID()) S.fb = f.feedback; if (s && !S.sailings) S.sailings = s.sailings; if (i && !S.ins && i.sid === SID()) S.ins = i; if (u && !S.users) S.users = u.users; };
+    const take = ([f, s, u, i]) => { if (f && !S.fb && f.sid === SID()){ S.fb = f.feedback; S.part = f.part || null; } if (s && !S.sailings) S.sailings = s.sailings; if (i && !S.ins && i.sid === SID()) S.ins = i; if (u && !S.users) S.users = u.users; };
     /* the workspace does not wait long for the pages behind the first one: what is late simply lands when it arrives */
     const first = me().sections.includes(section) ? section : me().sections[0], got = first === "program" ? await Promise.race([extra, new Promise(r => setTimeout(r, 300))]) : await extra;
     if (got) take(got); else extra.then(r => { take(r); if (draft && document.body.classList.contains("crewmode")){ renderHead(); if (section !== "program" && section !== "settings") renderMain(); } });

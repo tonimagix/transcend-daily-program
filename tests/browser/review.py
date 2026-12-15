@@ -53,9 +53,9 @@ with sync_playwright() as p:
 
     # ---------- a rating sent with no connection ----------
     c, pg = page(has_touch=True, is_mobile=True, at="2026-12-08T09:05:00Z"); load(pg)
-    pg.tap('#tabs [data-t="feedback"]'); pg.wait_for_timeout(400); c.set_offline(True)
-    pg.tap(".stars button:nth-child(5)"); ok("stars say which one is chosen", pg.evaluate("[...document.querySelectorAll('.stars button')].map(b => b.getAttribute('aria-pressed')).join()") == "false,false,false,false,true")
-    pg.tap('.opts button >> nth=0'); pg.fill("#fbText", "Sent from a tunnel"); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
+    pg.tap("#askBtn"); pg.wait_for_timeout(400); c.set_offline(True)
+    pg.tap("#dlg .stars button:nth-child(5)"); ok("stars say which one is chosen", pg.evaluate("[...document.querySelectorAll('#dlg .stars button')].map(b => b.getAttribute('aria-pressed')).join()") == "false,false,false,false,true")
+    pg.tap('#dlg .opts button >> nth=0'); pg.fill("#fbText", "Sent from a tunnel"); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
     ok("no connection: the guest is told the truth", pg.inner_text("#fbState") == HELD, pg.inner_text("#fbState"))
     ok("no connection: the rating is kept on the phone", outbox(pg) == 1 and "Sent from a tunnel" not in texts())
     # the app is closed and opened again, the server still cannot be reached for ratings
@@ -65,7 +65,7 @@ with sync_playwright() as p:
     sent = until(pg, f"(JSON.parse(localStorage.getItem('{OUTKEY}') || '[]')).length === 0")
     ok("connection back: the rating reaches the team, once", sent and texts().count("Sent from a tunnel") == 1, texts())
     # with a connection nothing changes for the guest
-    pg.tap('#tabs [data-t="feedback"]'); pg.wait_for_timeout(400); pg.tap(".stars button:nth-child(4)"); pg.tap('.opts button >> nth=1'); pg.fill("#fbText", "Sent with Wi-Fi"); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
+    pg.tap("#askBtn"); pg.wait_for_timeout(400); pg.tap("#dlg .stars button:nth-child(4)"); pg.tap('#dlg .opts button >> nth=1'); pg.fill("#fbText", "Sent with Wi-Fi"); pg.tap('[data-act="sendfb"]'); pg.wait_for_timeout(900)
     ok("with a connection: sent at once, same thank you", pg.inner_text("#fbState") == SENT and outbox(pg) == 0 and texts().count("Sent with Wi-Fi") == 1)
     pg.tap('#reco [data-v="9"]'); pg.wait_for_timeout(700); ok("recommend answer: sent the same way", outbox(pg) == 0 and any(f["kind"] == "recommend" and f["rating"] == 9 for f in ar.get(B + "/api/feedback?sid=2026-12-05-magic").json()["feedback"]))
     c.close()
@@ -100,7 +100,7 @@ with sync_playwright() as p:
     pg.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)"); pg.wait_for_timeout(1500); load(pg)
     ok("offline helper: in charge of the page", pg.evaluate("!!navigator.serviceWorker.controller"))
     saved = pg.evaluate("caches.keys().then(async ks => { const c = await caches.open(ks[0]); return [ks.join(), (await c.keys()).length]; })")
-    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v8" and 14 <= saved[1] <= 40, saved)
+    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v9" and 14 <= saved[1] <= 40, saved)
     pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(1500); pg.tap('#tabs [data-t="program"]'); pg.wait_for_timeout(2500)
     c.set_offline(True); pg.reload(); 
     up = until(pg, "!document.documentElement.classList.contains('boot')", 9000)
