@@ -535,6 +535,11 @@ export default async (req, context) => {
     }
     if (me.mustChange) return fail(403, "Choose your own password first.", { mustChange: true });
     const can = (...roles) => roles.includes(me.role), editor = can("ship", "management", "admin"), isAdmin = me.role === "admin";
+    // The key that opens a cruise with a guest list on a team phone: the cruise asked for, or the one running now. Every team member gets it.
+    if (path === "word" && m === "GET") {
+      const want = slug(url.searchParams.get("c")), list = await soft(() => recent(bx), []), x = (want && list.find(y => y.sid === want)) || list.find(y => y.st === "running");
+      return json({ sid: x ? x.sid : "", word: x ? await soft(() => G.openWord(bx, x.sid), "") : "" }, 200, { "cache-control": "no-store" });
+    }
 
     // The team is here, so the database is awake anyway: what guests sent in the meantime is moved in first.
     if (m === "GET" && ["workspace", "feedback", "sailings", "insights"].includes(path)) await moveRatings(bx);
