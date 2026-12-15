@@ -787,10 +787,15 @@ async function pullWx(){
 }
 const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.got < 18 * 3600e3;
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
-let pulled = Promise.resolve(), pastOn = false;      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
+let pulled = Promise.resolve(), pastOn = false, wordAsked = 0;      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
 async function pull(){
   try { let c = askFor(), r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0;
     if (c && !linked(r, c)){ if (pass && pass.sid === c){ pass = null; keepPass(); } r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0; }      /* nobody knows that cruise, or it is long over: the phone goes on as if the link had no cruise in it */ store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; store.nudge = r.nudge !== 0; seen(r.build);
+    /* A team phone (hotel manager, reception) never has to sign in as a guest. Its key is for the cruise that was on when it last
+       opened the workspace; after the swap it quietly asks for the key of the new cruise, once, and asks for the program again. */
+    if (r.signin && teamDevice() && !AS && Date.now() - wordAsked > 60000){ wordAsked = Date.now();
+      try { const w = await api("GET", "word" + (c ? "?c=" + encodeURIComponent(c) : "")); if (w && w.word && w.word !== teamWord()){ localStorage.setItem("tc-word", w.word); r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0; } } catch(e){}
+    }
     if (r.signin && !AS && !document.body.classList.contains("crewmode")){ if (pass && (!c || pass.sid === c)) pass = null;
       const was = signOn && closed && P.program.querySelector(".signpg"); signOn = true; signAsked = false; keepPass(); closed = true; barred = false; if (!was) refresh(); drain(); notify("sync"); return; }
     if (signOn && !signAsked){ signOn = false; keepPass(); refresh(); }
