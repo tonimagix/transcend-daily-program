@@ -193,7 +193,7 @@ function programHTML(){
 function shipEdHTML(d){
   const has = d.shipLink || d.shipAddr, q = d.shipAt || d.shipAddr, busy = S.shipBusy === d;
   const say = !has ? "Leave both empty and guests see nothing." : busy ? "Looking for it on the map." : d.shipAt ? "Found on the map. Please check the pin. Guests get Walk to the ship and Get an Uber." : d.shipAsked ? "The exact point was not found. Guests get the map button, but no Uber. Try the full address with the city, or a Google Maps link." : "Press Find it, so guests also get the Uber button.";
-  return `<div class="cw-city cw-ship"><span class="caps">Where the ship is</span><p class="cw-hint">${say}</p>
+  return `<div class="cw-ship"><span class="caps">Where the ship is</span><p class="cw-hint">${say}</p>
     <label class="caps lb" for="shipLink">Map link</label><input class="in" id="shipLink" type="url" inputmode="url" data-df="shipLink" maxlength="600" placeholder="Paste a Google Maps link" value="${esc(d.shipLink || "")}">
     <label class="caps lb" for="shipAddr">Address</label><input class="in" id="shipAddr" data-df="shipAddr" maxlength="160" placeholder="Street and number, city" value="${esc(d.shipAddr || "")}">
     <div class="acts"><button class="cw-btn" data-c="shipfind" ${busy || !has ? "disabled" : ""}>${busy ? "One moment" : "Find it"}</button>${has && !busy ? (q || d.shipLink ? `<a class="cw-link" href="${esc(q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : d.shipLink)}" target="_blank" rel="noopener">Check it on the map</a>` : "") + `<button class="cw-link red" data-c="shiprm">Remove</button>` : ""}</div></div>`;

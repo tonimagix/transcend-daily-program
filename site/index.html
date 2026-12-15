@@ -273,9 +273,10 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .offday .shipbox p{font-style:normal}
 /* Sign in: the name and the stateroom number */
 .signpg{max-width:480px;margin:0 auto;padding:54px 24px 40px;min-height:calc(100dvh - 260px)}
-.signpg>img{height:44px;margin-bottom:24px}
-.signpg h1{margin-top:0}
-.signpg .lead{font-size:18px;line-height:1.5;margin:14px 0 30px}
+.signpg>img{height:44px;margin:0 auto 22px}
+.signpg h1{margin-top:0;text-align:center}
+.signpg .lead{font-size:18px;line-height:1.5;margin:16px auto 34px;text-align:center;max-width:30ch;text-wrap:balance}
+.signpg .hint{text-align:center}
 .signpg .field{margin-bottom:24px}
 .signpg .field input{font-size:21px}
 .signpg .err{text-align:left;margin:0 0 16px;min-height:0}
@@ -1417,15 +1418,15 @@ function thanksHTML(m){
 }
 function signHTML(){
   if (signPick) return `<div class="signpg"><img src="img/mark.png" alt=""><h1>Who are <em>you?</em></h1><p class="lead">Please tap your name.</p><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div>`;
-  return `<div class="signpg" data-keep><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p class="lead">Please sign in to open your daily program. The app remembers you after that.</p>
+  return `<div class="signpg" data-keep><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p class="lead">Enter your stateroom number and any part of your name to open your daily program, your itinerary and more.</p>
+    <div class="field"><label class="caps" for="siRoom">Stateroom number</label><input id="siRoom" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="204"></div>
     <div class="field"><label class="caps" for="siName">Your name</label><input id="siName" maxlength="120" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First or last name"></div>
-    <div class="field"><label class="caps" for="siRoom">Stateroom number</label><input id="siRoom" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="For example 204"></div>
-    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Open my program</button><p class="hint">We check your name and stateroom number against the guest list of your cruise.</p></div>
+    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Open my program</button><p class="hint">You only do this once. It keeps the program for the guests of your cruise.</p></div>
     <div class="foot"><span class="caps">Transcend Connect</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 async function guestSign(pick){
   const n = $("#siName"), r = $("#siRoom"), say = m => { const e = $("#e-sign"); if (e) e.textContent = m; }; if (guestSign.busy) return;
-  const name = pick ? signPick.name : n.value.trim(), room = pick ? signPick.room : r.value.trim(); if (!name) return say("Please type your name."); if (!room) return say("Please type your stateroom number.");
+  const name = pick ? signPick.name : n.value.trim(), room = pick ? signPick.room : r.value.trim(); if (!room) return say("Please type your stateroom number."); if (!name) return say("Please type your name.");
   guestSign.busy = true; const b = $("#siGo"); if (b){ b.disabled = true; b.textContent = "One moment"; } say("");
   try {
     const x = await api("POST", "guest", {name, room, ...(pick ? {pick} : {})});
@@ -1636,7 +1637,7 @@ document.addEventListener("click", ev => {
   if (a==="tab") track("tab", b.dataset.t); else if (a==="map"){ track("map", b.dataset.n, b.dataset.p); flush(); } else if (a==="city"){ const d = program.days[+b.dataset.i]; if (d) track("city", d.port, +b.dataset.i + 1); } else if (a==="open"){ const [e] = find(b.dataset.id); if (e) track("event", e.title, e.id); } else if (a==="size") track("text", big ? "larger" : "normal"); else if (a==="yhc") track("yhc", "open");
   if (a==="tab" || a==="day" || a==="city" || a==="map" || a==="rate" || a==="pick" || a==="quick" || a==="srate" || a==="sreco" || a==="swho" || a==="yhc") buzz(8);
 });
-P.program.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest(".signpg") && e.target.tagName === "INPUT"){ e.preventDefault(); if (e.target.id === "siName" && !$("#siRoom").value.trim()) $("#siRoom").focus(); else guestSign(); } });
+P.program.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest(".signpg") && e.target.tagName === "INPUT"){ e.preventDefault(); const other = $(e.target.id === "siName" ? "#siRoom" : "#siName"); if (!other.value.trim()) other.focus(); else guestSign(); } });
 dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest(".sh")){ const go = dlg.querySelector(".sh > .btn[data-act]"); if (go){ e.preventDefault(); go.click(); } } });
 
 /* A rating is never lost to weak Wi-Fi. It is written down on the phone first and stays there until the server confirms it.
