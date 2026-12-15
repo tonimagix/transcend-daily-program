@@ -497,3 +497,28 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
   .cw-strip .cw-acct{flex:1 1 auto;justify-content:space-between}
   #cwPublish i{display:none}
 }
+
+/* The Guests page */
+.gp{max-width:1080px}
+.gp-facts{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:36px;border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.gp-facts>div{padding:16px 16px 18px 0}.gp-facts>div+div{padding-left:16px;border-left:1px solid var(--line)}
+.gp-facts dd{font-family:var(--display);font-size:40px;line-height:1.1;margin-top:6px;font-variant-numeric:lining-nums}
+.gp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:36px}
+.gp-bar .gp-q{flex:1 1 280px;min-height:48px;font-family:var(--sans);font-size:16.5px}
+.gp-bar .cw-btn{margin-left:auto}
+.gp-chip{min-height:44px;padding:0 16px;border:1px solid var(--line);background:none;font:inherit;font-family:var(--sans);font-size:14.5px;color:var(--ink);cursor:pointer}
+.gp-chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.mx.gp-t{margin-top:22px;table-layout:fixed}.mx.gp-t col.c-rm{width:150px}.mx.gp-t col.c-st{width:112px}.mx.gp-t col.c-act{width:230px}
+.mx.gp-t th,.mx.gp-t td{font-family:var(--sans);font-size:15.5px;width:auto;padding:13px 14px 12px 0;vertical-align:top}
+.mx.gp-t thead th{font-size:11px}
+.mx.gp-t tbody tr:not(.first) td,.mx.gp-t tbody tr:not(.first) th{border-top:0}
+.mx.gp-t tbody tr.first td,.mx.gp-t tbody tr.first th{border-top:1px solid var(--line)}
+.mx.gp-t tbody td,.mx.gp-t tbody th{border-bottom:0}
+.mx.gp-t tbody tr:last-child td,.mx.gp-t tbody tr:last-child th{border-bottom:1px solid var(--line)}
+.mx.gp-t td.rm{width:auto}.mx.gp-t td.rm b{font-family:var(--display);font-weight:400;font-size:21px;font-variant-numeric:lining-nums}
+.mx.gp-t td.ok{color:var(--ink)}.mx.gp-t td.n{color:#6B6E73}
+.mx.gp-t td.r{text-align:right;white-space:nowrap}.mx.gp-t td.r .cw-link{margin-left:18px}
+.mx.gp-t tr.ged td{background:#F6F4EE;padding:14px 14px 14px 12px;border-top:1px solid var(--line)}
+.gp-note{margin-top:18px;max-width:none}
+.mx.gp-t tr.ged input{width:100%;min-height:44px;font-family:var(--sans);font-size:16px;margin-bottom:8px}
+.mx.gp-t tr.ged .cw-btn{margin-right:14px}
