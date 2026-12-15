@@ -94,6 +94,27 @@ A small "Preview" label says so, tap it to hide it. Nothing is counted in Insigh
 - On every other device only the moments listed under `demo` in the sailing file (`site/program.js`) work. Those are links to send to someone, to show the app in the middle of the sailing. The Magic sailing lists one: December 7 at 2:30 PM.
 - Guests who do not have such a link see the real day, as always.
 
+### The guest list and the guest sign in
+
+A cruise with a guest list opens only for its guests. Without a list everything works as before, with the phone lock.
+
+- **The list.** Cruises, Guest list (management and admin). An Excel manifest or rooming list is read in the browser
+  (`site/guestlist.js`), in both layouts the team uses. A PDF, a photo or a table it cannot read goes to the AI (`READ_RULES`),
+  after email addresses and long numbers are taken out of the text. A photo goes as it is. Only names and stateroom numbers are
+  kept. The team checks the list, then saves it with two clicks.
+- **Signing in.** Any part of the name with the stateroom number, typing mistakes forgiven (`match()` in `server/guests.mjs`). "301s" is
+  301, "205-207" is either of the two. Two guests with the same name in one stateroom are asked who they are. After three wrong
+  tries the app says to ask at reception. The phone stays signed in, on any network.
+- **The app knows the cruise.** It looks through every cruise with a list: the running one, the ones that ended, the coming ones. A
+  guest of a cruise that is over gets the thank you page, with Leave a review for 48 hours, and only if this guest has not left
+  one, on any phone. So the sign in takes the place of the phone lock.
+- **Who took part.** The KPI page and the official report show how many guests signed in, answered the mid-cruise question and the survey.
+  The team can open the list of names. It says that a guest answered, never what.
+- **Where it lies.** On the shelf beside the database, so a sign in never wakes it. 30 days after a cruise the names are deleted by
+  themselves (`netlify/functions/sweep.mjs`, once a day). The numbers stay. A review that was sent with a name keeps that name.
+- **The program is protected on the server:** without the word a phone gets at sign in, `/api/program` gives no program.
+- **The home screen icon of an iPhone** starts with an empty memory, so the guest signs in there once more.
+
 ### The link of one cruise
 
 `/?c=<cruise>` is the link to send to guests before they are on board. The Share page of the workspace shows it for the open cruise,

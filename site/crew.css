@@ -72,6 +72,9 @@
 .cw-rmday{margin-top:18px}
 /* The city page of a port: the AI button, the photos to choose from, the text to check */
 .cw-city{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.mx.gl .cw-link{font-family:var(--sans)}.mx.gl td{width:auto;padding:6px 14px 6px 0}.mx.gl td:nth-child(2){width:170px}.mx.gl input{width:100%;min-height:44px;font-family:var(--sans);font-size:16.5px}.mx.gl tr.bad td{box-shadow:inset 0 -1.5px 0 #8C2417}.mx.gl tr.bad td:first-child{box-shadow:inset 3px 0 0 #8C2417,inset 0 -1.5px 0 #8C2417;padding-left:12px}
+.mx.gs{margin-top:0}.mx.gs th,.mx.gs td{padding:12px 8px 11px 0;font-family:var(--sans);font-size:15.5px;width:auto}.mx.gs thead th{font-size:10.5px;letter-spacing:.08em}.mx.gs .n{color:#8C2417}
+.rp-part .facts.rp-combined{border-top:1px solid var(--line)}
 .cw-ship .acts{margin-top:18px}
 .cw-ship input.in{width:100%;min-height:44px;border-bottom:1.5px solid var(--ink)}
 .cw-city .cw-hint{font-size:18px;padding:6px 0 12px}

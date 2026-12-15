@@ -53,7 +53,7 @@ with sync_playwright() as p:
     ok("a moment later it is there: day 4 of 8 is the middle day", comes(pg) and "day 4 of 8" in pg.inner_text("body").lower(), pg.evaluate(SHEET))
     pg.wait_for_timeout(700)
     t = pg.evaluate(SHEET)
-    ok("it asks one thing, in plain words", "Are you enjoying your cruise?" in t and "One tap is all it takes. Your answer carries no name." in t, t)
+    ok("it asks one thing, in plain words", "Are you enjoying your cruise?" in t and "One tap is all it takes. Nobody sees which answer is yours." in t, t)
     faces = pg.evaluate("[...document.querySelectorAll('#dlg .faces button')].map(b => [b.dataset.v, b.textContent.trim(), !!b.querySelector('svg'), Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height), Math.round(b.getBoundingClientRect().left)])")
     ok("five faces, each with its word, from Not at all on the left to Very much on the right", [f[:3] for f in faces] == [[str(i + 1), WORDS[i], True] for i in range(5)] and [f[5] for f in faces] == sorted(f[5] for f in faces), faces)
     ok("every face is easy to hit with a thumb", all(f[3] >= 56 and f[4] >= 100 for f in faces), faces)

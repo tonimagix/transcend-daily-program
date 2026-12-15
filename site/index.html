@@ -271,6 +271,18 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 #glance .shipbox{margin-bottom:30px}
 .offday .shipbox{margin:30px 0 0;text-align:left}
 .offday .shipbox p{font-style:normal}
+/* Sign in: the name and the stateroom number */
+.signpg{max-width:480px;margin:0 auto;padding:54px 24px 40px;min-height:calc(100dvh - 260px)}
+.signpg>img{height:44px;margin-bottom:24px}
+.signpg h1{margin-top:0}
+.signpg .lead{font-size:18px;line-height:1.5;margin:14px 0 30px}
+.signpg .field{margin-bottom:24px}
+.signpg .field input{font-size:21px}
+.signpg .err{text-align:left;margin:0 0 16px;min-height:0}
+.signpg .err:empty{display:none}
+.signpg .hint{margin-top:18px}
+.pickme{display:grid;gap:12px;margin:26px 0 12px}.pickme .btn+.btn{margin-top:0}
+.closedpg .btn.out{margin-top:26px}
 /* Before the cruise: the page a guest gets from the link of the cruise */
 .beforepg .photo{aspect-ratio:758/520}
 .beforepg .hello{font-size:18px;line-height:1.5;margin:0;max-width:34ch}
@@ -775,7 +787,7 @@ async function pullWx(){
   if (!CAN_API || closed || document.body.classList.contains("crewmode")) return;
   if (WX && WX.sid === sidOf(program) && Date.now() - wxAsked < 20 * 60000) return;
   wxAsked = Date.now();
-  try { const c = askFor(), r = await api("GET", "weather" + (c ? "?c=" + c : "")); if (!r || !r.days || typeof r.days !== "object") return;
+  try { const c = askFor(), r = await api("GET", "weather" + askQ()); if (!r || !r.days || typeof r.days !== "object") return;
     const next = {sid:String(r.sid || ""), got:Date.now(), days:r.days, credit:String(r.credit || "")}, same = WX && JSON.stringify([WX.sid, WX.days, WX.credit]) === JSON.stringify([next.sid, next.days, next.credit]) && wxFresh();
     WX = next; try { localStorage.setItem(KEY + "-wx", JSON.stringify(WX)); } catch(e){}
     if (!same){ wxNew = built ? Date.now() : 0; refresh(); }
@@ -783,10 +795,14 @@ async function pullWx(){
 }
 const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.got < 18 * 3600e3;
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
-let pulled = Promise.resolve();
+let pulled = Promise.resolve(), pastOn = false;      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
 async function pull(){
-  try { let c = askFor(), r = await api("GET", "program" + (c ? "?c=" + c : "")); if (typeof r.ver !== "number") throw 0;
-    if (c && !linked(r, c)){ r = await api("GET", "program"); if (typeof r.ver !== "number") throw 0; }      /* nobody knows that cruise, or it is long over: the phone goes on as if the link had no cruise in it */ store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; store.nudge = r.nudge !== 0; seen(r.build);
+  try { let c = askFor(), r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0;
+    if (c && !linked(r, c)){ if (pass && pass.sid === c){ pass = null; keepPass(); } r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0; }      /* nobody knows that cruise, or it is long over: the phone goes on as if the link had no cruise in it */ store.api = true; store.ver = r.ver; store.ask = r.ask !== 0; store.nudge = r.nudge !== 0; seen(r.build);
+    if (r.signin && !AS && !document.body.classList.contains("crewmode")){ if (pass && (!c || pass.sid === c)) pass = null;
+      const was = signOn && closed && P.program.querySelector(".signpg"); signOn = true; signAsked = false; keepPass(); closed = true; barred = false; if (!was) refresh(); drain(); notify("sync"); return; }
+    if (signOn && !signAsked){ signOn = false; keepPass(); refresh(); }
+    if (!!r.past !== pastOn){ pastOn = !!r.past; if (closed) refresh(); }
     /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
     if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
     if (!opened && !closed){ opened = true; track("open"); }
@@ -989,8 +1005,16 @@ const plusH = (s, h) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s
 let mine = null, barred = false, lateOn = false;
 try { const m = JSON.parse(localStorage.getItem(MINE) || "null"); if (m && typeof m.sid === "string" && m.sid && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(m.b || "")) mine = m; } catch(e){}
 const keepMine = () => { try { if (mine) localStorage.setItem(MINE, JSON.stringify(mine)); else localStorage.removeItem(MINE); } catch(e){} };
+/* ---------- Guests who sign in. A cruise with a guest list opens for a guest who types any part of the name and the stateroom
+   number (server/guests.mjs). The phone then keeps a pass for that cruise, so nobody is asked again: not on another network, not
+   after closing the app. The pass also tells the app which cruise this guest belongs to and whether the review was left. ---------- */
+let pass = null, signOn = false, signTries = 0, signPick = null, signAsked = false;      /* signOn: the server wants a sign in. signAsked: the guest pressed Sign in on the welcome page */
+try { const v = JSON.parse(localStorage.getItem(KEY + "-guest") || "null"); if (v && v.sid && v.k && v.pass) pass = v; signOn = !pass && localStorage.getItem(KEY + "-sign") === "1"; } catch(e){}
+const keepPass = () => { try { if (pass) localStorage.setItem(KEY + "-guest", JSON.stringify(pass)); else localStorage.removeItem(KEY + "-guest"); if (signOn) localStorage.setItem(KEY + "-sign", "1"); else localStorage.removeItem(KEY + "-sign"); } catch(e){} };
+const teamWord = () => { try { return teamDevice() ? localStorage.getItem("tc-word") || "" : ""; } catch(e){ return ""; } };
 const guestPhone = () => !AS && (!teamDevice() || !!LINK);      /* a team member who opens the link of a cruise sees what its guests see */
-const askFor = () => { if (AS) return ""; if (linkOn) return linkOn; const m = tied(); return m && m.link ? m.sid : ""; };
+const askFor = () => { if (AS) return ""; if (linkOn) return linkOn; if (pass) return pass.sid; const m = tied(); return m && m.link ? m.sid : ""; };
+const askQ = () => { const c = askFor(), k = pass && pass.sid === c ? pass.k : teamWord(), p = []; if (c) p.push("c=" + c); if (k && !AS) p.push("k=" + k); return p.length ? "?" + p.join("&") : ""; };
 const waiting = () => !!linkOn && !(mine && mine.sid === linkOn);        /* the link was opened a moment ago and the server has not answered yet */
 const soon = () => { const m = tied(); return !!m && !!m.link && shipText() < m.a ? m : null; };
 /* The icon on the home screen has to open the same cruise. On an iPhone it starts with an empty memory, so its address carries the cruise. */
@@ -998,6 +1022,7 @@ function iconLink(){ const c = mine && mine.link && guestPhone() ? mine.sid : ""
 /* The answer about the cruise this phone asked for by name. True: the rest of the answer is for this phone. */
 function linked(r, c){
   const f = r.facts && typeof r.facts === "object" && r.facts.sid === c && WHEN.test(r.facts.a || "") && WHEN.test(r.facts.b || "") ? r.facts : null, own = mine && mine.sid === c;
+  if (f && r.c === "signin" && !(own && mine.link)){ mine = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:0, link:1}; keepMine(); iconLink(); return true; }
   if (!f || (r.c === "over" && !own && shipText() > plusH(f.b, LATE_HOURS))){ if (c === linkOn) linkOn = ""; else if (own){ mine = null; keepMine(); } iconLink(); return false; }
   const next = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:own ? mine.late || 0 : 0, link:1, ...(r.before ? {before:r.before} : own && mine.before ? {before:mine.before} : {})};
   const changed = JSON.stringify(next) !== JSON.stringify(mine); mine = next; if (changed) keepMine(); iconLink();
@@ -1035,6 +1060,7 @@ const keepHold = () => { try { if (hold) localStorage.setItem(KEY + "-hold", hol
 function settle(list){
   const now = shipText(), held = !AS && !!hold && now < hold; let b = held ? null : running(list);
   const m = tied(); barred = false;
+  if (signOn && !AS){ closed = true; opensAt = ""; return null; }      /* this cruise opens after the sign in */
   if (waiting()){ closed = true; opensAt = ""; return null; }
   if (soon()){ const own = known(list).find(x => x.k === m.sid && x.p.early === true); b = own ? own.p : null; closed = !b; opensAt = b ? "" : m.a; return b; }      /* the guest has the link of a cruise that has not begun: no other cruise shows here */
   if (m && !(b && sidOf(b) === m.sid)){
@@ -1226,6 +1252,7 @@ const ASK = [
   {t:"who", q:"Send it with your <em>name?</em>", h:"With your name, our team can thank you or put something right. Anonymous means nobody sees who wrote it."}];
 const freshSurvey = () => ({step:0, a:{}, notes:{}, reco:null, text:"", named:null, name:"", room:""});
 let sv = freshSurvey(), svFor = "", svMove = null;
+const svPass = () => !!pass && pass.sid === (lateOn && mine ? mine.sid : sidOf(program));
 const svKey = () => KEY + "-survey-" + (lateOn && mine ? mine.sid : sidOf(program));
 const svSave = () => { try { localStorage.setItem(svKey(), JSON.stringify(sv)); } catch(e){} };
 const svLoad = () => { sv = freshSurvey(); svFor = svKey(); try { const v = JSON.parse(localStorage.getItem(svFor) || "null"); if (v && typeof v === "object" && v.a && typeof v.a === "object"){ sv = Object.assign(sv, v); sv.step = Math.min(Math.max(0, Math.round(+sv.step) || 0), ASK.length - 1); sv.notes = sv.notes || {}; } } catch(e){} };
@@ -1246,7 +1273,7 @@ function svStepHTML(){
     body = `<div class="field"><label class="caps" for="svText">Your words</label><textarea id="svText" class="tall" placeholder="Type here" aria-describedby="svCount">${esc(sv.text)}</textarea><p class="count" id="svCount" aria-live="polite"></p></div>`;
   } else {
     body = `<div><div class="opts"><button data-act="swho" data-v="1" aria-pressed="${sv.named === true}">With my name</button><button data-act="swho" data-v="0" aria-pressed="${sv.named === false}">Anonymous</button></div>
-      <div class="who" id="svWho" ${sv.named ? "" : "hidden"}><div class="field"><label class="caps" for="svName">Your name</label><input id="svName" maxlength="80" autocomplete="name" value="${esc(sv.name)}"></div><div class="field"><label class="caps" for="svRoom">Stateroom number</label><input id="svRoom" maxlength="12" inputmode="numeric" autocomplete="off" value="${esc(sv.room)}"></div></div></div>`;
+      <div class="who" id="svWho" ${sv.named ? "" : "hidden"}>${svPass() ? `<p class="say">${esc(pass.name)}, stateroom ${esc(pass.room)}</p></div></div>` : `<div class="field"><label class="caps" for="svName">Your name</label><input id="svName" maxlength="80" autocomplete="name" value="${esc(sv.name)}"></div><div class="field"><label class="caps" for="svRoom">Stateroom number</label><input id="svRoom" maxlength="12" inputmode="numeric" autocomplete="off" value="${esc(sv.room)}"></div></div></div>`}`;
   }
   return `${top}<div class="sv-q"><h1 id="svQ" tabindex="-1">${s.q}</h1>${s.h ? `<p class="hint">${s.h}</p>` : ""}</div>${body}<p class="err in" id="e-sv" role="alert"></p><button class="btn${quiet ? " out" : ""}" id="svNext" data-act="${last ? "sendsv" : "svnext"}">${last ? "Send my review" : next}</button>`;
 }
@@ -1257,7 +1284,7 @@ function feedbackView(late){
 }
 /* What is typed on the question on screen goes into the answers before the page moves on. */
 function svTake(){ const s = ASK[sv.step], val = id => { const el = $("#" + id); return el ? el.value.trim() : ""; };
-  if (s.k && $("#svNote")){ if (sv.a[s.k] <= 2 && val("svNote")) sv.notes[s.k] = val("svNote"); else delete sv.notes[s.k]; } else if (s.t === "text") sv.text = val("svText"); else if (s.t === "who"){ sv.name = val("svName"); sv.room = val("svRoom"); } svSave(); }
+  if (s.k && $("#svNote")){ if (sv.a[s.k] <= 2 && val("svNote")) sv.notes[s.k] = val("svNote"); else delete sv.notes[s.k]; } else if (s.t === "text") sv.text = val("svText"); else if (s.t === "who" && $("#svName")){ sv.name = val("svName"); sv.room = val("svRoom"); } svSave(); }
 function svGo(to){
   clearTimeout(svMove); svMove = null; svTake(); const dir = to > sv.step ? 1 : -1; sv.step = Math.min(Math.max(0, to), ASK.length - 1); svSave();
   const box = $("#svBox"); if (!box) return; box.innerHTML = svStepHTML(); svPaint(); if (scrollY > 0) scrollTo(0, 0);
@@ -1278,11 +1305,11 @@ function svRate(b){
 function sendSurvey(){
   svTake(); if (!sv.a[WHOLE]){ svGo(ASK.findIndex(x => x.k === WHOLE)); return fail("Please tap the stars for your cruise overall.", "e-sv"); }
   if (sv.named === null) return fail("Please choose: with your name, or anonymous.", "e-sv");
-  if (sv.named && !sv.name) return fail("Please type your name, or choose Anonymous.", "e-sv");
+  if (sv.named && !svPass() && !sv.name) return fail("Please type your name, or choose Anonymous.", "e-sv");
   const m = lateOn ? tied() : null, di = m ? 0 : nearDay();
   if (lateOn && (!m || m.late || shipText() > plusH(m.b, LATE_HOURS))){ lateOn = false; refresh(); return; }
   const id = sv.reco === null ? null : recoId(m && m.sid), {[WHOLE]:all, ...areas} = sv.a;
-  sendFeedback({kind:"survey", sid:m ? m.sid : sidOf(program), rating:all, answers:areas, notes:{...sv.notes}, recommend:sv.reco, rid:id || "", text:sv.text, name:sv.named ? sv.name : "", room:sv.named ? sv.room : "", port:m ? m.port : program.days[di].port, day:m ? m.n : di + 1, ts:Date.now()});
+  sendFeedback({kind:"survey", sid:m ? m.sid : sidOf(program), rating:all, answers:areas, notes:{...sv.notes}, recommend:sv.reco, rid:id || "", text:sv.text, named:sv.named, name:sv.named && !svPass() ? sv.name : "", room:sv.named && !svPass() ? sv.room : "", port:m ? m.port : program.days[di].port, day:m ? m.n : di + 1, ts:Date.now()});
   try { localStorage.removeItem(svKey()); } catch(e){} sv = freshSurvey(); svFor = ""; buzz([14,50,22]);
   if (m){ mine.late = 1; keepMine(); lateOn = false; refresh(); scrollTo(0,0); return; }
   P.feedback.innerHTML = feedbackView(); refresh(); scrollTo(0,0); entrance(140);
@@ -1386,7 +1413,31 @@ const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more
 function thanksHTML(m){
   if (lateOn && !m.late && shipText() <= plusH(m.b, LATE_HOURS)) return `<div class="latepg">${feedbackView(true)}</div>`;
   lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
-  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would love to hear how your cruise was.</p><button class="btn" data-act="latefb">Leave a review</button>` : ""}</div>`;
+  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would love to hear how your cruise was.</p><button class="btn" data-act="latefb">Leave a review</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">On another cruise? Sign in</button>` : ""}</div>`;
+}
+function signHTML(){
+  if (signPick) return `<div class="signpg"><img src="img/mark.png" alt=""><h1>Who are <em>you?</em></h1><p class="lead">Please tap your name.</p><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div>`;
+  return `<div class="signpg" data-keep><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p class="lead">Please sign in to open your daily program. The app remembers you after that.</p>
+    <div class="field"><label class="caps" for="siName">Your name</label><input id="siName" maxlength="120" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First or last name"></div>
+    <div class="field"><label class="caps" for="siRoom">Stateroom number</label><input id="siRoom" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="For example 204"></div>
+    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Open my program</button><p class="hint">We check your name and stateroom number against the guest list of your cruise.</p></div>
+    <div class="foot"><span class="caps">Transcend Connect</span><button class="crewlink" data-act="crew">Team</button></div>`;
+}
+async function guestSign(pick){
+  const n = $("#siName"), r = $("#siRoom"), say = m => { const e = $("#e-sign"); if (e) e.textContent = m; }; if (guestSign.busy) return;
+  const name = pick ? signPick.name : n.value.trim(), room = pick ? signPick.room : r.value.trim(); if (!name) return say("Please type your name."); if (!room) return say("Please type your stateroom number.");
+  guestSign.busy = true; const b = $("#siGo"); if (b){ b.disabled = true; b.textContent = "One moment"; } say("");
+  try {
+    const x = await api("POST", "guest", {name, room, ...(pick ? {pick} : {})});
+    if (x.choose){ signPick = Object.assign(x.choose, {name, room}); P.program._h = null; P.program.innerHTML = ""; refresh(); return; }
+    signPick = null; signTries = 0; signOn = signAsked = false; linkOn = ""; pass = {sid:x.sid, k:x.k, pass:x.pass, id:x.id, name:x.name, room:x.room}; keepPass(); const f = x.facts || {};
+    mine = {sid:x.sid, a:f.a, b:f.b, n:f.n, port:f.port, late:x.done && x.done.end ? 1 : 0, link:1, ...(x.before ? {before:x.before} : {})}; keepMine(); iconLink();
+    try { if (x.done && x.done.end) localStorage.setItem(KEY + "-reviewed-" + x.sid, "1"); if (x.done && x.done.mid) localStorage.setItem(KEY + "-pulse-" + x.sid, '{"done":1}'); } catch(e){}
+    buzz([14,50,22]); hold = ""; keepHold(); if (document.activeElement) document.activeElement.blur(); await pull(); if (closed) settle([program, FILE, KEPT]); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0); entrance(60);
+  } catch(e){
+    if (e.status === 404){ signTries++; say(signTries >= 3 ? "We could not find you on the guest list. Please ask at reception, they are glad to help. You can also try again." : "That does not match our guest list. Please check your name and your stateroom number."); }
+    else say(e.status ? e.message : "There is no connection right now. Please try again in a moment.");
+  } finally { guestSign.busy = false; const c = $("#siGo"); if (c){ c.disabled = false; c.textContent = "Open my program"; } }
 }
 /* Before the cruise, on a phone that opened the link of the cruise. Never its program: only the day, the port and where the ship is. */
 function beforeHTML(m){
@@ -1397,20 +1448,22 @@ function beforeHTML(m){
     <p class="opens">Your daily program opens here ${left <= 0 ? "today" : left === 1 ? "tomorrow" : "on " + day} at ${fmt(m.a.slice(11))}.</p></div></div>`;
 }
 function closedHTML(){
+  if ((signOn || signAsked) && !AS) return signHTML();
   { const m = soon(); if (m && m.before) return beforeHTML(m); }
   { const m = tied(); if (m && thanksOn()) return thanksHTML(m); }
   let line = "Your daily program opens when your cruise begins.";
   if (opensAt){ const [y, mo, d] = opensAt.slice(0, 10).split("-").map(Number), day = new Date(y, mo-1, d), t = ship(), same = t.y === y && t.mo === mo && t.d === d;
     line = `Your daily program opens ${same ? "today" : esc(day.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}))} at ${fmt(opensAt.slice(11))}.`; }
   /* The team signs in from here too: a cruise is prepared before it begins. */
-  return `<div class="closedpg"><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p>${line}</p></div>
+  return `<div class="closedpg"><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p>${line}</p>${pastOn ? `<button class="btn out" data-act="signnew">Sailed with us? Sign in</button>` : ""}</div>
     <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 function buildProgram(){
   if (closed){ R = NaN; if (lateOn && thanksOn() && P.program.querySelector(".latepg")) return;      /* a guest is writing a review: the page is left alone */
-    if (!P.program.querySelector(".closedpg, .beforepg") || !!P.program.querySelector(".beforepg") !== !!(soon() || {}).before){ P.program.innerHTML = ""; P.program._h = null; } morph(P.program, closedHTML()); return; }
+    const sg = (signOn || signAsked) && !AS; if (sg && P.program.querySelector(".signpg") && !signPick) return;      /* a guest is typing: the page is left alone */
+    if (sg !== !!P.program.querySelector(".signpg") || sg || !P.program.querySelector(".closedpg, .beforepg") || !!P.program.querySelector(".beforepg") !== !!(soon() || {}).before){ P.program.innerHTML = ""; P.program._h = null; } morph(P.program, closedHTML()); return; }
   lateOn = false; tie(program);
-  if (P.program.querySelector(".closedpg, .latepg, .beforepg")){ P.program.innerHTML = ""; P.program._h = null; }
+  if (P.program.querySelector(".closedpg, .latepg, .beforepg, .signpg")){ P.program.innerHTML = ""; P.program._h = null; }
   const newDay = rawIdx() !== R; T = todayIdx(); R = rawIdx(); if (newDay || !visible().includes(sel)){ sel = R; showEarlier = false; } morph(P.program, programShell()); fillDay(null); const nav = $("#days"); if (!nav._on){ nav._on = true; nav.addEventListener("scroll", fade, {passive:true}); } fade(); }
 let built = false, late = false;
 function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); ports(); }
@@ -1540,6 +1593,10 @@ document.addEventListener("click", ev => {
   else if (a==="legal"){ const k = ["terms", "disclaimer"].includes(b.dataset.k) ? b.dataset.k : "privacy"; legal().then(() => legalSheet(k)); }
   else if (a==="latefb"){ const m = tied(); if (!m || !thanksOn()) return; lateOn = true; P.feedback.innerHTML = ""; P.program.innerHTML = ""; P.program._h = null; refresh(); scrollTo(0,0); }
   else if (a==="quick") quickSheet();
+  else if (a==="signin1") guestSign();
+  else if (a==="signpick") guestSign(b.dataset.v);
+  else if (a==="signback"){ signPick = null; P.program.innerHTML = ""; P.program._h = null; refresh(); }
+  else if (a==="signnew"){ signAsked = true; P.program.innerHTML = ""; P.program._h = null; closed = true; refresh(); scrollTo(0,0); entrance(40); }
   else if (a==="srate") svRate(b);
   else if (a==="svnext") svNext();
   else if (a==="svback") svGo(sv.step - 1);
@@ -1579,6 +1636,7 @@ document.addEventListener("click", ev => {
   if (a==="tab") track("tab", b.dataset.t); else if (a==="map"){ track("map", b.dataset.n, b.dataset.p); flush(); } else if (a==="city"){ const d = program.days[+b.dataset.i]; if (d) track("city", d.port, +b.dataset.i + 1); } else if (a==="open"){ const [e] = find(b.dataset.id); if (e) track("event", e.title, e.id); } else if (a==="size") track("text", big ? "larger" : "normal"); else if (a==="yhc") track("yhc", "open");
   if (a==="tab" || a==="day" || a==="city" || a==="map" || a==="rate" || a==="pick" || a==="quick" || a==="srate" || a==="sreco" || a==="swho" || a==="yhc") buzz(8);
 });
+P.program.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest(".signpg") && e.target.tagName === "INPUT"){ e.preventDefault(); if (e.target.id === "siName" && !$("#siRoom").value.trim()) $("#siRoom").focus(); else guestSign(); } });
 dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest(".sh")){ const go = dlg.querySelector(".sh > .btn[data-act]"); if (go){ e.preventDefault(); go.click(); } } });
 
 /* A rating is never lost to weak Wi-Fi. It is written down on the phone first and stays there until the server confirms it.
@@ -1598,12 +1656,12 @@ async function drain(){
       let gone = false;
       try { await api("POST", "feedback", f); gone = true; }
       catch(e){ if (!e.status) break;                      /* no connection: everything waits for the next try */
-        gone = e.status === 400 || e.status === 410 || e.status === 413; }     /* a rating the server will never accept is not sent again. Anything else is tried again later */
+        gone = e.status === 400 || e.status === 409 || e.status === 410 || e.status === 413; }     /* a rating the server will never accept is not sent again. Anything else is tried again later */
       if (gone){ outbox = outbox.filter(x => x.cid !== f.cid); saveOut(); notify("feedback"); } }
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
+  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); if (pass && pass.sid === f.sid && (f.kind === "survey" || f.kind === "pulse")) f.pass = pass.pass; if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -1674,7 +1732,7 @@ function maybePulse(){
   if (st && st.p && !pulseOn && !closed){ pulseFinish(st.p, ""); return; }      /* a low answer whose sheet was lost (the app was closed in between): it is sent as it is */
   if (pulseOn || pulseLater || !built || !pulseDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
   hideInstall(true); pulseOn = true; pulseBtn = false; dlg.classList.add("fixed"); track("feedback", "pulse shown");
-  open("One question", `<div><h2 id="dlgTitle">Are you enjoying your <em>cruise?</em></h2><p class="lede">One tap is all it takes. Your answer carries no name.</p></div>
+  open("One question", `<div><h2 id="dlgTitle">Are you enjoying your <em>cruise?</em></h2><p class="lede">One tap is all it takes. Nobody sees which answer is yours.</p></div>
     <div class="faces" role="group" aria-labelledby="dlgTitle">${[1,2,3,4,5].map(v => `<button data-act="pulse" data-v="${v}">${FACE(v)}<span>${PULSE_WORDS[v]}</span></button>`).join("")}</div>`);
   /* The sheet opened by itself, so the browser would put a keyboard frame around "Close". The question takes the focus instead: a screen reader reads it first. */
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }

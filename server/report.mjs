@@ -124,7 +124,7 @@ function together(lows, rows) {
 }
 /* ---------- Guest feedback: how the cruise was rated, every low rating and what was done, every comment ---------- */
 const WORDS = { 5: "Very much", 4: "Yes", 3: "It is okay", 2: "Not really", 1: "Not at all" };   // the five answers to "Are you enjoying your cruise?"
-export async function feedbackReport(meta, c, rows, all) {
+export async function feedbackReport(meta, c, rows, all, part = null) {
   // Star ratings, the recommend question, the mid-cruise question ("Are you enjoying your cruise?", 1 to 5) and the survey at the
   // end of the cruise. The overall rating of a survey is a star rating (it carries "set"), its six areas have their own section.
   const d = await open(meta), rat = rows.filter(f => f.kind === "rating"), sur = rows.filter(f => f.kind === "survey"), whole = rat.filter(f => f.set), quick = rat.filter(f => !f.set), rec = rows.filter(f => f.kind === "recommend"), pul = rows.filter(f => f.kind === "pulse"), n = rat.length;
@@ -141,6 +141,9 @@ export async function feedbackReport(meta, c, rows, all) {
     const mean = l => (l.length ? (l.reduce((s, f) => s + f.rating, 0) / l.length).toFixed(1) : "n/a");
     facts(d, [["Quick feedback", mean(quick), quick.length + (quick.length === 1 ? " rating" : " ratings")], ["Mid-cruise question", mean(pul), pn + (pn === 1 ? " answer" : " answers")], ["End of cruise survey", mean(whole), whole.length + (whole.length === 1 ? " guest" : " guests")],
       ["Combined result", ((avg * n + ps) / tot).toFixed(1), "of 5, from " + tot]]); }
+  // Who took part: only for a cruise with a guest list, where every guest signs in. Numbers only, never a name.
+  if (part && part.guests) { const pc = v => Math.round(v / part.guests * 100) + "%";
+    facts(d, [["On the guest list", String(part.guests), "guests"], ["Signed in", String(part.in), pc(part.in)], ["Mid-cruise done", String(part.mid), pc(part.mid)], ["Survey done", String(part.end), pc(part.end)]]); }
   if (whole.length) {
     const wn = whole.length, m = new Map(); for (const f of sur) { const v = m.get(f.topic) || { s: 0, n: 0 }; v.s += f.rating; v.n++; m.set(f.topic, v); }
     d.h2("End of cruise", "survey");
