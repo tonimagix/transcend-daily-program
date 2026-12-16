@@ -196,6 +196,9 @@ function shipEdHTML(d){
   return `<div class="cw-ship"><span class="caps">Where the ship is</span><p class="cw-hint">${say}</p>
     <label class="caps lb" for="shipLink">Map link</label><input class="in" id="shipLink" type="url" inputmode="url" data-df="shipLink" maxlength="600" placeholder="Paste a Google Maps link" value="${esc(d.shipLink || "")}">
     <label class="caps lb" for="shipAddr">Where it is, as guests read it</label><input class="in" id="shipAddr" data-df="shipAddr" maxlength="160" placeholder="Pier, landmark or street, in your own words" value="${esc(d.shipAddr || "")}">
+    <label class="caps lb" for="dockNote">Notice for guests on their way (optional)</label><input class="in" id="dockNote" data-df="dockNote" maxlength="220" placeholder="For example: We are moored behind the Viva ship. Please walk past it to reach us." value="${esc(d.dockNote || "")}">
+    <label class="caps lb" for="dockUntil">Show the notice until (ship time, optional)</label><input class="in" id="dockUntil" data-df="dockUntil" type="time" value="${esc(d.dockUntil || "")}">
+    <p class="cw-hint">The location shows on today's page only, and only while the ship is moored: from arrival to departure.</p>
     <div class="acts"><button class="cw-btn" data-c="shipfind" ${busy || !has ? "disabled" : ""}>${busy ? "One moment" : "Find it"}</button>${has && !busy ? (q || d.shipLink ? `<a class="cw-link" href="${esc(q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : d.shipLink)}" target="_blank" rel="noopener">Check it on the map</a>` : "") + `<button class="cw-link red" data-c="shiprm">Remove</button>` : ""}</div></div>`;
 }
 async function shipFind(){
@@ -1306,7 +1309,7 @@ function onClick(ev){
   else if (c === "rmday"){ if (!sure(b, "Click again to remove this day")) return; draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); }
   else if (c === "cityai"){ if (ownCity(draft.days[dsel]) && !S.cityBusy && !sure(b, LIVE() && S.ai ? "Click again to replace this page" : "Click again to replace the photos")) return; cityAI(); }
   else if (c === "shipfind") shipFind();
-  else if (c === "shiprm"){ if (!sure(b, "Click again to remove")) return; const d = draft.days[dsel]; delete d.shipLink; delete d.shipAddr; delete d.shipAt; delete d.shipAsked; delete d.shipNear; changed(true); }
+  else if (c === "shiprm"){ if (!sure(b, "Click again to remove")) return; const d = draft.days[dsel]; delete d.shipLink; delete d.shipAddr; delete d.shipAt; delete d.shipAsked; delete d.shipNear; delete d.dockNote; delete d.dockUntil; changed(true); }
   else if (c === "cityrm"){ if (!sure(b, "Click again to remove")) return; delete draft.days[dsel].city; S.cityRev++; changed(true); }
   else if (c === "cityshot"){ const own = ownCity(draft.days[dsel]); if (!own) return; const src = b.dataset.src, list = own.photos || (own.photos = []), k = list.findIndex(x => x.src === src);
     if (k >= 0) list.splice(k, 1); else { const f = S.cityFound && S.cityFound.list.find(x => x.src === src); if (!f) return; if (list.length >= 6){ toast("Six photos at most. Take one out first."); return; } list.push({src:f.src, by:f.by, lic:f.lic, page:f.page}); }
