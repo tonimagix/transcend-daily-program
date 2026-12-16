@@ -52,6 +52,8 @@ export const openWord = async (bx, sid) => sign(await key(bx), "open:" + sid, 24
 /* The crew code: one code for the whole ship, set by management. A crew phone that typed it keeps a token made from it, and
    with that token it may fetch the key of any cruise with a guest list. A new code makes every old token useless. */
 export const crewCode = bx => bx.get("crew/code", { type: "json" });
+// Crew sign in on the guest sign in page: stateroom 400 and the 4-digit crew PIN in place of the name.
+export const CREW_ROOM = "400";
 export const crewToken = async (bx, code) => sign(await key(bx), "crew:" + String(code).trim().toLowerCase(), 24);
 export async function crewOk(bx, token) { const c = await crewCode(bx); return !!(c && c.code && token) && same(await crewToken(bx, c.code), token); }
 export async function setCrewCode(bx, code, by) { await bx.setJSON("crew/code", { code, at: clock(), by }); return { code, at: clock(), by }; }

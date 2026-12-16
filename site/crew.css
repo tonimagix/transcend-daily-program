@@ -522,4 +522,4 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .gp-note{margin-top:18px;max-width:none}
 .mx.gp-t tr.ged input{width:100%;min-height:44px;font-family:var(--sans);font-size:16px;margin-bottom:8px}
 .mx.gp-t tr.ged .cw-btn{margin-right:14px}
-.gp-code{font-family:var(--display);font-size:56px;letter-spacing:.08em;line-height:1.1;margin-top:18px;font-variant-numeric:lining-nums}
+.gp-pin{display:flex;gap:64px;margin-top:20px}.gp-pin dd{font-family:var(--display);font-size:56px;letter-spacing:.08em;line-height:1.1;margin-top:4px;font-variant-numeric:lining-nums}

@@ -67,8 +67,8 @@ with sync_playwright() as p:
                                   ("first day, half an hour before the cruise starts", "2026-12-05T10:30:00Z", [f"Yesterday {B4}", "Today Frankfurt", "Tomorrow Aschaffenburg"], "Today in Frankfurt"),
                                   ("first day", "2026-12-05T13:00:00Z", [f"Yesterday {B4}", "Today Frankfurt", "Tomorrow Aschaffenburg"], "Today in Frankfurt"),
                                   ("last day", "2026-12-12T08:00:00Z", ["Yesterday Erlangen", "Today Nürnberg", f"Tomorrow {AF}"], "Today in Nürnberg"),
-                                  ("last day, half an hour after the cruise has ended", "2026-12-12T11:30:00Z", None, "Your daily program opens when your cruise begins."),
-                                  ("a week after", "2026-12-20T09:00:00Z", None, "Your daily program opens when your cruise begins.")):
+                                  ("last day, half an hour after the cruise has ended", "2026-12-12T11:30:00Z", None, "Your daily program will be ready for you when your journey begins."),
+                                  ("a week after", "2026-12-20T09:00:00Z", None, "Your daily program will be ready for you when your journey begins.")):
         server_at(at); c, pg = page(has_touch=True, is_mobile=True, at=at); load(pg)
         if want is None:
             body = pg.inner_text("#app"); pg.screenshot(path=SH + "welcome-" + label.split(",")[0].replace(" ", "-") + ".png")

@@ -123,9 +123,9 @@ function together(lows, rows) {
   return out;
 }
 /* ---------- Guest feedback: how the cruise was rated, every low rating and what was done, every comment ---------- */
-const WORDS = { 5: "Very much", 4: "Yes", 3: "It is okay", 2: "Not really", 1: "Not at all" };   // the five answers to "Are you enjoying your cruise?"
+const WORDS = { 5: "Very much", 4: "Yes", 3: "It is okay", 2: "Not really", 1: "Not at all" };   // the five answers to "Are you enjoying your journey?"
 export async function feedbackReport(meta, c, rows, all, part = null) {
-  // Star ratings, the recommend question, the mid-cruise question ("Are you enjoying your cruise?", 1 to 5) and the survey at the
+  // Star ratings, the recommend question, the mid-cruise question ("Are you enjoying your journey?", 1 to 5) and the survey at the
   // end of the cruise. The overall rating of a survey is a star rating (it carries "set"), its six areas have their own section.
   const d = await open(meta), rat = rows.filter(f => f.kind === "rating"), sur = rows.filter(f => f.kind === "survey"), whole = rat.filter(f => f.set), quick = rat.filter(f => !f.set), rec = rows.filter(f => f.kind === "recommend"), pul = rows.filter(f => f.kind === "pulse"), n = rat.length;
   const avg = n ? rat.reduce((s, f) => s + f.rating, 0) / n : 0, happy = rat.filter(f => f.rating >= 4).length, lows = together([...rat, ...sur].filter(f => f.rating <= 2), rows), handled = lows.filter(f => f.handledAt);
@@ -159,7 +159,7 @@ export async function feedbackReport(meta, c, rows, all, part = null) {
   if (pul.length) {
     const pn = pul.length, pavg = pul.reduce((s, f) => s + f.rating, 0) / pn, ph = pul.filter(f => f.rating >= 4).length, pl = pul.filter(f => f.rating <= 2), words = WORDS;
     d.h2("Mid-cruise", "question");
-    d.gap(8); d.para(`"Are you enjoying your cruise?" was asked in the middle of the cruise. A phone that did not answer was asked again on the next days. ${pn} ${pn === 1 ? "guest" : "guests"} answered${c.guests ? ", of " + c.guests + " on board" : ""}. The average is ${pavg.toFixed(1)} of 5, and ${Math.round(ph / pn * 100)}% answered Yes or Very much.${pl.length ? ` ${pl.length} low ${pl.length === 1 ? "answer" : "answers"}, ${pl.filter(f => f.handledAt).length} handled.` : ""}`, { size: 9.5, lh: 14 });
+    d.gap(8); d.para(`"Are you enjoying your journey?" was asked in the middle of the cruise. A phone that did not answer was asked again on the next days. ${pn} ${pn === 1 ? "guest" : "guests"} answered${c.guests ? ", of " + c.guests + " on board" : ""}. The average is ${pavg.toFixed(1)} of 5, and ${Math.round(ph / pn * 100)}% answered Yes or Very much.${pl.length ? ` ${pl.length} low ${pl.length === 1 ? "answer" : "answers"}, ${pl.filter(f => f.handledAt).length} handled.` : ""}`, { size: 9.5, lh: 14 });
     d.gap(4); const dist = [5, 4, 3, 2, 1].map(r => [r, pul.filter(f => f.rating === r).length]), mx = Math.max(1, ...dist.map(x => x[1])); dist.forEach(([r, k]) => d.bar(words[r], k, mx, String(k), Math.round(k / pn * 100) + "%"));
   }
   const at = ts => whenText(meta.local(ts));

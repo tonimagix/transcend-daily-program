@@ -285,8 +285,6 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .signpg .latecall{margin-top:40px;padding-top:28px;border-top:1px solid var(--line);text-align:center}
 .signpg .latecall p{font-size:17px;margin-bottom:14px}
 html[data-crew] #askBtn{display:none}
-.crewfoot{text-align:center;padding:0 24px 28px}.crewfoot button{background:none;border:0;font:inherit;font-size:13px;color:#6B6E73;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:44px}
-#dlg .crewlink.tm{display:block;margin:22px auto 0;background:none;border:0;font:inherit;font-size:15px;color:var(--grey);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
 .pickme{display:grid;gap:12px;margin:26px 0 12px}.pickme .btn+.btn{margin-top:0}
 .closedpg .btn.out{margin-top:26px}
 /* Before the cruise: the page a guest gets from the link of the cruise */
@@ -322,7 +320,6 @@ html[data-crew] #askBtn{display:none}
 .foot{padding:30px 24px 34px;text-align:center;color:var(--grey);font-size:14px}
 .foot .caps{display:block;margin-bottom:6px}
 .crewlink{display:none}
-.foot .crewin{display:block;margin:14px auto 0;background:none;border:0;font:inherit;font-size:13px;color:#6B6E73;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:44px;padding:0 12px}
 /* Privacy and terms: a quiet line at the bottom of every page, and two plain pages behind it. */
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:2px 12px 26px}
 .legal button{min-height:44px;padding:0 9px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
@@ -561,7 +558,6 @@ body.inst #view{padding-bottom:170px}
   .foot{padding:36px 24px 40px;display:flex;justify-content:center;gap:28px;align-items:baseline}
   .foot .caps{display:inline;margin:0}
   .crewlink{display:inline;color:#6B6E73;font-size:13px;text-decoration:underline;text-underline-offset:4px}
-  .foot .crewin{display:inline;margin:0;min-height:0}
   .routewrap{max-width:1200px;margin:0 auto;padding:40px 40px 0}
   .routewrap .title{padding:24px 0 40px;text-align:center}
   .routewrap h1{font-size:60px}
@@ -599,7 +595,7 @@ body.inst #view{padding-bottom:170px}
 <div class="app" id="app">
   <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#00173D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#FAE9AC" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#FAE9AC"/></svg><span>Feedback</span></button></div></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
-    <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer><p class="crewfoot" id="crewBtn" hidden><button data-act="crewin">Signed in as crew</button></p></main>
+    <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
     <button class="tab" data-act="tab" data-t="program">Program</button><button class="tab" data-act="tab" data-t="route">Itinerary</button><button class="tab" data-act="tab" data-t="health">Health</button><i class="ind"></i>
   </nav>
@@ -800,7 +796,7 @@ async function crewWord(c){
   if (localStorage.getItem("tc-team") !== "1" && crewToken()){ const r = await fetch("/api/word" + q, {credentials:"omit", cache:"no-store", headers:{"x-tc":"1", "x-crew":crewToken()}}); if (r.status === 401){ localStorage.removeItem("tc-crew"); crewMark(); } return r.ok ? r.json() : null; }
   return api("GET", "word" + q);
 }
-const crewMark = () => { document.documentElement.toggleAttribute("data-crew", crewOnly()); const b = document.getElementById("crewBtn"); if (b) b.hidden = !crewOnly(); };
+const crewMark = () => { document.documentElement.toggleAttribute("data-crew", crewOnly()); };
 try { crewMark(); } catch(e){}      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
 async function pull(){
   try { let c = askFor(), r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0;
@@ -1218,7 +1214,7 @@ function programShell(){
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><span class="credit" id="capC" data-keep></span><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
     <section class="band"${R < 0 ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="quick">Share feedback<small>Rate your experience in a few taps</small></button></section>
-    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewin" data-act="crewin">Crew</button></div>`;
+    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 /* "Would you recommend us", 0 to 10. Asked once per phone and cruise: after a rating, or after the answer to the mid-cruise question. */
 const recoHTML = id => recoAsked() ? "" : `<div class="reco"${id ? ` id="${id}"` : ""}><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`;
@@ -1241,10 +1237,10 @@ const paintStars = (box, v) => box.querySelectorAll("button").forEach((x, i) => 
 let quickOn = false, quickText = "";
 function quickSheet(){
   quickOn = true; track("tab", "feedback");
-  open("Quick feedback", `<div class="quick">${surveyOpen() ? `<div class="toSv"><button class="btn" data-act="nudgego">${svStarted() ? "Continue your review" : "Review your whole cruise"}</button><span class="caps">Or tell us about one thing</span></div>` : ""}<div><h2 id="dlgTitle">How are we <em>doing?</em></h2>${starRow("rate")}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
+  open("Quick feedback", `<div class="quick">${surveyOpen() ? `<div class="toSv"><button class="btn" data-act="nudgego">${svStarted() ? "Continue your review" : "Review your journey"}</button><span class="caps">Or share a single moment</span></div>` : ""}<div><h2 id="dlgTitle">How are we <em>doing?</em></h2>${starRow("rate")}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="word" aria-live="polite"></p><p class="err in" id="e-rating" role="alert"></p></div>
     <div><span class="caps lg">What is it about?</span><div class="opts">${TOPICS.map(t => `<button aria-pressed="${pick.topic === t}" data-act="pick" data-g="topic" data-v="${esc(t)}">${t}</button>`).join("")}</div><p class="err in" id="e-topic" role="alert"></p></div>
-    <div class="field"><label class="caps" for="fbText">Tell us more, if you like</label><textarea id="fbText" placeholder="Type here" aria-describedby="fbCount"></textarea><p class="count" id="fbCount" aria-live="polite"></p></div>
-    <button class="btn" data-act="sendfb">Send feedback</button></div>`);
+    <div class="field"><label class="caps" for="fbText">Tell us more, if you wish</label><textarea id="fbText" placeholder="Your thoughts" aria-describedby="fbCount"></textarea><p class="count" id="fbCount" aria-live="polite"></p></div>
+    <button class="btn" data-act="sendfb">Send</button></div>`);
   if (pick.rating){ paintStars(dlg.querySelector(".stars"), pick.rating); $("#word").textContent = WORDS[pick.rating]; }
   if (quickText){ $("#fbText").value = quickText; countText($("#fbText")); }
   const h = $("#dlgTitle"); h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){}
@@ -1254,16 +1250,16 @@ function quickSheet(){
    two stars open a line first: what could we have done better. Back is always there, and anything but the overall rating can be
    skipped. The answers stay on the phone until they are sent, so a guest can put the phone away and go on later. ---------- */
 const ASK = [
-  {k:"Cleanliness", q:"What do you think about the <em>cleanliness</em> of your stateroom?", h:"Your room, your bathroom and how it was looked after each day."},
+  {k:"Cleanliness", q:"How would you rate the <em>cleanliness</em> of your stateroom?", h:"Your stateroom, your bathroom and the daily care they received."},
   {k:"Stateroom", q:"How <em>comfortable</em> was your stateroom?", h:"The bed, the temperature, the space and the quiet."},
-  {k:"Food and dining", q:"How did you enjoy the <em>food and dining?</em>", h:"The quality, the choice and the menus."},
+  {k:"Food and dining", q:"How did you enjoy the <em>cuisine and dining?</em>", h:"The quality, the variety and the menus."},
   {k:"Service and crew", q:"How would you rate the <em>service</em> of our crew?", h:"Reception, restaurant, bar and housekeeping."},
-  {k:"Entertainment", q:"What is your rating of the <em>entertainment</em> on board?", h:"The music, the shows and the evenings."},
-  {k:"Excursions", q:"How would you rate the <em>excursions?</em>", h:"The guides, the organization and the places you saw."},
-  {k:WHOLE, q:"And your cruise <em>overall?</em>", h:"Everything together, from the first day to the last."},
+  {k:"Entertainment", q:"How would you rate the <em>entertainment</em> on board?", h:"The music, the performances and the evenings."},
+  {k:"Excursions", q:"How would you rate the <em>excursions?</em>", h:"The guides, the arrangements and the places you discovered."},
+  {k:WHOLE, q:"And your journey <em>overall?</em>", h:"Everything together, from your first day to your last."},
   {t:"reco", q:"How likely are you to <em>recommend</em> Transcend to a friend?", h:""},
-  {t:"text", q:"Anything you would like to <em>tell us?</em>", h:"What you loved, or what we should do better. You can leave it empty."},
-  {t:"who", q:"Send it with your <em>name?</em>", h:"With your name, our team can thank you or put something right. Anonymous means nobody sees who wrote it."}];
+  {t:"text", q:"Is there anything you would like to <em>share?</em>", h:"A moment you loved, or something we could do better. This is optional."},
+  {t:"who", q:"Would you like to include your <em>name?</em>", h:"With your name, our team can thank you personally or follow up. If you prefer, your review remains anonymous."}];
 const freshSurvey = () => ({step:0, a:{}, notes:{}, reco:null, text:"", named:null, name:"", room:""});
 let sv = freshSurvey(), svFor = "", svMove = null;
 const svPass = () => !!pass && pass.sid === (lateOn && mine ? mine.sid : sidOf(program));
@@ -1279,13 +1275,13 @@ function svStepHTML(){
   let body = "", next = "Next", quiet = false;
   if (s.k){
     body = `<div class="sv-stars">${starRow("srate", s.k)}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="svWord" aria-live="polite">${WORDS[v]}</p></div>
-      <div class="field" id="svNoteBox" ${v && v <= 2 ? "" : "hidden"}><label class="caps" for="svNote">What could we have done better?</label><textarea id="svNote" maxlength="2000" placeholder="Type here, if you like">${esc(sv.notes[s.k] || "")}</textarea></div>`;
+      <div class="field" id="svNoteBox" ${v && v <= 2 ? "" : "hidden"}><label class="caps" for="svNote">What could we have done better?</label><textarea id="svNote" maxlength="2000" placeholder="Your thoughts, if you wish">${esc(sv.notes[s.k] || "")}</textarea></div>`;
     if (!v){ next = s.k === WHOLE ? "Next" : "Skip this question"; quiet = s.k !== WHOLE; }
   } else if (s.t === "reco"){
     body = `<div><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(n => `<button data-act="sreco" data-v="${n}" aria-pressed="${sv.reco === n}">${n}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`;
     if (sv.reco === null){ next = "Skip this question"; quiet = true; }
   } else if (s.t === "text"){
-    body = `<div class="field"><label class="caps" for="svText">Your words</label><textarea id="svText" class="tall" placeholder="Type here" aria-describedby="svCount">${esc(sv.text)}</textarea><p class="count" id="svCount" aria-live="polite"></p></div>`;
+    body = `<div class="field"><label class="caps" for="svText">Your thoughts</label><textarea id="svText" class="tall" placeholder="Share as much or as little as you wish" aria-describedby="svCount">${esc(sv.text)}</textarea><p class="count" id="svCount" aria-live="polite"></p></div>`;
   } else {
     body = `<div><div class="opts"><button data-act="swho" data-v="1" aria-pressed="${sv.named === true}">With my name</button><button data-act="swho" data-v="0" aria-pressed="${sv.named === false}">Anonymous</button></div>
       <div class="who" id="svWho" ${sv.named ? "" : "hidden"}>${svPass() ? `<p class="say">${esc(pass.name)}, stateroom ${esc(pass.room)}</p></div></div>` : `<div class="field"><label class="caps" for="svName">Your name</label><input id="svName" maxlength="80" autocomplete="name" value="${esc(sv.name)}"></div><div class="field"><label class="caps" for="svRoom">Stateroom number</label><input id="svRoom" maxlength="12" inputmode="numeric" autocomplete="off" value="${esc(sv.room)}"></div></div></div>`}`;
@@ -1319,7 +1315,7 @@ function svRate(b){
 }
 function sendSurvey(){
   svTake(); if (!sv.a[WHOLE]){ svGo(ASK.findIndex(x => x.k === WHOLE)); return fail("Please tap the stars for your cruise overall.", "e-sv"); }
-  if (sv.named === null) return fail("Please choose: with your name, or anonymous.", "e-sv");
+  if (sv.named === null) return fail("Please let us know whether to include your name.", "e-sv");
   if (sv.named && !svPass() && !sv.name) return fail("Please type your name, or choose Anonymous.", "e-sv");
   const m = lateOn ? tied() : null, di = m ? 0 : nearDay();
   if (lateOn && (!m || m.late || shipText() > plusH(m.b, LATE_HOURS))){ lateOn = false; refresh(); return; }
@@ -1428,36 +1424,39 @@ const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more
 function thanksHTML(m){
   if (lateOn && !m.late && shipText() <= plusH(m.b, LATE_HOURS)) return `<div class="latepg">${feedbackView(true)}</div>`;
   lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
-  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would love to hear how your cruise was.</p><button class="btn" data-act="latefb">Leave a review</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">On another cruise? Sign in</button>` : ""}</div>`;
+  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would be delighted to hear about your journey.</p><button class="btn" data-act="latefb">Share your experience</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">Joining another cruise? Sign in</button>` : ""}</div>`;
 }
 /* A phone that showed the cruise that just ended, and has not left its review: the sign in page of the next cruise still offers
    the review of that cruise, for 48 hours. The phone cannot know whether its owner sailed on it or only had a look, so it asks. */
 function lateLine(){ const m = tied(); if (!m || !thanksOn() || m.late || shipText() > plusH(m.b, LATE_HOURS)) return "";
-  return `<div class="latecall"><p>Did your cruise end ${esc(dstrAt(m.b))}?</p><button class="btn out" data-act="latefb">Leave your review</button></div>`; }
+  return `<div class="latecall"><p>Did your journey with us end ${esc(dstrAt(m.b))}? We would be grateful to hear about it.</p><button class="btn out" data-act="latefb">Share your experience</button></div>`; }
 const dstrAt = t => { const [y, mo, d] = String(t).slice(0, 10).split("-").map(Number), x = new Date(y, mo - 1, d), s = ship(); return x.getFullYear() === s.y && x.getMonth() + 1 === s.mo && x.getDate() === s.d ? "today" : "on " + x.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}); };
 function signHTML(){
-  if (signPick) return `<div class="signpg"><img src="img/mark.png" alt=""><h1>Who are <em>you?</em></h1><p class="lead">Please tap your name.</p><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div>`;
-  return `<div class="signpg" data-keep><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p class="lead">Enter your stateroom number and any part of your name to open your daily program, your itinerary and more.</p>
+  if (signPick) return `<div class="signpg"><img src="img/mark.png" alt=""><h1>Please select <em>your name</em></h1><p class="lead">We found more than one guest in this stateroom.</p><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div>`;
+  return `<div class="signpg" data-keep><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p class="lead">Your daily program, itinerary and journey details, all in one place. Simply enter your stateroom number and name.</p>
     <div class="field"><label class="caps" for="siRoom">Stateroom number</label><input id="siRoom" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="204"></div>
     <div class="field"><label class="caps" for="siName">Your name</label><input id="siName" maxlength="120" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First or last name"></div>
-    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Open my program</button><p class="hint">You only do this once. It keeps the program for the guests of your cruise.</p>${lateLine()}</div>
-    <div class="foot"><span class="caps">Transcend Connect</span><button class="crewin" data-act="crewin">Crew</button></div>`;
+    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Continue</button><p class="hint">You will only be asked once. Your program then stays on this phone for the rest of your journey.</p>${lateLine()}</div>
+    <div class="foot"><span class="caps">Transcend Connect</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 async function guestSign(pick){
   const n = $("#siName"), r = $("#siRoom"), say = m => { const e = $("#e-sign"); if (e) e.textContent = m; }; if (guestSign.busy) return;
-  const name = pick ? signPick.name : n.value.trim(), room = pick ? signPick.room : r.value.trim(); if (!room) return say("Please type your stateroom number."); if (!name) return say("Please type your name.");
+  const name = pick ? signPick.name : n.value.trim(), room = pick ? signPick.room : r.value.trim(); if (!room) return say("Please enter your stateroom number."); if (!name) return say("Please enter your name.");
   guestSign.busy = true; const b = $("#siGo"); if (b){ b.disabled = true; b.textContent = "One moment"; } say("");
   try {
     const x = await api("POST", "guest", {name, room, ...(pick ? {pick} : {})});
+    if (x.crew){ localStorage.setItem("tc-crew", x.crew); crewMark(); wordAsked = 0; signPick = null; signTries = 0; signOn = signAsked = false;
+      try { const w = await crewWord(askFor()); if (w && w.word) localStorage.setItem("tc-word", w.word); } catch(e){}
+      if (document.activeElement) document.activeElement.blur(); await pull(); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0); return; }
     if (x.choose){ signPick = Object.assign(x.choose, {name, room}); P.program._h = null; P.program.innerHTML = ""; refresh(); return; }
     signPick = null; signTries = 0; signOn = signAsked = false; linkOn = ""; pass = {sid:x.sid, k:x.k, pass:x.pass, id:x.id, name:x.name, room:x.room}; keepPass(); const f = x.facts || {};
     mine = {sid:x.sid, a:f.a, b:f.b, n:f.n, port:f.port, late:x.done && x.done.end ? 1 : 0, link:1, ...(x.before ? {before:x.before} : {})}; keepMine(); iconLink();
     try { if (x.done && x.done.end) localStorage.setItem(KEY + "-reviewed-" + x.sid, "1"); if (x.done && x.done.mid) localStorage.setItem(KEY + "-pulse-" + x.sid, '{"done":1}'); } catch(e){}
     buzz([14,50,22]); hold = ""; keepHold(); if (document.activeElement) document.activeElement.blur(); await pull(); if (closed) settle([program, FILE, KEPT]); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0); entrance(60);
   } catch(e){
-    if (e.status === 404){ signTries++; say(signTries >= 3 ? "We could not find you on the guest list. Please ask at reception, they are glad to help. You can also try again." : "That does not match our guest list. Please check your name and your stateroom number."); }
-    else say(e.status ? e.message : "There is no connection right now. Please try again in a moment.");
-  } finally { guestSign.busy = false; const c = $("#siGo"); if (c){ c.disabled = false; c.textContent = "Open my program"; } }
+    if (e.status === 404){ signTries++; say(signTries >= 3 ? "We are unable to find these details. Our reception team will be delighted to assist you." : "We could not find these details. Please check your stateroom number and name."); }
+    else say(e.status ? e.message : "The connection is a little slow. Please try again in a moment.");
+  } finally { guestSign.busy = false; const c = $("#siGo"); if (c){ c.disabled = false; c.textContent = "Continue"; } }
 }
 /* Before the cruise, on a phone that opened the link of the cruise. Never its program: only the day, the port and where the ship is. */
 function beforeHTML(m){
@@ -1465,19 +1464,19 @@ function beforeHTML(m){
   return `<div class="beforepg"><div class="photo ${k ? "" : "none"}">${k ? `<div class="stack"><img src="${esc(srcOf(k))}" alt="" referrerpolicy="no-referrer"></div>` : ""}<div class="cap caps"><span>${esc(d.port || "")}${d.country ? ", " + esc(d.country) : ""}</span></div></div>
     <div><div class="title pad"><span class="caps">${day}</span><h1>Your cruise starts <em>${left <= 0 ? "today" : left === 1 ? "tomorrow" : "in " + left + " days"}</em></h1></div>
     ${d.port ? `<div class="pad"><p class="hello">We look forward to welcoming you on board Transcend Connect in ${esc(d.port)}.</p></div>` : ""}${shipHTML(d)}
-    <p class="opens">Your daily program opens here ${left <= 0 ? "today" : left === 1 ? "tomorrow" : "on " + day} at ${fmt(m.a.slice(11))}.</p></div></div>`;
+    <p class="opens">Your daily program will be ready for you ${left <= 0 ? "today" : left === 1 ? "tomorrow" : "on " + day} from ${fmt(m.a.slice(11))}.</p></div></div>`;
 }
 function closedHTML(){
   { const m = tied(); if (lateOn && m && thanksOn()) return thanksHTML(m); }      /* writing the review of the cruise that just ended */
   if ((signOn || signAsked) && !AS) return signHTML();
   { const m = soon(); if (m && m.before) return beforeHTML(m); }
   { const m = tied(); if (m && thanksOn()) return thanksHTML(m); }
-  let line = "Your daily program opens when your cruise begins.";
+  let line = "Your daily program will be ready for you when your journey begins.";
   if (opensAt){ const [y, mo, d] = opensAt.slice(0, 10).split("-").map(Number), day = new Date(y, mo-1, d), t = ship(), same = t.y === y && t.mo === mo && t.d === d;
-    line = `Your daily program opens ${same ? "today" : esc(day.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}))} at ${fmt(opensAt.slice(11))}.`; }
+    line = `Your daily program will be ready for you ${same ? "today" : esc(day.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}))} at ${fmt(opensAt.slice(11))}.`; }
   /* The team signs in from here too: a cruise is prepared before it begins. */
   return `<div class="closedpg"><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p>${line}</p>${pastOn ? `<button class="btn out" data-act="signnew">Sailed with us? Sign in</button>` : ""}</div>
-    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewin" data-act="crewin">Crew</button></div>`;
+    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 function buildProgram(){
   if (closed){ R = NaN; if (lateOn && thanksOn() && P.program.querySelector(".latepg")) return;      /* a guest is writing a review: the page is left alone */
@@ -1532,25 +1531,6 @@ function eventSheet(id){
 }
 const PW = `<p class="hint">At least 8 characters. Something only you know.</p>`;
 const unveil = () => { if (!built) buildAll(); document.documentElement.classList.remove("boot-team"); };
-/* Crew sign in: the crew code from the Hotel Manager. Team members with an email and password sign in below it. */
-function crewSheet(){
-  if (crewOnly()) return open("Crew", `<div><h2 id="dlgTitle">Signed in as <em>crew</em></h2><p class="lede">This phone opens the daily program of every cruise and never asks for feedback.</p></div>
-    <button class="btn out" data-act="crewout">Sign out</button>`);
-  open("Crew", `<div><h2 id="dlgTitle">Crew <em>sign in</em></h2><p class="lede">Type the crew code from your Hotel Manager. This phone then opens every cruise and never asks for feedback.</p></div>
-    <div class="field"><label class="caps" for="cwCode">Crew code</label><input id="cwCode" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="text"></div>
-    <p class="err" id="e-crew" role="alert"></p><button class="btn" data-act="crewgo" id="cwGo">Sign in as crew</button>
-    <button class="crewlink tm" data-act="crew">Team member with an email and password</button>`);
-  const i = $("#cwCode"); if (i){ i.addEventListener("keydown", e => { if (e.key === "Enter") crewGo(); }); setTimeout(() => i.focus(), 300); }
-}
-async function crewGo(){
-  const i = $("#cwCode"), e = $("#e-crew"), b = $("#cwGo"), code = i ? i.value.trim() : ""; if (!code){ if (e) e.textContent = "Please type the crew code."; return; }
-  if (crewGo.busy) return; crewGo.busy = true; if (b){ b.disabled = true; b.textContent = "One moment"; }
-  try { const r = await api("POST", "crew", {code}); localStorage.setItem("tc-crew", r.crew); crewMark(); wordAsked = 0;
-    const w = await crewWord(askFor()); if (w && w.word) localStorage.setItem("tc-word", w.word);
-    signOn = signAsked = false; signPick = null; close(); await pull(); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0);
-  } catch(x){ if (e) e.textContent = x.status ? x.message : "There is no connection right now. Please try again in a moment."; }
-  finally { crewGo.busy = false; const c = $("#cwGo"); if (c){ c.disabled = false; c.textContent = "Sign in as crew"; } }
-}
 async function pinSheet(){
   /* "Who is signed in" is asked while the program is still loading, so the workspace opens without a detour. */
   if (CAN_API && store.api === false) pulled = pull();     /* the last try failed: the connection may be back by now */
@@ -1669,9 +1649,6 @@ document.addEventListener("click", ev => {
   else if (a==="later") hideInstall();
   else if (a==="instdone"){ setInstalled(); track("install", "done"); hideInstall(true); close(); }
   else if (a==="crew") pinSheet();
-  else if (a==="crewin") crewSheet();
-  else if (a==="crewgo") crewGo();
-  else if (a==="crewout"){ try { localStorage.removeItem("tc-crew"); if (localStorage.getItem("tc-team") !== "1") localStorage.removeItem("tc-word"); } catch(e){} crewMark(); close(); P.program._h = null; P.program.innerHTML = ""; pull().then(() => refresh()); }
   else if (a==="signin"){ const role = PINS[$("#pin").value.trim()]; if (role){ close(); enterCrew(role); } else fail("That PIN is not right. Please try again."); }
   else if (a==="login") login();
   else if (a==="setpass") setPassword();
@@ -1687,7 +1664,7 @@ dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName
    when the phone is online again, and the next time the app is opened. Each rating carries a random number, so the server
    stores it once even if it arrives twice. */
 const LIVE = location.protocol === "https:" && !/claude|anthropic/.test(location.hostname);
-const OUT = KEY + "-outbox", HELD = "Saved on your phone. It sends itself as soon as the connection is back.", SENT = "Your onboard team has it now.";
+const OUT = KEY + "-outbox", HELD = "Safely saved on your phone. It will be sent as soon as the connection returns.", SENT = "Thank you. Your words are now with our team on board.";
 let outbox = []; try { const o = JSON.parse(localStorage.getItem(OUT)); if (Array.isArray(o)) outbox = o.filter(f => f && f.cid && Date.now() - (+f.ts || 0) < 14 * 864e5).slice(-50); } catch(e){}
 const saveOut = () => { try { localStorage.setItem(OUT, JSON.stringify(outbox)); } catch(e){} };
 const newId = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch(e){} return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12); };
@@ -1775,20 +1752,20 @@ function maybePulse(){
   if (st && st.p && !pulseOn && !closed){ pulseFinish(st.p, ""); return; }      /* a low answer whose sheet was lost (the app was closed in between): it is sent as it is */
   if (pulseOn || pulseLater || !built || !pulseDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
   hideInstall(true); pulseOn = true; pulseBtn = false; dlg.classList.add("fixed"); track("feedback", "pulse shown");
-  open("One question", `<div><h2 id="dlgTitle">Are you enjoying your <em>cruise?</em></h2><p class="lede">One tap is all it takes. Nobody sees which answer is yours.</p></div>
+  open("One question", `<div><h2 id="dlgTitle">Are you enjoying your <em>journey?</em></h2><p class="lede">A single tap is all it takes, and your answer remains anonymous.</p></div>
     <div class="faces" role="group" aria-labelledby="dlgTitle">${[1,2,3,4,5].map(v => `<button data-act="pulse" data-v="${v}">${FACE(v)}<span>${PULSE_WORDS[v]}</span></button>`).join("")}</div>`);
   /* The sheet opened by itself, so the browser would put a keyboard frame around "Close". The question takes the focus instead: a screen reader reads it first. */
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
 }
 function pulseThanks(v){
-  open("Thank you", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" aria-live="polite">${v >= 4 ? "We are glad you are enjoying your cruise." : (outbox.length && navigator.onLine === false ? HELD : SENT) + " The front desk is glad to help at any time."}</p></div>${recoHTML("")}<button class="btn out" data-act="close">Close</button>`);
+  open("Thank you", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" aria-live="polite">${v >= 4 ? "We are delighted you are enjoying your journey." : (outbox.length && navigator.onLine === false ? HELD : SENT) + " Our reception team is always here for you."}</p></div>${recoHTML("")}<button class="btn out" data-act="close">Close</button>`);
 }
 function pulseTap(b){
   const v = +b.dataset.v; if (!(v >= 1 && v <= 5)) return; b.classList.add("on"); buzz(12);
   if (v >= 4){ pulseFinish(v, ""); pulseThanks(v); return; }
   pulseSet({p:v, ts:Date.now()});      /* the answer counts from this tap. The line below is optional. */
   open("One question", `<div><h2 id="dlgTitle">${v <= 2 ? "We are sorry to <em>hear that</em>" : "Thank you for <em>telling us</em>"}</h2><p class="lede">What can we do better? A few words help us put it right while you are on board.</p></div>
-    <div class="field"><label class="caps" for="pulseText">Tell us more, if you like</label><textarea id="pulseText" placeholder="Type here" aria-describedby="pulseCount"></textarea><p class="count" id="pulseCount" aria-live="polite"></p></div>
+    <div class="field"><label class="caps" for="pulseText">Tell us more, if you wish</label><textarea id="pulseText" placeholder="Your thoughts" aria-describedby="pulseCount"></textarea><p class="count" id="pulseCount" aria-live="polite"></p></div>
     <div><button class="btn" data-act="pulsesend">Send</button><button class="btn out" data-act="close">Skip</button></div>`);
 }
 function pulseSend(){ const st = pulseState(), el = $("#pulseText"); if (!st || !st.p) return close(); if (el && countText(el) > 0) return; pulseFinish(st.p, el ? el.value : ""); pulseThanks(st.p); }
@@ -1832,8 +1809,8 @@ function maybeNudge(){
   if (nudgeOn || pulseOn || pulseDue() || !built || tab === "feedback" || !nudgeDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
   const st = nudgeState(), last = rawIdx() === program.days.length - 1;
   nudgeSet({n:st.n + 1, at:Date.now(), d:rawIdx()}); hideInstall(true); nudgeOn = true; dlg.classList.add("fixed"); track("feedback", "review reminder shown");
-  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>cruise?</em></h2><p class="lede">${last ? "Today is your last day with us." : rawIdx() === program.days.length - 2 ? "Tomorrow is your last day with us." : "Your cruise is coming to an end."} Please take a minute to leave a review. It helps us a lot, and you choose whether it carries your name.</p></div>
-    <button class="btn" data-act="nudgego">${svStarted() ? "Continue your review" : "Leave a review"}</button><p class="hint">Already left one? Thank you. You can close this.</p>`);
+  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>journey?</em></h2><p class="lede">${last ? "Today is your last day with us." : rawIdx() === program.days.length - 2 ? "Tomorrow is your last day with us." : "Your journey is coming to an end."} We would be grateful for a few minutes of your time to hear about your experience, with your name or anonymously.</p></div>
+    <button class="btn" data-act="nudgego">${svStarted() ? "Continue your review" : "Share your experience"}</button><p class="hint">Already shared your thoughts? Thank you, you may close this.</p>`);
   const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
 }
 dlg.addEventListener("close", () => { if (!nudgeOn) return; nudgeOn = false; dlg.classList.remove("fixed"); setTimeout(showInstall, 1500); });
