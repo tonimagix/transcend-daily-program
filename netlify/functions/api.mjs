@@ -18,7 +18,7 @@ import * as G from "../../server/guests.mjs";
 import { findPlace as findPlace0 } from "../../server/place.mjs";
 import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, builtin } from "../../server/cruises.mjs";
 import { weatherOf, CREDIT as WX_CREDIT } from "../../server/weather.mjs";
-import { assistRules, VIEW_ONLY, LIVE_NOTE } from "../../server/assist.mjs";
+import { assistRules, toolsFor, cleanMessages, step } from "../../server/assist.mjs";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -214,26 +214,23 @@ async function sortRows(rows, port, venues) {
   }
   return {};
 }
-/* ---------- The assistant in the team workspace. The team writes what should change, and may attach the ship's daily
-   program for a day (Word, PDF, a photo). The browser reads the files; the text and the photos come here with the
-   conversation and the draft program. The answer is a short reply and a list of edits, which the browser applies to the
-   draft with an Undo button. Nothing reaches guests until the team publishes.
-   The strongest model answers first. One answer must fit in the time a request may take, so it gets most of that time and
-   the fast model the rest: the button always gives an answer. ---------- */
-const ASSIST_TRIES = [["claude-opus-5-5", 6000, { thinking: { type: "disabled" } }, 7000], ["claude-haiku-5-5", 6000, { thinking: { type: "disabled" } }, 0], ["claude-haiku-4-5", 6000, {}, 0]], ASSIST_DAY = 150;
+/* ---------- Two small jobs for the fast model: reading a guest list, and turning the words for a mooring place into names a map
+   knows. One question, one answer as a short JSON object. The assistant of the workspace is something else: server/assist.mjs. ---------- */
+const QUICK_TRIES = [["claude-haiku-5-5", 6000, { thinking: { type: "disabled" } }], ["claude-haiku-4-5", 6000, {}]];
+const ASSIST_DAY = 150, ASSIST_STEPS = 1200;       // questions and single steps in 24 hours: a stuck button can never run up a bill
 const ASSIST_IMG = /^image\/(jpeg|png|webp|gif)$/;
-async function askAssist(system, messages) {
+async function askQuick(system, messages) {
   const ways = doors(); if (!ways.length) return { off: true };
   const until = Date.now() + 25000;   // one question never waits longer than this
   for (const [n, door] of ways.entries()) {
     const last = n === ways.length - 1;
-    tries: for (const [model, max_tokens, extra, keep] of ASSIST_TRIES) {
-      const left = until - Date.now() - keep; if (left < 3000) continue;      // not enough time left for this one: the faster one
+    tries: for (const [model, max_tokens, extra] of QUICK_TRIES) {
+      const left = until - Date.now(); if (left < 3000) return {};
       let r; try {
         r = await fetch(door.url + "/v1/messages", { method: "POST", signal: AbortSignal.timeout(left),
           headers: { "content-type": "application/json", "x-api-key": door.key, "anthropic-version": "2023-06-01" },
           body: JSON.stringify({ model, max_tokens, ...extra, system, messages }) });
-      } catch (e) { console.error("ai no answer", door.name, model, String(e && e.message).slice(0, 120)); if (model.includes("opus")) continue; break tries; }
+      } catch (e) { console.error("ai no answer", door.name, model, String(e && e.message).slice(0, 120)); break tries; }
       if (!r.ok) {
         const why = (await r.text()).slice(0, 300); console.error("ai refused", door.name, model, r.status, why);
         if (r.status === 401 || r.status === 403 || /credit balance|billing/i.test(why)) { if (last) return {}; break tries; }
@@ -590,7 +587,7 @@ export default async (req, context) => {
       const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
       try { await G.sweep(bx, await plan(bx)); } catch (e) { console.error("sweep", e && e.message); }
       const word = await soft(async () => (C.live && (await G.gated(bx, C.live)) ? await G.openWord(bx, C.live) : ""), "");       // a team device opens the guest app without a sign in
-      const activity = await q(`SELECT at, actor, kind, detail FROM activity WHERE kind NOT IN ('ai_assist', 'ai_manifest') ORDER BY id DESC LIMIT 40`);     // questions to the assistant are only counted for the daily limit, not listed
+      const activity = await q(`SELECT at, actor, kind, detail FROM activity WHERE kind NOT IN ('ai_assist', 'ai_step', 'ai_manifest') ORDER BY id DESC LIMIT 40`);     // questions to the assistant are only counted for the daily limit, not listed
       // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
       const open = await one(`SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), id::text))::int AS n FROM feedback WHERE kind IN ('rating', 'pulse', 'survey') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
@@ -633,27 +630,25 @@ export default async (req, context) => {
       if (!r.verdicts) return fail(502, "The AI did not answer this time.");
       return json({ rows: r.verdicts, country: r.country, check: r.check, via: r.via });
     }
+    // One step of the assistant (server/assist.mjs). The browser does what the step says and asks for the next one.
     if (path === "assist" && m === "POST") {
-      const b = await body(req, 4500000), list = Array.isArray(b.messages) ? b.messages.slice(-17) : [];
-      // The conversation: user and assistant take turns, the newest is the team member's. Plain text only, within limits.
-      const msgs = list.map(x => ({ role: x && x.role === "assistant" ? "assistant" : "user", content: String((x && x.content) ?? "").slice(0, 160000) })).filter(x => x.content.trim());
-      if (!msgs.length || msgs[msgs.length - 1].role !== "user") return fail(400, "Write what you need first.");
-      for (let i = 1; i < msgs.length; i++) if (msgs[i].role === msgs[i - 1].role) return fail(400, "The conversation is not in order. Start a new conversation.");
-      while (msgs[0].role !== "user") msgs.shift();
-      if (msgs.reduce((a, x) => a + x.content.length, 0) > 400000) return fail(413, "That is too much at once. Send a smaller file or one day at a time.");
-      const imgs = (Array.isArray(b.images) ? b.images : []).slice(0, 3).filter(x => x && ASSIST_IMG.test(x.type) && typeof x.data === "string" && /^[A-Za-z0-9+/=]+$/.test(x.data.slice(0, 200)) && x.data.length < 1400000);
+      const b = await body(req, 5800000); if (b.v !== 2) return fail(409, "The workspace was updated. Reload this page, then send it again.");
+      const c = cleanMessages(b.messages); if (c.bad) return fail(400, c.bad); if (c.big) return fail(413, "That is too much at once. Start a new conversation, or send a smaller file.");
       if (!aiOn()) return fail(503, "The AI is not switched on for this site.", { off: true });
-      const today = (await one(`SELECT count(*)::int AS n FROM activity WHERE kind = 'ai_assist' AND at > now() - interval '1 day'`)).n;
-      if (today >= ASSIST_DAY) return fail(429, `The assistant has answered ${ASSIST_DAY} times in the last 24 hours. That is the daily limit. Try again tomorrow.`);
-      await log(me.name, "ai_assist", str(msgs[msgs.length - 1].content.split("REQUEST FROM THE TEAM:").pop(), 200));      // counted before the call, so a call that hangs still counts
-      const venues = (Array.isArray(b.venues) ? b.venues : []).slice(0, 40).map(v => str(v, 60)).filter(Boolean);
-      const lastMsg = msgs[msgs.length - 1];
-      if (imgs.length) lastMsg.content = [...imgs.map(x => ({ type: "image", source: { type: "base64", media_type: x.type, data: x.data } })), { type: "text", text: lastMsg.content }];
-      let r = {}; try { r = await askAssist(assistRules(venues) + (editor ? "" : VIEW_ONLY) + LIVE_NOTE, msgs); } catch (e) { console.error("ai", e && e.message); }
-      if (r.off) return fail(503, "The AI is not switched on for this site.", { off: true });
-      if (typeof r.reply !== "string") return fail(502, "The assistant did not answer this time. Please send it again.");
-      // Only people who may change the program get edits back. The browser applies them to the draft, never to what guests see.
-      return json({ reply: String(r.reply).replace(/\r/g, "").replace(/[ \t]*[\u2012-\u2015][ \t]*/g, ", ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000), ops: editor ? r.ops.slice(0, 400) : [], via: r.via });
+      // A question is counted once, its steps on their own. Both are counted before the call, so a call that hangs still counts.
+      const last = c.messages[c.messages.length - 1], asks = !last.content.some(x => x.type === "tool_result");
+      const n = await one(`SELECT count(*) FILTER (WHERE kind = 'ai_assist')::int AS q, count(*)::int AS all FROM activity WHERE kind IN ('ai_assist', 'ai_step') AND at > now() - interval '1 day'`);
+      if ((asks && n.q >= ASSIST_DAY) || n.all >= ASSIST_STEPS) return fail(429, `The assistant has answered ${ASSIST_DAY} times in the last 24 hours. That is the daily limit. Try again tomorrow.`);
+      await log(me.name, asks ? "ai_assist" : "ai_step", asks ? str(String((last.content.filter(x => x.type === "text").pop() || {}).text || "").split("REQUEST FROM THE TEAM:").pop(), 200) : "");
+      const venues = (Array.isArray(b.venues) ? b.venues : []).slice(0, 60).map(v => str(v, 60)).filter(Boolean), until = Date.now() + 45000;
+      // The answer may take most of a minute. A blank every few seconds keeps the line open on the ship's Wi-Fi. JSON does not mind blanks before it.
+      const work = step({ ways: doors(), system: assistRules(venues, me.role), tools: toolsFor(me.role), messages: c.messages, quick: b.quick === true, until }).catch(e => { console.error("assistant", e && e.message); return {}; });
+      const enc = new TextEncoder();
+      return new Response(new ReadableStream({ async start(out) {
+        const beat = setInterval(() => { try { out.enqueue(enc.encode(" ")); } catch { clearInterval(beat); } }, 4000); let r; try { r = await work; } finally { clearInterval(beat); }
+        const end = r.big ? { error: "That is too much at once. Start a new conversation, or send a smaller file." } : r.slow ? { slow: true } : !r.content ? { error: "The assistant did not answer this time. Please send it again." } : { content: r.content, calls: r.calls, model: r.model, via: r.via };
+        try { out.enqueue(enc.encode(JSON.stringify(end))); out.close(); } catch { /* the person closed the page */ } } }),
+        { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
     }
     if (path === "draft" && m === "PUT") {
       if (!editor) return fail(403, "Your access level cannot change the program.");
@@ -754,7 +749,7 @@ export default async (req, context) => {
       if (!aiOn()) return fail(503, "The AI is not switched on for this site. Use the Excel file.", { off: true });
       const today = (await one(`SELECT count(*)::int AS n FROM activity WHERE kind = 'ai_manifest' AND at > now() - interval '1 day'`)).n; if (today >= 40) return fail(429, "The AI has read 40 guest lists in the last 24 hours. That is the daily limit.");
       await log(me.name, "ai_manifest", "");
-      let r = {}; try { r = await askAssist(G.READ_RULES, [{ role: "user", content: [...imgs.map(x => ({ type: "image", source: { type: "base64", media_type: x.type, data: x.data } })), { type: "text", text: text.trim() ? "THE LIST:\n" + text : "Read the guest list in the pictures." }] }]); } catch (e) { console.error("ai", e && e.message); }
+      let r = {}; try { r = await askQuick(G.READ_RULES, [{ role: "user", content: [...imgs.map(x => ({ type: "image", source: { type: "base64", media_type: x.type, data: x.data } })), { type: "text", text: text.trim() ? "THE LIST:\n" + text : "Read the guest list in the pictures." }] }]); } catch (e) { console.error("ai", e && e.message); }
       if (!Array.isArray(r.ops)) return fail(502, "The AI did not answer this time. Please try again.");
       return json({ list: r.ops.filter(Array.isArray).slice(0, 600).map(x => ({ name: str(x[0], 120), room: str(x[1], 20) })).filter(x => x.name), say: str(r.reply, 300) });
     }
@@ -774,7 +769,7 @@ export default async (req, context) => {
     if (path === "place" && m === "POST") {
       if (!editor) return fail(403, "Your access level cannot change the program.");
       const b = await body(req), s = shipOf(b); if (!s.shipLink && !s.shipAddr) return fail(400, "Paste a map link that starts with https, or describe the place.");
-      return json(await findPlace0({ link: s.shipLink || "", address: s.shipAddr || "", port: str(b.port, 60), ask: aiOn() ? askAssist : null }));
+      return json(await findPlace0({ link: s.shipLink || "", address: s.shipAddr || "", port: str(b.port, 60), ask: aiOn() ? askQuick : null }));
     }
     const fbId = /^feedback\/(\d{1,15})$/.exec(path);
     if (fbId && m === "PATCH") {
