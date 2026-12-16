@@ -1913,7 +1913,7 @@ setInterval(clockMoved, 30000);
 /* The ship's location follows the ship: it leaves the page at departure, comes back on arrival, and the notice ends on time. */
 setInterval(() => { try { if (!built || closed || sel !== R || document.body.classList.contains("crewmode")) return; const d = program.days[R]; if (!d) return;
   const want = moored(d) && !!(d.shipLink || d.shipAddr || d.shipAt), note = want && !!d.dockNote && (!d.dockUntil || nowM() < mins(d.dockUntil));
-  if (!!$("#dayBody .shipbox") !== want || !!$("#dayBody .docknote") !== note) refresh(); } catch(e){} }, 30000);
+  if (!!$("#p-program .shipbox") !== want || !!$("#p-program .docknote") !== note) refresh(); } catch(e){} }, 30000);
 /* Back at the front: "now" is brought up to date at once. After more than 20 minutes away the app opens on today again. */
 let awayAt = 0;
 document.addEventListener("visibilitychange", () => { if (document.hidden){ awayAt = Date.now(); return; }
