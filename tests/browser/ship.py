@@ -1,5 +1,5 @@
 """The link of one cruise and the location of the ship. A guest who opens /?c=... before the cruise sees "Your cruise starts
-tomorrow", the port, where the ship is, Walk to the ship and Get an Uber, also while another cruise is still running. Never the
+tomorrow", the port, where the ship is, Walk there and Uber, also while another cruise is still running. Never the
 program of either cruise. From the start the same phone has its daily program. The general address works as before. The team
 types a map link or an address per day, the server finds the point, and an empty day shows nothing to guests."""
 import os, sys, json, tempfile, urllib.request, urllib.parse
