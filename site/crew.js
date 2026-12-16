@@ -48,7 +48,7 @@ function toast(t){ const el = $("#cwToast"); el.textContent = t; el.hidden = fal
 function mount(){
   root.innerHTML = `<div class="cw" id="cw">
     <div class="cw-head">
-      <div class="cw-strip" role="region" aria-label="Workspace status"><span><b id="cwRole"></b><i class="tw">&nbsp;&nbsp;Team workspace</i></span><span class="dim" id="cwNote"></span><span class="cw-acct"><button data-c="bell" id="cwBell"></button><button data-c="acct" id="cwAcct"></button><button data-c="exit">Guest app</button></span></div>
+      <div class="cw-strip" role="region" aria-label="Workspace status"><span><b id="cwRole"></b><i class="tw">&nbsp;&nbsp;Team workspace</i></span><span class="dim" id="cwNote"></span><span class="cw-acct"><button data-c="bell" id="cwBell"></button><button data-c="acct" id="cwAcct"></button><button data-c="exit"><i class="vg">View </i>guest app</button></span></div>
       <header class="cw-bar"><img src="img/logo.png" alt="Transcend"><nav class="cw-tabs" id="cwNav" aria-label="Workspace"></nav>
         <div class="cw-pub"><div class="st" id="cwStatus"></div><button class="cw-link" data-c="discard" id="cwDiscard">Discard</button><button class="cw-btn" data-c="publish" id="cwPublish">Publish<i> to guests</i></button></div></header>
     </div>
@@ -171,6 +171,7 @@ function programHTML(){
     else if (nx) live = `<section class="nowband next"><span class="caps"><i></i>Up next for guests</span><div class="now"><span><h2>${esc(nx.title)}</h2><span class="caps">${esc(nx.venue)}</span></span><div class="ends solo"><span>Starts ${fmt(nx.t)}</span><span>In <b>${TC.dur(mins(nx.t) - m)}</b></span></div></div></section>`; }
   return `<div class="cw-days"><nav class="days" role="tablist" aria-label="Days"><div class="track" style="--n:${N};--i:${dsel}">${draft.days.map((x,i) => `<button class="day" role="tab" aria-selected="${i===dsel}" data-c="dsel" data-i="${i}"><span class="caps">${dateStr(i,{weekday:"short"})}</span><span class="n">${TC.dateFor(draft,i).getDate()}</span><span class="p">${esc(x.port) || "No port yet"}</span></button>`).join("")}<i class="ind"></i></div></nav>
       <button class="cw-addday" data-c="addday"><span class="caps">Add a day</span><b>+</b></button></div>
+    <p class="cw-key"><i></i><span>Every shaded box can be changed: click it and type. Guests see nothing until you press Publish.</span></p>
     <div class="dayGrid cw-grid">
       <div class="g-t"><div class="title pad"><span class="caps">Day ${dsel+1} of ${N}, ${dateStr(dsel,{weekday:"long",month:"long",day:"numeric"})}</span>
         <h1><span class="lead">${dateStr(dsel,{weekday:"long"})} in</span> <em contenteditable="true" spellcheck="false" data-df="port" data-ph="Port name">${esc(d.port)}</em></h1></div></div>
@@ -291,7 +292,7 @@ function settingsHTML(){
       <th>${esc(cruiseLabel(x))}${x.name && x.title ? `<small>${esc(x.title)}</small>` : ""}</th>
       <td data-l="From">${x.a ? esc(dayText(x.a)) + `<small>${esc(fmt(x.a.slice(11)))}</small>` : "No date yet"}</td><td data-l="To">${x.a ? esc(dayText(x.b)) + `<small>${esc(fmt(x.b.slice(11)))}</small>` : ""}</td>
       <td data-l="Status">${esc(stateOf(x))}</td>
-      <td class="r">${x.kind !== "draft" && x.a ? `<button class="cw-link" data-c="times" data-sid="${esc(x.sid)}">Change times</button>` : ""}${x.sid === S.cur ? `<span class="caps">Open</span>` : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">Open</button>`}</td></tr>`).join("")}</tbody></table>
+      <td class="r">${x.kind !== "draft" && x.a ? `<button class="cw-link" data-c="times" data-sid="${esc(x.sid)}">Change times</button>` : ""}${x.sid === S.cur ? `<span class="caps">Open now</span>` : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">Open</button>`}</td></tr>`).join("")}</tbody></table>
     ${S.live ? "" : `<p class="cw-hint">${S.opens ? `No cruise is running right now. Guests see the welcome page until ${esc(whenText(S.opens.slice(0, 10), S.opens.slice(11)))}.` : "No cruise is running or coming. Guests see the welcome page."}</p>`}
     <div class="acts"><button class="cw-btn" data-c="addcruise">Add a cruise</button></div>`;
   const off = live && c && c.kind === "published" && S.cur !== S.live;
@@ -444,7 +445,10 @@ function partHTML(isDemo){
 }
 function teamHTML(){
   const y = '<td>Yes</td>', n = '<td class="n">No</td>', v = '<td>View only</td>';
-  return `<div class="pg"><span class="caps">Who sees what</span><h1>Team <em>access</em></h1><p class="rp-lede">Three levels. Each person gets the one that fits the job, and sees only what that level allows.</p>
+  return `<div class="pg"><span class="caps">Team</span><h1>Team <em>access</em></h1><p class="rp-lede">Who can sign in here, and what each person can do. Each person gets the level that fits the job.</p>
+    ${LIVE() ? `<h2 class="h2">The <em>team</em></h2>${peopleHTML()}`
+      : `<h2 class="h2">How people <em>sign in</em></h2><p class="body"><b>In this preview</b> a demo PIN decides the level.</p><p class="body"><b>On the live site</b> every person signs in with their own email and password. Management adds people on this page and chooses their level. Each person gets a one-time code and then chooses a password.</p>`}
+    <h2 class="h2">What each level <em>can do</em></h2>
     <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
       <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
       ${LIVE() && !S.ai ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
@@ -457,8 +461,6 @@ function teamHTML(){
       <tr><th>Add people and set their level</th>${n}${y}${n}${y}</tr>
       <tr><th>Insights: what guests open and tap</th>${n}${n}${v}${y}</tr>
       <tr><th>Give or remove admin access</th>${n}${n}${n}${y}</tr></tbody></table>
-    ${LIVE() ? `<h2 class="h2">The <em>team</em></h2>${peopleHTML()}`
-      : `<h2 class="h2">How people <em>sign in</em></h2><p class="body"><b>In this preview</b> a demo PIN decides the level.</p><p class="body"><b>On the live site</b> every person signs in with their own email and password. Management adds people on this page and chooses their level. Each person gets a one-time code and then chooses a password.</p>`}
     <p class="body">Sign in is hidden from guests on phones. Add <b>#crew</b> to the end of the guest address, or use the small Team link at the bottom of the page on a laptop.</p></div>`;
 }
 

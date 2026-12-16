@@ -530,3 +530,226 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .mx.gp-t tr.ged input{width:100%;min-height:44px;font-family:var(--sans);font-size:16px;margin-bottom:8px}
 .mx.gp-t tr.ged .cw-btn{margin-right:14px}
 .gp-pin{display:flex;gap:64px;margin-top:20px}.gp-pin dd{font-family:var(--display);font-size:56px;letter-spacing:.08em;line-height:1.1;margin-top:4px;font-variant-numeric:lining-nums}
+
+/* ==========================================================================================================
+   What can I do here? One rule on every page of the workspace, for every access level:
+     a shaded box          type here
+     a button with an edge click here
+     plain text            just read
+   Nothing hides until the mouse finds it. This part only changes how things look, never what they do.
+   ========================================================================================================== */
+#crew,body.crewmode #dlg{--field:#F3F4F1;--edge:#D3D7DC;--edge2:#AEB5BE;--pen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%236B7480' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M1.5 12.5l.7-3L9.6 2.1l2.3 2.3-7.4 7.4zM8.2 3.5l2.3 2.3'/%3E%3C/svg%3E")}
+#crew :focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+
+/* ---------- type here ---------- */
+#crew .in,#crew [contenteditable],#crew .cw-ta{background-color:var(--field);box-shadow:inset 0 0 0 1px var(--edge);border:0;outline:0;transition:background-color .2s,box-shadow .2s}
+#crew .in:hover,#crew [contenteditable]:hover,#crew .cw-ta:hover{box-shadow:inset 0 0 0 1px var(--navy)}
+#crew .in:focus,#crew [contenteditable]:focus,#crew .cw-ta:focus{background-color:#FFF8DC;box-shadow:inset 0 0 0 2px var(--navy);outline:0}
+#crew .in:disabled{background-color:transparent;box-shadow:none;background-image:none;opacity:1;cursor:default}
+#crew .in{padding:8px 10px}
+#crew select.in{padding-right:30px;background-position:right 11px center}
+/* a pencil on text that is changed where it stands */
+#crew [contenteditable]{background-image:var(--pen);background-repeat:no-repeat;background-position:right 11px top 12px;padding:8px 36px 8px 12px}
+#crew [contenteditable]:focus{background-image:none}
+#crew h1 [contenteditable]{display:inline-block;padding:0 54px 6px 16px;margin-left:2px;background-size:19px;background-position:right 18px center;max-width:100%}
+#crew [contenteditable]:empty::before,#crew .in::placeholder,#crew .cw-ed:empty::before{color:#6B7078;font-style:normal}
+#crew .field input,#crew .field select,#crew .field textarea,body.crewmode #dlg .field input,body.crewmode #dlg .field select,body.crewmode #dlg .field textarea{border:0;background-color:var(--field);box-shadow:inset 0 0 0 1px var(--edge);padding:12px 14px;font-size:17px;transition:background-color .2s,box-shadow .2s}
+#crew .field input:hover,#crew .field select:hover,body.crewmode #dlg .field input:hover,body.crewmode #dlg .field textarea:hover{box-shadow:inset 0 0 0 1px var(--navy)}
+#crew .field input:focus,#crew .field select:focus,body.crewmode #dlg .field input:focus,body.crewmode #dlg .field textarea:focus{background-color:#FFF8DC;box-shadow:inset 0 0 0 2px var(--navy);padding:12px 14px}
+#crew #sfPulse,#crew .field select{padding-right:34px;background-position:right 14px center}
+#crew .field select:not(#sfPulse){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2316293E' stroke-width='1.4'/%3E%3C/svg%3E");background-repeat:no-repeat;cursor:pointer}
+/* a link to copy is not a box to type in */
+#crew .field input[readonly]{background-color:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--grey)}
+
+/* ---------- click here ---------- */
+#crew .cw-link,body.crewmode #dlg .cw-alerts .cw-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 14px;font-family:var(--sans);font-size:12px;letter-spacing:.07em;line-height:1.25;color:var(--navy);text-decoration:none;background:#fff;box-shadow:inset 0 0 0 1px var(--edge2);transition:background-color .18s,color .18s,box-shadow .18s}
+#crew .cw-link:hover:not(:disabled),body.crewmode #dlg .cw-alerts .cw-link:hover{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1px var(--navy)}
+#crew .cw-link.red{color:#8C2417;box-shadow:inset 0 0 0 1px #DDBDB7}
+#crew .cw-link.red:hover:not(:disabled),#crew .cw-link.sure,#crew .cw-link.sure:hover{background:#8C2417;color:#fff;box-shadow:inset 0 0 0 1px #8C2417}
+#crew .cw-link:active,#crew .cw-btn:active{transform:scale(.98)}
+#crew .cw-btn{transition:background-color .18s,color .18s,opacity .2s,transform .25s var(--ease)}
+#crew .cw-btn.out:hover:not(:disabled):not(.sure){background:var(--navy);color:#fff;opacity:1}
+/* inside a sentence a link stays a link */
+#crew p .cw-link,#crew small .cw-link{display:inline;min-height:0;padding:0;background:none;box-shadow:none;text-decoration:underline;text-underline-offset:4px}
+#crew p .cw-link:hover,#crew small .cw-link:hover{background:none;color:var(--navy);box-shadow:none;text-decoration-thickness:2px}
+/* the name of a cruise in the comparison opens it */
+#crew .mx.sail th .cw-link{display:inline;min-height:0;padding:0;font-size:16px;letter-spacing:0;background:none;box-shadow:none;text-align:left;text-decoration:underline;text-decoration-color:var(--edge2);text-underline-offset:4px}
+#crew .mx.sail th .cw-link:hover{background:none;color:var(--navy);box-shadow:none;text-decoration-color:var(--navy)}
+#crew .q>.cw-link[data-c=fbdone]{margin-top:12px;background:var(--navy);color:#fff;box-shadow:none}
+.cw-acct{gap:8px}
+/* while Discard asks "Click again", the line beside it makes room, so the tabs never move */
+#crew .cw-pub{gap:12px}
+#crew .cw-pub .cw-link{padding:6px 11px}
+#crew .cw-pub:has(.sure) .st span{width:0;overflow:hidden}
+.cw-acct button{padding:0 11px;height:24px;display:inline-flex;align-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.34);transition:background-color .18s,color .18s}
+.cw-acct button:hover,#cwAcct:hover{background:#fff;color:var(--navy);text-decoration:none}
+#cwBell.on{background:var(--butter);color:var(--navy);box-shadow:none}
+#cwBell.on b{background:var(--navy);color:var(--butter)}
+#cwBell.on:hover{background:#fff}
+
+/* ---------- where am I: the open tab is the same white as the page under it ---------- */
+.cw-tabs button{position:relative;z-index:1;color:#3C4756}
+.cw-tabs button:not([aria-current]):hover{background:rgba(255,255,255,.5)}
+#crew .cw-tabs .ind{top:0;bottom:0;height:auto;background:#fff;z-index:0}
+#crew .cw-tabs .ind::after{inset:0 0 auto 0;height:3px}
+.cw-days .day:hover{background:var(--mist)}
+.cw-days .day[aria-selected="true"]{background:#FFFBEA}
+.cw-days .day[aria-selected="true"]:hover{background:#FFFBEA}
+#crew .cw-cruise select{min-height:40px;padding:8px 32px 8px 12px;border:0}
+#crew .cw-cruise .cw-link{min-height:34px}
+.cw-key{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:22px 0 0;font-size:15px;line-height:1.45;color:var(--grey)}
+.cw-key i{flex:none;width:34px;height:20px;background:var(--field) var(--pen) center/12px no-repeat;box-shadow:inset 0 0 0 1px var(--edge)}
+
+/* ---------- plain words are easy to read ---------- */
+.cw-hint,.cw-city .cw-hint,.cw-ship .cw-hint{font-family:var(--sans);font-style:normal;font-size:15px;line-height:1.5}
+.pg .rp-lede{font-family:var(--sans);font-style:normal;font-size:17px;line-height:1.55;max-width:62ch;margin-top:14px;color:#3F4A57}
+.rp h1,.pg h1{font-size:54px}
+.pg .h2,.rp .h2{padding-top:52px}
+
+/* ---------- one event ---------- */
+#crew .er{grid-template-columns:128px minmax(0,1fr);column-gap:14px;padding:16px 0 18px}
+#crew .er:hover,#crew .er:focus-within{background:none}
+#crew .er .tm{display:grid;gap:8px;padding:0}
+#crew .er .tm input{width:100%;min-height:44px}
+#crew .er .tm label{display:block;position:relative;margin:0}
+#crew .er .tm label input{width:100%;min-height:38px;padding-left:30px}
+#crew .er .tm label{font-size:0}
+#crew .er .tm label::before{content:"to";position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--grey);pointer-events:none;z-index:1}
+#crew .er .tm label input{font-size:14px}
+#crew .er .what{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#crew .er h3{grid-column:1/-1;min-height:44px;font-size:21px;padding-top:9px}
+#crew .er .ven{height:auto;min-height:38px;margin:0;font-size:14.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink)}
+#crew .er .side{opacity:1;height:auto;margin:0;gap:8px}
+#crew .er .side select{min-height:38px;font-size:14px;font-weight:500;letter-spacing:0;text-transform:none}
+#crew .er .side .cw-link{font-size:12px;padding:6px 12px}
+#crew .er .nt{grid-column:1/-1;margin:0;font-size:15px;min-height:38px;grid-row:3}
+#crew .cw-add{justify-content:center;gap:12px;border:0;box-shadow:inset 0 0 0 1.5px var(--navy);min-height:56px;transition:background-color .18s,color .18s}
+#crew .cw-add:hover{background:var(--navy);color:#fff}
+#crew .cw-add b{font-size:26px}
+
+/* ---------- the facts of the day ---------- */
+#crew .cw-grid .facts dd input{font-size:19px;min-height:46px;padding:8px 9px}
+#crew .cw-grid .facts div{padding:15px 12px 14px 0}
+#crew .cw-grid .facts div+div{padding-left:0;border-left:0}
+#crew .cw-grid .facts div:last-child{padding-right:0}
+#crew .cw-grid .note{display:grid;gap:8px;padding-top:8px}
+#crew .cw-grid .note p{font-size:19px;min-height:60px}
+#crew .cw-grid .note .caps{display:block;margin:0;letter-spacing:.06em}
+#crew .cw-kv{border:0}
+#crew .cw-kv div{grid-template-columns:92px minmax(0,1fr);align-items:center;border:0;padding:5px 0}
+#crew .cw-kv dd[contenteditable],#crew .cw-kv select{font-family:var(--sans);font-size:16px;min-height:42px}
+#crew .cw-ship,#crew .cw-city{border:0;box-shadow:inset 0 0 0 1px var(--line);margin-top:22px;padding:22px 22px 24px}
+#crew .cw-ship>.caps:first-child,#crew .cw-city>.caps:first-child{display:block;font-family:var(--display);font-weight:400;font-size:25px;line-height:1.2;letter-spacing:0;text-transform:none;color:var(--ink)}
+#crew .cw-ship .lb,#crew .cw-city .lb{font-size:13.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink);margin:16px 0 6px}
+#crew .cw-ship input.in{border:0;min-height:44px}
+#crew .cw-ship .acts,#crew .cw-city .acts{gap:10px}
+#crew .cw-ed{border:0}
+
+/* ---------- tables with buttons and boxes ---------- */
+#crew .mx td.r .cw-link,#crew .mx.cruises td.r .cw-link+.cw-link,#crew .mx.gp-t td.r .cw-link,#crew .mx.people td.r .cw-link{margin-left:6px}
+#crew .mx td.r .cw-link{min-height:34px;padding:5px 11px;font-size:11.5px}
+#crew .mx.gp-t col.c-act{width:262px}
+#crew .mx.gp-t th,#crew .mx.gp-t td{vertical-align:middle;padding-top:9px;padding-bottom:9px}
+#crew .mx.gp-t tbody tr:hover td:not(.rm),#crew .mx.gp-t tbody tr:hover th{background:#FAFAF7}
+#crew .mx.people select,#crew .mx.people td{font-family:var(--sans);font-size:15.5px}
+#crew .mx.people select{min-height:42px}
+#crew .gp-q{padding-left:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' fill='none' stroke='%236B7480' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='5.2'/%3E%3Cpath d='M11 11l4.6 4.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:14px center}
+.gp-chip{border-color:var(--edge2);transition:background-color .18s}
+.gp-chip:not([aria-pressed="true"]):hover{background:var(--mist)}
+#crew .rp-top select{min-height:38px;font-size:14px;font-weight:500;letter-spacing:0;text-transform:none;width:auto}
+#crew .rp-top .acts{gap:8px}
+#crew .rp-top .cw-link{min-height:38px}
+
+/* ---------- the assistant ---------- */
+#crew .ai-top .cw-link{min-height:30px;padding:4px 11px;font-size:11px;background:none}
+#crew .ai-bar{padding-left:10px}
+#crew .ai-bar textarea{background:var(--field);box-shadow:inset 0 0 0 1px var(--edge);padding:12px 14px;outline:0}
+#crew .ai-bar textarea:focus{background:#FFF8DC;box-shadow:inset 0 0 0 1px var(--navy)}
+#crew .ai-bar .cw-link,#crew .ai-bar .cw-btn{min-height:46px}
+#crew .msg>.cw-link,#crew .msg li .cw-link{min-height:34px;margin-top:10px}
+.ai-sug button{padding-left:12px;padding-right:12px}
+
+/* calmer: the boxes already say "type here", so lines, pencils and red are kept for where they help */
+.cw-acct button{display:inline-block;line-height:24px;padding-top:0;padding-bottom:0}
+#crew .field select,#crew #sfPulse{background-color:#fff}
+@media (min-width:701px){#crew:not(.many) .cw-tabs{grid-template-columns:repeat(var(--n),minmax(0,122px))}#crew:not(.many) .cw-tabs button{white-space:nowrap}}
+@media (min-width:1000px){#crew .cw-grid{grid-template-columns:minmax(0,400px) minmax(0,1fr);column-gap:56px}}
+@media (min-width:1180px){.cw-cruise{flex-wrap:nowrap}.cw-cruise>*{flex:none}.cw-cruise b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cw-cruise select{flex:0 1 auto;min-width:0}}
+/* the guests on a phone or a tablet: one block for each guest instead of a table wider than the screen */
+@media (max-width:999px){
+  #crew .mx.gp-t,#crew .mx.gp-t tbody{display:block}
+  #crew .mx.gp-t colgroup,#crew .mx.gp-t thead{display:none}
+  #crew .mx.gp-t tbody tr{display:grid;grid-template-columns:72px repeat(3,minmax(0,1fr));align-items:start;padding:14px 0 16px;border-top:1px solid var(--line)}
+  #crew .mx.gp-t tbody tr:not(.first):not(.ged){border-top:0;padding-top:0}
+  #crew .mx.gp-t tbody tr:hover td,#crew .mx.gp-t tbody tr:hover th{background:none}
+  #crew .mx.gp-t tbody td,#crew .mx.gp-t tbody th{border:0;padding:0;font-size:15px;min-width:0}
+  #crew .mx.gp-t tbody th{grid-column:2/-1;font-size:17px;font-weight:500;padding-top:2px}
+  #crew .mx.gp-t tbody td.rm{grid-column:1;grid-row:1/4}
+  #crew .mx.gp-t tbody td:nth-child(n+3):not(.r){padding-top:8px}
+  #crew .mx.gp-t tbody td:nth-child(3)::before,#crew .mx.gp-t tbody td:nth-child(4)::before,#crew .mx.gp-t tbody td:nth-child(5)::before{display:block;font-size:12.5px;color:var(--grey)}
+  #crew .mx.gp-t tbody td:nth-child(3)::before{content:"Signed in"}
+  #crew .mx.gp-t tbody td:nth-child(4)::before{content:"Mid-cruise"}
+  #crew .mx.gp-t tbody td:nth-child(5)::before{content:"Survey"}
+  #crew .mx.gp-t tbody td:nth-child(3){grid-column:2}
+  #crew .mx.gp-t tbody td.r{grid-column:2/-1;text-align:left;padding-top:12px}
+  #crew .mx.gp-t tbody td.r::before{content:none!important}
+  #crew .mx.gp-t tbody td.r .cw-link{margin:0 8px 0 0}
+  #crew .mx.gp-t tbody tr.ged,#crew .mx.gp-t tbody tr.ged td{display:block}
+  #crew .mx.gp-t tbody tr.ged{background:#F6F4EE;padding:14px}
+  #crew .mx.gp-t tbody tr.ged td::before{content:none!important}
+  #crew .mx.gp-t tbody td[colspan="6"]{grid-column:1/-1}
+}
+#crew .er{border-top:0;padding:0 0 26px}
+#crew .cw-rows li:last-child .er{border-bottom:0;padding-bottom:4px}
+#crew .er .what{grid-template-columns:minmax(0,1fr) auto}
+#crew .er .side select{width:158px}
+#crew .er .nt{background-image:none;padding-right:12px}
+#crew .er .nt:empty:not(:focus){background-color:transparent;box-shadow:none;outline:1px dashed var(--edge2);outline-offset:-1px}
+#crew .er .nt:empty:not(:focus):hover{outline-color:var(--navy)}
+#crew .er .side .cw-link.red:not(.sure):not(:hover){color:#59626D;box-shadow:inset 0 0 0 1px var(--edge)}
+#crew .cw-grid .note .caps{background-image:none;font-size:14px;font-weight:500;letter-spacing:0;text-transform:none;min-height:38px;line-height:22px}
+#crew .cw-grid .facts{border-bottom:0}
+#crew .cw-b .h2{padding-bottom:18px}
+
+@media (max-width:1100px){
+  #crew .cw-tabs .ind{bottom:0}
+  /* slim to look at, tall enough for a finger: the clear edge above and below belongs to the button */
+  .cw-acct button{height:44px;min-height:44px;line-height:30px;border:solid transparent;border-width:7px 0;background-clip:padding-box!important}
+  .cw-strip .cw-acct{flex:0 1 auto;min-width:0}
+  #cwAcct{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:700px){
+  .cw-acct button{padding:0 9px}
+  .cw-acct .vg{display:none}
+  .cw-strip .cw-acct{gap:6px}
+  #crew .cw-link{min-height:44px}
+  #crew p .cw-link,#crew small .cw-link,#crew .mx.sail th .cw-link{min-height:0}
+  #crew .mx td.r .cw-link{min-height:44px}
+  #crew .mx.people td.r .cw-link{margin:0 8px 8px 0}
+  #crew .cw-pub .cw-link{flex:0 1 auto;text-align:center}
+  #crew .cw-tabs .ind{left:6px;bottom:0}
+  .rp h1,.pg h1{font-size:34px}
+  .pg .h2,.rp .h2{padding-top:38px}
+  .pg .rp-lede{font-size:16px}
+  .cw-key{padding-top:16px;font-size:14px;flex-wrap:nowrap;align-items:flex-start}
+  .gp-facts{grid-template-columns:repeat(3,1fr)}
+  .gp-facts>div:nth-child(n+4){border-top:1px solid var(--line)}
+  .gp-facts>div:nth-child(4){padding-left:0;border-left:0}
+  .cw-addday{text-align:center}
+  #crew .cw-rmday{margin:18px 0 34px}
+  #crew .er{grid-template-columns:106px minmax(0,1fr);column-gap:10px}
+  #crew .er .tm input{padding-left:8px;padding-right:4px;font-size:15px;min-height:44px}
+  #crew .er .tm label input{padding-left:26px;font-size:14px;min-height:44px}
+  #crew .er .tm label::before{left:8px}
+  #crew .er .what{grid-template-columns:minmax(0,1fr)}
+  #crew .er .nt{grid-row:auto}
+  #crew .er .side{order:4;flex-wrap:nowrap}
+  #crew .er{padding-bottom:30px}
+  #crew .er .side select{flex:1;width:auto;min-height:44px}
+  #crew .er .ven{min-height:44px}
+  #crew .cw-ship,#crew .cw-city{padding:18px 16px 20px}
+  #crew .cw-grid .facts dd input{font-size:16px;padding:8px 6px}
+  #crew .cw-grid .facts div{padding-right:8px}
+  #crew h1 [contenteditable]{padding:0 42px 4px 12px;background-position:right 13px center;background-size:16px}
+  #crew .ai-top .cw-link{min-height:36px}
+}
