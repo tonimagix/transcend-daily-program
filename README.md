@@ -192,18 +192,23 @@ from Not at all to Very much. One tap answers it.
 
 ### The assistant in the team workspace
 
-The bar at the bottom of the workspace. The team writes what should change in plain words, or attaches the ship's daily
-program for a day (Word, PDF or a photo). The assistant changes the draft, lists what it changed, and offers Undo.
-Nothing reaches guests until someone presses Publish.
+The bar at the bottom of the workspace. The team says what it needs in plain words, for one event or the whole cruise, and
+may attach files. The assistant does it on the draft, checks its own work, lists every change, and offers Undo.
 
-- **One day at a time.** It works on the day that is open in the editor, unless the message names another day. A whole
-  new cruise comes in through Cruises, Event Order.
-- **The file is the truth for that day.** Times, titles, venues and notes are changed to match it; what is missing is
-  listed in the reply, never invented.
-- **Where it runs.** The browser reads the file; the text and photos go to the server (`/api/assist`), which keeps the
-  rules (`server/assist.mjs`) and the AI key. The strongest model answers first and the fast one takes over if it is
-  slow, so the button always gives an answer. 150 questions per 24 hours at most.
-- **Who.** Everyone who signs in. People with view-only access get answers about feedback and the program, never edits.
+- **It works in steps.** The server asks Claude for the next step (`/api/assist`), the browser does it on the open draft and
+  reports back, until the work is finished. So no single request is long, and work over ten days is no problem.
+- **What it can do.** Events, whole days, day notes, times, photos, the ship's location and the notice for guests, city pages,
+  cruise settings, new cruises, opening another cruise, reading feedback, insights, guests and the team. The list of tools and
+  the rules are in `server/assist.mjs`, what each tool does is `DO` in `site/crew.js`. A test checks that the two match.
+- **What needs a person.** Publishing, the guest list, follow ups, the team, taking a cruise off the list, throwing away the
+  draft and official reports are only prepared. The person gets a card and confirms it.
+- **Access.** Each level gets only its own tools, and every tool uses the same requests as the buttons, which the server
+  checks. View-only people get answers, never changes.
+- **Files.** Read in the browser. A long file is not cut: the assistant gets its list of sheets or pages and reads what it
+  needs. Sheets with guests on them (manifest, rooming list) are not opened. The Guests page reads those.
+- **The model.** Claude Opus 5.5 at medium effort. If it is busy, Claude Haiku 5.5 stands in. Opus 5.5 refuses requests that
+  switch its thinking off, so never send `thinking: disabled` to it.
+- **Limits.** 150 questions in 24 hours (`ASSIST_DAY`), and 1,200 single steps (`ASSIST_STEPS`).
 - It shows only when the site has an AI connection (`TC_CLAUDE_KEY`, or Netlify's AI gateway).
 
 ### The photo of a day
@@ -488,6 +493,5 @@ Every push to `main` goes live on Netlify. Open a pull request first: Netlify bu
 
 ## Not on the live site yet
 
-- The assistant. It runs inside the Claude preview. On the live site it needs an AI budget.
 - Email or push alerts to the team. Alerts are inside the workspace.
 - Photo upload per port. Photos live in `site/img/`.

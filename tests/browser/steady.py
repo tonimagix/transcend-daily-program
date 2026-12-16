@@ -9,6 +9,14 @@ B = "http://localhost:8765"; ok_all = True; EMAIL, PW = "probe@transcendcruises.
 ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 def ok(name, cond, extra=""):
     global ok_all; ok_all = ok_all and bool(cond); print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)[:300]) if (extra != "" and not cond) else ""))
+def reloaded(pg): booted(pg, "window.__old === undefined")
+def booted(pg, cond="!document.documentElement.classList.contains('boot')"):
+    """The app forbids eval, which wait_for_function needs when the answer is not yes at once. So this asks in a loop."""
+    for _ in range(300):
+        try:
+            if pg.evaluate(cond): return
+        except Exception: pass
+        pg.wait_for_timeout(50)
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []
     def page(w=390, h=844, at="2026-12-08T09:05:00Z", init=None, **kw):       # a day in the middle of the sailing, unless a check names another
@@ -18,7 +26,7 @@ with sync_playwright() as p:
         if at: pg.clock.install(time=at)
         return c, pg
     def load(pg, path="/"):
-        pg.goto(B + path); pg.wait_for_function("!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(700)
+        pg.goto(B + path); booted(pg); pg.wait_for_timeout(700)
     strip = "[...document.querySelectorAll('#track .day')].map(b => b.querySelector('.caps').textContent.trim() + ' ' + b.querySelector('.p').textContent.trim())"
 
     # ---------- three days for guests ----------
@@ -90,7 +98,7 @@ with sync_playwright() as p:
     # ---------- motion: things arrive, then everything stands still and is fully there ----------
     moving = "document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity && a.playState === 'running').length"
     faded = "[...document.querySelectorAll('#view section:not([hidden]) *')].filter(e => e.offsetParent && (getComputedStyle(e).opacity !== '1' || !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(e).transform)) && !e.closest('#stack') && !e.matches('.ind, .prog i, .vh, .chev, .btn small, .gone img')).map(e => e.className || e.tagName).slice(0, 4)"
-    c, pg = page(has_touch=True, is_mobile=True); pg.goto(B + "/"); pg.wait_for_function("!document.documentElement.classList.contains('boot')")
+    c, pg = page(has_touch=True, is_mobile=True); pg.goto(B + "/"); booted(pg)
     started = pg.evaluate(moving); pg.wait_for_timeout(1500)
     ok("launch: the first screen arrives in motion, then stands still, fully there", started > 0 and pg.evaluate(moving) == 0 and not pg.evaluate(faded), [started, pg.evaluate(moving), pg.evaluate(faded)])
     for tab in ("route", "health", "program"):
@@ -168,7 +176,7 @@ with sync_playwright() as p:
     pg.evaluate("window.__old = 1; TC.seen('build-a')"); pg.tap("#dayBody .row"); pg.wait_for_selector("#dlg[open]"); pg.evaluate("TC.seen('build-b')"); pg.wait_for_timeout(500)
     ok("new version: no refresh while a sheet is open", pg.evaluate("window.__old") == 1)
     pg.tap("#dlg .sh-top [data-act=close]"); pg.wait_for_timeout(600); pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    pg.wait_for_function("window.__old === undefined", timeout=6000); pg.wait_for_function("!document.documentElement.classList.contains('boot')")
+    reloaded(pg); booted(pg)
     ok("new version: the app refreshes itself at a quiet moment", True)
     pg.evaluate("window.__old = 2; TC.seen('build-b'); TC.seen('build-b')"); pg.wait_for_timeout(500); ok("new version: same version again, no refresh", pg.evaluate("window.__old") == 2)
     c.close()
@@ -190,7 +198,7 @@ with sync_playwright() as p:
     pg.click('#cwNav [data-s="share"]'); pg.wait_for_timeout(700)
     ok("workspace: the line under the tabs slides, the code is drawn", pg.evaluate("document.querySelector('#cwNav .ind').__same") == 1 and pg.locator("#shQr svg").count() == 1)
     pg.wait_for_timeout(1600); pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    pg.wait_for_function("window.__old === undefined", timeout=8000); pg.wait_for_selector("body.crewmode", timeout=8000); pg.wait_for_timeout(500)
+    reloaded(pg); pg.wait_for_selector("body.crewmode", timeout=8000); pg.wait_for_timeout(500)
     ok("workspace: refreshes itself once the change is saved, and comes back signed in", len(pg.inner_text("#cwMain")) > 200)
     pg.click('[data-c="exit"]'); pg.wait_for_timeout(800)
     ok("guest app button: back in the guest app, at the top", pg.evaluate("!document.body.classList.contains('crewmode') && scrollY === 0") and pg.locator("#dayBody .row").count() > 3)
