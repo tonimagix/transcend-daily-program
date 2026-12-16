@@ -75,7 +75,9 @@ const PULSE_TOPIC = "Mid-cruise question";
 const soft = async (f, d) => { try { return await f(); } catch (e) { console.error("guest list", e && e.message); return d; } };
 // Where the ship is on a day: a map link, an address, and the point on the map. All of it may be empty: then guests see nothing.
 const shipOf = d => { const o = {}, link = str(d && d.shipLink, 600), addr = str(d && d.shipAddr, 160), at = String((d && d.shipAt) || "");
-  if (/^https:\/\/[^\s"'<>]+$/.test(link)) o.shipLink = link; if (addr) o.shipAddr = addr; if ((o.shipLink || addr) && /^-?\d{1,2}(\.\d{1,6})?,-?\d{1,3}(\.\d{1,6})?$/.test(at)) o.shipAt = at; return o; };
+  if (/^https:\/\/[^\s"'<>]+$/.test(link)) o.shipLink = link; if (addr) o.shipAddr = addr; if ((o.shipLink || addr) && /^-?\d{1,2}(\.\d{1,6})?,-?\d{1,3}(\.\d{1,6})?$/.test(at)) o.shipAt = at;
+  // A short notice for guests on their way to the ship ("we are moored behind the Viva ship"), and the ship time it ends.
+  const note = str(d && d.dockNote, 220), until = String((d && d.dockUntil) || ""); if (note && (o.shipLink || addr)) { o.dockNote = note; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(until)) o.dockUntil = until; } return o; };
 // Only what the app understands is kept. Anything else in the request is dropped.
 function cleanProgram(p) {
   if (!p || !Array.isArray(p.days) || !p.days.length || p.days.length > 40) return null;

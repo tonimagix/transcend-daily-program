@@ -264,6 +264,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .shipbox{margin:22px 24px 0;padding:4px 0}
 .shipbox .caps{color:var(--grey)}
 .shipbox p{font-family:var(--display);font-size:20px;line-height:1.35;color:var(--ink);margin:6px 0 10px;text-wrap:balance}
+.shipbox .docknote{font-family:var(--sans);font-size:15px;line-height:1.5;color:var(--ink);background:var(--butter);padding:10px 14px;margin:4px 0 12px}
 .shipgo{display:flex;flex-wrap:wrap;gap:6px 26px}
 .shipgo a{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--navy);text-decoration:none;font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;border-bottom:1px solid transparent}
 .shipgo a span{border-bottom:1px solid var(--taupe-ink);padding-bottom:2px}
@@ -1121,11 +1122,14 @@ function row(e, cls, extra){
 }
 /* Where the ship is on a day. Only what the team entered: nothing entered, nothing shown. With the exact point there are two
    buttons, with words or a link alone there is one. Uber opens with the ship as the destination. */
-function shipHTML(d){
+/* While the ship is moored: from today's arrival to today's departure. A day without times is a day in port. */
+const moored = d => { const n = nowM(); return !(d.arrive && /^\d{1,2}:\d{2}$/.test(d.arrive) && n < mins(d.arrive)) && !(d.depart && /^\d{1,2}:\d{2}$/.test(d.depart) && n >= mins(d.depart)); };
+function shipHTML(d, eve){
   if (!d || !(d.shipLink || d.shipAddr || d.shipAt)) return "";
+  const note = d.dockNote && !eve && (!d.dockUntil || nowM() < mins(d.dockUntil)) ? `<p class="docknote">${esc(d.dockNote)}</p>` : "";
   const to = d.shipAt || d.shipAddr, walk = to ? "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(to) : d.shipLink, at = d.shipAt ? d.shipAt.split(",") : null;
   const uber = at ? "https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=" + at[0] + "&dropoff[longitude]=" + at[1] + "&dropoff[nickname]=" + encodeURIComponent("Transcend Connect") + "&dropoff[formatted_address]=" + encodeURIComponent(d.shipAddr || d.port || "") : "";
-  return `<section class="shipbox"><span class="caps">Where the ship is</span><p>${esc(d.shipAddr || "In " + d.port)}</p><div class="shipgo"><a href="${esc(walk)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, walk" data-p="${esc(d.port)}">${PIN}<span>${to ? "Walk there" : "Map"}</span></a>${uber ? `<a href="${esc(uber)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, Uber" data-p="${esc(d.port)}">${CAR}<span>Uber</span></a>` : ""}</div></section>`;
+  return `<section class="shipbox"><span class="caps">Where the ship is</span><p>${esc(d.shipAddr || "In " + d.port)}</p>${note}<div class="shipgo"><a href="${esc(walk)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, walk" data-p="${esc(d.port)}">${PIN}<span>${to ? "Walk there" : "Map"}</span></a>${uber ? `<a href="${esc(uber)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, Uber" data-p="${esc(d.port)}">${CAR}<span>Uber</span></a>` : ""}</div></section>`;
 }
 /* A day outside the sailing. Every word comes from the program itself: the first or last day and its port. */
 function offDay(i){
@@ -1134,7 +1138,7 @@ function offDay(i){
   const line = (before ? (R >= 0 ? "Your cruise began" : "Your cruise begins") : (R >= n ? "Your cruise ended" : "Your cruise ends")) + ` ${when} in ${esc(edge.port)}.`;
   const near = before ? 0 : n - 1, rel = visible().includes(near) ? relDay(near).toLowerCase() : "";
   const see = rel ? `<button class="btn${before ? "" : " out"}" data-act="day" data-i="${near}">See ${rel}'s program</button>` : "";
-  return {head, html:`<div class="offday"><p>${line}</p>${before ? see + `<button class="btn out" data-act="tab" data-t="route">See your itinerary</button>` + (today ? shipHTML(edge) : "") : `${surveyOpen() ? `<button class="btn" data-act="tab" data-t="feedback">Leave your review</button>` : ""}` + see}</div>`};
+  return {head, html:`<div class="offday"><p>${line}</p>${before ? see + `<button class="btn out" data-act="tab" data-t="route">See your itinerary</button>` + (today ? shipHTML(edge, true) : "") : `${surveyOpen() ? `<button class="btn" data-act="tab" data-t="feedback">Leave your review</button>` : ""}` + see}</div>`};
 }
 function titleHTML(){
   if (!dayAt(sel)) return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${offDay(sel).head}</h1></div>`;
@@ -1163,7 +1167,7 @@ function glanceHTML(){
   if (!dayAt(sel)) return "";
   const d = program.days[sel], facts = [["Arrive",d.arrive],["All aboard",d.aboard],["Depart",d.depart]].filter(f => f[1]);
   return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "") + wxHTML(sel)
-    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "") + (sel === R ? shipHTML(d) : "");
+    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "") + (sel === R && moored(d) ? shipHTML(d) : "");
 }
 function bodyHTML(){
   if (!dayAt(sel)) return offDay(sel).html;
@@ -1476,7 +1480,7 @@ function beforeHTML(m){
   const d = m.before || {}, [y, mo, dd] = m.a.slice(0, 10).split("-").map(Number), t = ship(), left = Math.round((Date.UTC(y, mo - 1, dd) - Date.UTC(t.y, t.mo - 1, t.d)) / 864e5), k = imgOf({port:d.port || "", img:d.img || ""}), day = new Date(y, mo - 1, dd).toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"});
   return `<div class="beforepg"><div class="photo ${k ? "" : "none"}">${k ? `<div class="stack"><img src="${esc(srcOf(k))}" alt="" referrerpolicy="no-referrer"></div>` : ""}<div class="cap caps"><span>${esc(d.port || "")}${d.country ? ", " + esc(d.country) : ""}</span></div></div>
     <div><div class="title pad"><span class="caps">${day}</span><h1>Your cruise starts <em>${left <= 0 ? "today" : left === 1 ? "tomorrow" : "in " + left + " days"}</em></h1></div>
-    ${d.port ? `<div class="pad"><p class="hello">We look forward to welcoming you on board Transcend Connect in ${esc(d.port)}.</p></div>` : ""}${shipHTML(d)}
+    ${d.port ? `<div class="pad"><p class="hello">We look forward to welcoming you on board Transcend Connect in ${esc(d.port)}.</p></div>` : ""}${shipHTML(d, true)}
     <p class="opens">Your daily program will be ready for you ${left <= 0 ? "today" : left === 1 ? "tomorrow" : "on " + day} from ${fmt(m.a.slice(11))}.</p></div></div>`;
 }
 function closedHTML(){
@@ -1906,6 +1910,10 @@ const clockMoved = () => { if (built && !drag && !document.body.classList.contai
   if (closed) return;
   if (rawIdx() !== R) refresh(); else if (sel === R) fillDay(null); } };
 setInterval(clockMoved, 30000);
+/* The ship's location follows the ship: it leaves the page at departure, comes back on arrival, and the notice ends on time. */
+setInterval(() => { try { if (!built || closed || sel !== R || document.body.classList.contains("crewmode")) return; const d = program.days[R]; if (!d) return;
+  const want = moored(d) && !!(d.shipLink || d.shipAddr || d.shipAt), note = want && !!d.dockNote && (!d.dockUntil || nowM() < mins(d.dockUntil));
+  if (!!$("#dayBody .shipbox") !== want || !!$("#dayBody .docknote") !== note) refresh(); } catch(e){} }, 30000);
 /* Back at the front: "now" is brought up to date at once. After more than 20 minutes away the app opens on today again. */
 let awayAt = 0;
 document.addEventListener("visibilitychange", () => { if (document.hidden){ awayAt = Date.now(); return; }
