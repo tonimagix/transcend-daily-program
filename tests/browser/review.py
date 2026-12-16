@@ -87,10 +87,12 @@ with sync_playwright() as p:
 
     # ---------- a version this tab already ran never causes another refresh ----------
     c, pg = page(has_touch=True, is_mobile=True); load(pg)
-    pg.evaluate("window.__old = 1; TC.seen('build-a'); TC.seen('build-b')"); until(pg, "window.__old === undefined && !document.documentElement.classList.contains('boot')")
+    pg.evaluate("window.__old = 1; TC.seen('build-a'); TC.seen('build-b')"); pg.wait_for_timeout(900)
+    ok("a new version never reloads the app in front of a guest who is using it", pg.evaluate("window.__old") == 1)
+    pg.evaluate("Object.defineProperty(document, 'hidden', {value:true, configurable:true}); document.dispatchEvent(new Event('visibilitychange'))"); until(pg, "window.__old === undefined && !document.documentElement.classList.contains('boot')")
     pg.evaluate("window.__old = 3; TC.seen('build-b'); TC.seen('build-a'); document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(900)
     ok("two answers disagree after a release: no refresh back and forth", pg.evaluate("window.__old") == 3)
-    pg.evaluate("TC.seen('build-c')"); 
+    pg.evaluate("TC.seen('build-c'); Object.defineProperty(document, 'hidden', {value:true, configurable:true}); document.dispatchEvent(new Event('visibilitychange'))"); 
     again = until(pg, "window.__old === undefined")
     ok("a really new version still refreshes the app", again)
     c.close()
@@ -100,7 +102,7 @@ with sync_playwright() as p:
     pg.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)"); pg.wait_for_timeout(1500); load(pg)
     ok("offline helper: in charge of the page", pg.evaluate("!!navigator.serviceWorker.controller"))
     saved = pg.evaluate("caches.keys().then(async ks => { const c = await caches.open(ks[0]); return [ks.join(), (await c.keys()).length]; })")
-    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v17" and 14 <= saved[1] <= 40, saved)
+    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v18" and 14 <= saved[1] <= 40, saved)
     pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(1500); pg.tap('#tabs [data-t="program"]'); pg.wait_for_timeout(2500)
     c.set_offline(True); pg.reload(); 
     up = until(pg, "!document.documentElement.classList.contains('boot')", 9000)
