@@ -160,7 +160,7 @@ short line under each port in the itinerary, and on the city page.
 
 ### The mid-cruise question
 
-Once per cruise the app asks every guest one thing: "Are you enjoying your cruise?" Five faces, each with its word,
+Once per cruise the app asks every guest one thing: "Are you enjoying your journey?" Five faces, each with its word,
 from Not at all to Very much. One tap answers it.
 
 - **When.** On the middle day of the cruise: day 4 of 7 or 8, day 5 of 10. A phone that has not answered is asked again on

@@ -42,7 +42,7 @@ with sync_playwright() as p:
     c, pg = page(at=FIRST_EARLY)
     ok("two days before the last day, in the afternoon: it comes by itself", comes(pg) and until(pg, ASKED, 3000), pg.evaluate(SHEET)[:120])
     pg.wait_for_timeout(500); t = pg.evaluate(SHEET)
-    ok("...and it says the cruise is coming to an end", "Your cruise is coming to an end. Please take a minute to leave a review." in t, t)
+    ok("...and it says the cruise is coming to an end", "Your journey is coming to an end. We would be grateful for a few minutes of your time" in t, t)
     c.close()
 
     # ---------- the day before the last ----------
@@ -50,10 +50,10 @@ with sync_playwright() as p:
     ok("it does not jump at the guest the second the app opens", not pg.evaluate("document.getElementById('dlg').open"))
     ok("a moment later it is there", comes(pg))
     pg.wait_for_timeout(600); t = pg.evaluate(SHEET)
-    ok("it asks in plain words, and says tomorrow is the last day", "How was your cruise?" in t and "Tomorrow is your last day with us. Please take a minute to leave a review. It helps us a lot, and you choose whether it carries your name." in t, t)
-    ok("a guest who already left one is told they can close it", "Already left one? Thank you. You can close this." in t, t)
+    ok("it asks in plain words, and says tomorrow is the last day", "How was your journey?" in t and "Tomorrow is your last day with us. We would be grateful for a few minutes of your time to hear about your experience, with your name or anonymously." in t, t)
+    ok("a guest who already left one is told they can close it", "Already shared your thoughts? Thank you, you may close this." in t, t)
     btn = pg.evaluate("(() => { const b = document.querySelector('#dlg [data-act=nudgego]').getBoundingClientRect(); return [document.querySelector('#dlg [data-act=nudgego]').textContent.trim(), Math.round(b.height), Math.round(b.width)]; })()")
-    ok("one large button, Leave a review", btn[0] == "Leave a review" and btn[1] >= 48 and btn[2] >= 280, btn)
+    ok("one large button, Leave a review", btn[0] == "Share your experience" and btn[1] >= 48 and btn[2] >= 280, btn)
     ok("one way out: the Close button at the top, no handle that invites a swipe", pg.locator("#dlg .sh-top [data-act=close]").count() == 1 and pg.evaluate("getComputedStyle(document.querySelector('#dlg .sh-top'), '::before').display") == "none")
     ok("nothing runs off the screen", not pg.evaluate(FITS), pg.evaluate(FITS))
     ok("the 'get the app' bar waits: the reminder comes instead of it", not pg.evaluate("document.getElementById('install').classList.contains('on')"))

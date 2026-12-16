@@ -54,7 +54,7 @@ with sync_playwright() as p:
             moment = f"{day.isoformat()}T{hm}"
             if moment > OPEN_B or (moment < OPEN_A and not EARLY):
                 # the cruise is over, or has not begun and is not open before its start: the welcome page, and nothing of the cruise on it
-                line = (f"Your daily program opens {'today' if day == start else f'{start:%A}, {start:%B} {start.day}'} at {fmt(OPEN_A[11:])}." if moment < OPEN_A else "Your daily program opens when your cruise begins.")
+                line = (f"Your daily program will be ready for you {'today' if day == start else f'{start:%A}, {start:%B} {start.day}'} at {fmt(OPEN_A[11:])}." if moment < OPEN_A else "Your daily program will be ready for you when your journey begins.")
                 ok(f"{where}: no cruise is running, so the welcome page shows", pg.evaluate("document.documentElement.classList.contains('closed')") and " ".join(pg.inner_text(".closedpg h1").split()) == "Welcome on board" and " ".join(pg.inner_text(".closedpg p").split()) == line, t[:200])
                 ok(f"{where}: nothing of the cruise is on the page", pg.locator("#track, #dayBody, .row, .nowband").count() == 0 and pg.evaluate("getComputedStyle(document.querySelector('#tabs')).display") == "none" and not any(d["port"] in t for d in days) and P["title"] not in t, t[:200])
                 continue

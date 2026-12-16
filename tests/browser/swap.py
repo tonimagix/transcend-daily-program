@@ -89,7 +89,7 @@ with sync_playwright() as p:
     ok("From its start: the server gives nothing of the cruise away until it starts", r["sid"] == "" and r["program"] is None and r["opens"] == "2026-12-05T12:00", r)
     ok("the bar says from when guests see it", "coming. guests see it from sat, dec 5, 12:00 pm" in wp.inner_text("#cwCruise").lower() and "no cruise is running right now" in wp.inner_text("#cwMain").lower(), wp.inner_text("#cwCruise"))
     pg.clock.fast_forward(91000); pg.wait_for_timeout(1800); s = pg.evaluate(STATE)
-    ok("the open phone follows within a minute and a half: the welcome page", s["closed"] and s["line"] == "Your daily program opens Saturday, December 5 at 12:00 PM." and gone(s), s)
+    ok("the open phone follows within a minute and a half: the welcome page", s["closed"] and s["line"] == "Your daily program will be ready for you Saturday, December 5 at 12:00 PM." and gone(s), s)
     times_sheet(); ok("the sheet shows the new choice", wp.evaluate(choice) == [["From its start", "true"], ["Before its start too", "false"]], wp.evaluate(choice))
     wp.click("#tmEarly [data-v='1']"); wp.click("[data-c=timesgo]"); until(wp, "/Guests see this cruise now/.test(document.getElementById('cwToast').textContent)")
     w = wp.request.get(B + "/api/workspace").json()
@@ -104,7 +104,7 @@ with sync_playwright() as p:
     # ---------- the cruise that came with the app: starts Saturday, December 5 at 12:00 PM, ends Saturday, December 12 at 12:00 PM ----------
     a = rq.get(B + "/api/program").json()
     c, pg, sent = phone("2026-12-05T11:59:00+01:00"); s = pg.evaluate(STATE)
-    ok("a minute before the cruise starts: the welcome page, and it says the program opens today at 12:00 PM", s["closed"] and s["h1"] == "Welcome on board" and s["line"] == "Your daily program opens today at 12:00 PM." and gone(s), s)
+    ok("a minute before the cruise starts: the welcome page, and it says the program opens today at 12:00 PM", s["closed"] and s["h1"] == "Welcome on board" and s["line"] == "Your daily program will be ready for you today at 12:00 PM." and gone(s), s)
     ok("the server says the same and gives nothing of the cruise away", (lambda r: r["sid"] == "" and r["program"] is None and r["opens"] == "2026-12-05T12:00")(rq.get(B + "/api/program").json()))
     pg.screenshot(path=SHOTS + "swap_welcome.png")
     ok("nothing is counted while no cruise is running", "track" not in sent, sent)
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     ok("last day, 11:59 AM: the cruise is still on", not s["closed"] and s["h1"] == "Today in Nürnberg", s)
     pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(600)
     move(pg, "2026-12-12T12:01:05+01:00", 125); s = pg.evaluate(STATE)
-    ok("12:01 PM: the cruise is gone by itself, also for a guest who was on the itinerary page", s["closed"] and s["h1"] == "Welcome on board" and s["line"] == "Your daily program opens when your cruise begins." and gone(s) and pg.evaluate("document.getElementById('p-route').hidden"), s)
+    ok("12:01 PM: the cruise is gone by itself, also for a guest who was on the itinerary page", s["closed"] and s["h1"] == "Welcome on board" and s["line"] == "Your daily program will be ready for you when your journey begins." and gone(s) and pg.evaluate("document.getElementById('p-route').hidden"), s)
     c.close()
 
     c, pg, sent = phone("2026-12-12T11:58:00+01:00"); c.set_offline(True); pg.clock.fast_forward(4 * 60000); pg.wait_for_timeout(1500); s = pg.evaluate(STATE)
@@ -137,9 +137,9 @@ with sync_playwright() as p:
     r = rq.put(B + "/api/cruises/" + MAGIC + "/times", headers=H, data=json.dumps({"from": "14:00", "until": "12:00"}))
     ok("change times: saved", r.status == 200 and r.json()["a"] == "2026-12-05T14:00", r.text()[:200])
     c, pg, sent = phone("2026-12-05T12:30:00+01:00"); s = pg.evaluate(STATE)
-    ok("the start was moved to 2:00 PM: at 12:30 PM a phone shows the welcome page, though the file it came with says noon", s["closed"] and s["line"] == "Your daily program opens today at 2:00 PM." and gone(s), s)
+    ok("the start was moved to 2:00 PM: at 12:30 PM a phone shows the welcome page, though the file it came with says noon", s["closed"] and s["line"] == "Your daily program will be ready for you today at 2:00 PM." and gone(s), s)
     pg.route("**/api/program**", lambda r: r.abort()); pg.reload(); until(pg, "!document.documentElement.classList.contains('boot')"); pg.wait_for_timeout(900); s = pg.evaluate(STATE)
-    ok("opened again without a connection: it remembers and stays on the welcome page", s["closed"] and s["line"] == "Your daily program opens today at 2:00 PM.", s)
+    ok("opened again without a connection: it remembers and stays on the welcome page", s["closed"] and s["line"] == "Your daily program will be ready for you today at 2:00 PM.", s)
     c.close()
     c, pg, sent = phone("2026-12-05T13:59:00+01:00"); move(pg, "2026-12-05T14:00:05+01:00"); s = pg.evaluate(STATE)
     ok("2:00 PM: the cruise opens, with the times the team set", not s["closed"] and s["h1"] == "Today in Frankfurt", s)
@@ -172,7 +172,7 @@ with sync_playwright() as p:
     # between the end of one cruise and a later start of the next: the welcome page, with the hour the program opens
     rq.put(B + "/api/cruises/c-next/times", headers=H, data=json.dumps({"from": "13:00", "until": "12:00"}))
     c, pg, sent = phone("2026-12-12T12:30:00+01:00"); s = pg.evaluate(STATE)
-    ok("a gap between two cruises: neither of them shows, only when the program opens", s["closed"] and s["line"] == "Your daily program opens today at 1:00 PM." and gone(s) and first_port not in s["text"], s)
+    ok("a gap between two cruises: neither of them shows, only when the program opens", s["closed"] and s["line"] == "Your daily program will be ready for you today at 1:00 PM." and gone(s) and first_port not in s["text"], s)
     c.close()
 
     # ---------- the workspace says what guests see ----------

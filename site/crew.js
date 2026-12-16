@@ -300,7 +300,7 @@ function settingsHTML(){
       <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. Guests see this cruise from this moment, and its numbers count from here. The standard is 12:00 PM.</small></div>
       <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div>
       <div class="field wide"><label class="caps" for="sfPulse">Mid-cruise question</label><select id="sfPulse" data-sf="pulse">${(() => { const n = draft.days.length, mid = n >= 4 ? Math.ceil(n / 2) : 0, cur = Number.isInteger(draft.pulse) ? draft.pulse : "";
-          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your cruise?", with five faces. A guest who does not answer is asked again on the next days, longer on a longer cruise, and never on the last day. The answers are on the ${FB()} page.</small></div></div>
+          return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your journey?", with five faces. A guest who does not answer is asked again on the next days, longer on a longer cruise, and never on the last day. The answers are on the ${FB()} page.</small></div></div>
     ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
     ${live ? `<h2 class="h2">Guest <em>list</em></h2><p class="body">Every guest of this cruise, who has signed in, and changes to names and staterooms are on the Guests page.</p><div class="acts"><button class="cw-btn" data-c="nav" data-s="guests">Open the guests</button></div>` : ""}
@@ -379,12 +379,12 @@ const GP = {q:"", show:"all", ed:null, add:null, crew:null, crewAt:0};
 async function loadCrewCode(force){ if (!LIVE() || (!force && Date.now() - GP.crewAt < 60000)) return; GP.crewAt = Date.now();
   try { GP.crew = await TC.api("GET", "crewcode"); } catch(e){ GP.crew = {code:"", err:1}; } if (section === "guests") renderMain(null, true); }
 function crewCodeHTML(){
-  if (!LIVE()) return ""; if (!GP.crew){ loadCrewCode(); return ""; } const c = GP.crew, edit = canGuests();
-  const old = c.code && !/^\d{4}$/.test(c.code);
-  return `<h2 class="h2">Crew <em>sign in</em></h2><p class="body">On the normal sign in page the crew type <b>400</b> as the stateroom and the <b>crew PIN</b> as the name. Their phone then opens the daily program of every cruise and is never asked for feedback.</p>
-    ${c.code && !old ? `<dl class="gp-pin"><div><dt class="caps">Stateroom</dt><dd>400</dd></div><div><dt class="caps">Crew PIN</dt><dd>${esc(c.code)}</dd></div></dl><p class="cw-hint">Set by ${esc(c.by || "the team")}, ${esc(dayClock(c.at))}.</p>` : `<p class="cw-hint">${old ? "The crew PIN has 4 numbers now. Make a new one." : "No crew PIN yet."}</p>`}
-    ${edit ? `<div class="acts"><button class="cw-btn ${c.code && !old ? "out" : ""}" data-c="crewnew">${c.code && !old ? "Make a new PIN" : "Make the crew PIN"}</button></div>${c.code && !old ? `<p class="cw-hint">A new PIN signs out every crew phone that used the old one.</p>` : ""}` : ""}`;
+  if (!LIVE()) return ""; if (!GP.crew){ loadCrewCode(); return ""; } const edit = canGuests();
+  return `<h2 class="h2">Crew <em>sign in</em></h2><p class="body">The crew open the daily program on the same sign in page as guests. They are not on the guest list and not counted in the numbers.</p>
+    <dl class="gp-pin"><div><dt class="caps">Stateroom</dt><dd>400</dd></div><div><dt class="caps">Name</dt><dd>crew</dd></div></dl>
+    ${edit ? `<div class="acts"><button class="cw-btn out" data-c="crewnew">Sign out every crew phone</button></div><p class="cw-hint">Use it when a crew phone should no longer open the program. The crew sign in again with 400 and crew.</p>` : ""}`;
 }
+
 const canGuests = () => ["management", "admin"].includes(TC.role);
 const roomNums = r => (String(r).match(/\d{1,4}/g) || []).join(" + ") || String(r);
 const roomSort = (a, b) => (+((a.room.match(/\d+/) || [0])[0]) - +((b.room.match(/\d+/) || [0])[0])) || a.room.localeCompare(b.room) || a.name.localeCompare(b.name);
@@ -510,7 +510,7 @@ function pulseHTML(pl, isDemo, bar){
   const dist = [0,0,0,0,0,0]; let sum = 0; for (const f of pl){ const r = Math.min(5, Math.max(1, Math.round(+f.rating || 0))); dist[r]++; sum += r; }
   const mx = Math.max(1, ...dist.slice(1)), when = day ? `day ${day}${days[day-1] && days[day-1].port ? ", " + esc(days[day-1].port) : ""}` : "";
   return `<div class="rp-cols rp-pulse"><section><h2 class="h2">Mid-cruise <em>question</em></h2>
-      <p class="cw-hint">"Are you enjoying your cruise?"${day ? ` Asked on every guest phone on ${when}${TC.pulseEnd(P()) > day ? `, and until day ${TC.pulseEnd(P())} on phones that have not answered` : ""}.` : ""}</p>
+      <p class="cw-hint">"Are you enjoying your journey?"${day ? ` Asked on every guest phone on ${when}${TC.pulseEnd(P()) > day ? `, and until day ${TC.pulseEnd(P())} on phones that have not answered` : ""}.` : ""}</p>
       ${n ? `<dl class="facts"><div><dt class="caps">Average answer</dt><dd>${(sum / n).toFixed(1)}<small>of 5</small></dd></div><div><dt class="caps">Yes or very much</dt><dd>${Math.round((dist[4] + dist[5]) / n * 100)}%</dd></div><div><dt class="caps">Answers</dt><dd>${n}${g && fbDay === "all" ? `<small>of ${esc(g)} guests</small>` : ""}</dd></div></dl>` : `<p class="body">No answers yet.</p>`}</section>
     <section><h2 class="h2">How guests <em>answered</em></h2>${n ? [5,4,3,2,1].map(r => bar(PULSE_WORDS[r], dist[r], mx, `${dist[r]}<small>${Math.round(dist[r] / n * 100)}%</small>`, `${dist[r]} answered ${PULSE_WORDS[r]}`)).join("") : `<p class="cw-hint">The answers appear here the moment a guest taps a face.</p>`}</section></div>`;
 }
@@ -607,7 +607,7 @@ function compareHTML(all){
       <td data-l="Low ratings">${x.low}${x.low ? `<small>${x.handled} handled</small>` : ""}</td>
       ${usage ? `<td data-l="Devices">${x.devices ?? 0}${x.guests && x.devices ? `<small>${((x.devices || 0) / x.guests).toFixed(1)} per guest</small>` : ""}</td><td data-l="Opens">${x.opens ?? 0}</td>` : ""}</tr>`; }).join("");
   return `<section><h2 class="h2">Cruise by <em>cruise</em></h2><table class="mx sail ${usage ? "wide" : ""}"><thead><tr><th>Cruise</th><th>Ratings</th><th>Average</th><th>Satisfied</th><th>Mid-cruise</th><th>Recommend</th><th>Low ratings</th>${usage ? "<th>Devices</th><th>Opens</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
-    ${list.length < 2 ? `<p class="cw-hint">Every cruise adds a line here. The comparison starts with your second cruise.</p>` : `<p class="cw-hint">Up and down compare each cruise with the one before it. A cruise counts from its start. Mid-cruise is the average answer to "Are you enjoying your cruise?", from 1 to 5.</p>`}</section>`;
+    ${list.length < 2 ? `<p class="cw-hint">Every cruise adds a line here. The comparison starts with your second cruise.</p>` : `<p class="cw-hint">Up and down compare each cruise with the one before it. A cruise counts from its start. Mid-cruise is the average answer to "Are you enjoying your journey?", from 1 to 5.</p>`}</section>`;
 }
 /* ---------- Official reports. The server makes the PDF, gives it a number and takes two fingerprints (SHA-256): one of the
    data and one of the file. Both go into the register. A file that was changed afterwards no longer matches. ---------- */
@@ -1143,7 +1143,7 @@ function alerts(){
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open " + FB()});
   return out;
 }
-const ACT = {crew_code:"set a new crew PIN", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -1342,8 +1342,8 @@ function onClick(ev){
   else if (c === "glrm"){ GL.edit.splice(+b.dataset.i, 1); renderMain(null, true); }
   else if (c === "glsave") saveGuests(b);
   else if (c === "glshow"){ section = "guests"; renderHead(); renderMain(null, true); }
-  else if (c === "crewnew"){ if (GP.crew && /^\d{4}$/.test(GP.crew.code || "") && !sure(b, "Click again: crew phones with the old PIN are signed out")) return;
-    TC.api("PUT", "crewcode", {}).then(r => { GP.crew = r; GP.crewAt = Date.now(); renderMain(null, true); toast("New crew PIN: " + r.code); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
+  else if (c === "crewnew"){ if (!sure(b, "Click again to sign out every crew phone")) return;
+    TC.api("PUT", "crewcode", {}).then(r => { GP.crew = r; GP.crewAt = Date.now(); renderMain(null, true); toast("Every crew phone is signed out."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "geshow"){ GP.show = b.dataset.v; renderMain(); }
   else if (c === "geadd"){ GP.ed = {isNew:true, name:"", room:"", alt:""}; GP.q = ""; renderMain(); const el = $('[data-ge="room"]'); if (el) el.focus(); }
   else if (c === "geedit" || c === "gemove"){ const g = GL.saved.list.find(x => x.id === b.dataset.id); if (!g) return; GP.ed = {id:g.id, name:g.name, room:g.room, alt:g.alt || ""}; renderMain(); const el = $(`[data-ge="${c === "gemove" ? "room" : "name"}"]`); if (el){ el.focus(); el.select(); } }

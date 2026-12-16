@@ -56,14 +56,14 @@ with sync_playwright() as p:
     ok("last day, 11:59 AM: the guest still sees the cruise", not s["closed"] and s["h1"] == "Today in Nürnberg", s)
     move(pg, "2026-12-12T12:00:05+01:00"); s = pg.evaluate(STATE)
     ok("12:00 PM, the next cruise starts: this phone says thank you, and shows nothing of the next cruise", thanks(s) and NOT_NEXT(s), s)
-    ok("one button, Leave a review, and nothing else to tap", s["acts"] == ["Leave a review"] and s["line"] == "We would love to hear how your cruise was.", [s["acts"], s["line"]])
+    ok("one button, Leave a review, and nothing else to tap", s["acts"] == ["Share your experience"] and s["line"] == "We would be delighted to hear about your journey.", [s["acts"], s["line"]])
     ok("no Team link, no 'get the app' bar, nothing off the screen", "Team" not in s["text"] and not s["bar"] and s["wide"] <= 0, s["text"][:200])
     pg.screenshot(path=SHOTS + "lock_thanks.png")
     if AXE:
         pg.add_script_tag(path=AXE); res = pg.evaluate("axe.run(document.querySelector('#app'), {runOnly: ['wcag2a', 'wcag2aa']}).then(r => r.violations.map(v => v.id + ': ' + v.nodes.length))")
         ok("the thank you page passes the accessibility check", res == [], res)
     pg.close(); pg = open_(c, "2026-12-12T15:00:00+01:00"); s = pg.evaluate(STATE)
-    ok("opened again three hours later: still thank you, still nothing of the next cruise", thanks(s) and NOT_NEXT(s) and s["acts"] == ["Leave a review"], s)
+    ok("opened again three hours later: still thank you, still nothing of the next cruise", thanks(s) and NOT_NEXT(s) and s["acts"] == ["Share your experience"], s)
     for _ in range(3): pg.clock.fast_forward(95000); pg.wait_for_timeout(700)
     s = pg.evaluate(STATE); ok("left open for five minutes while it keeps asking the server: it stays that way", thanks(s) and NOT_NEXT(s), s)
     pg.close(); pg = open_(c, "2026-12-12T16:00:00+01:00", cut=True); s = pg.evaluate(STATE)
@@ -73,7 +73,7 @@ with sync_playwright() as p:
     pg = open_(c, "2026-12-13T09:00:00+01:00"); before_magic, before_next = len(rows(MAGIC)), len(rows("c-next"))
     pg.tap("[data-act=latefb]"); pg.wait_for_timeout(800)
     opts = pg.evaluate("[...document.querySelectorAll('#svQ')].map(b => b.textContent.trim())")
-    ok("Leave a review: the survey opens with its first question", opts == ["What do you think about the cleanliness of your stateroom?"] and "QUESTION 1 OF 10" in pg.inner_text("#p-program").upper(), opts)
+    ok("Leave a review: the survey opens with its first question", opts == ["How would you rate the cleanliness of your stateroom?"] and "QUESTION 1 OF 10" in pg.inner_text("#p-program").upper(), opts)
     ok("still nothing of the next cruise, and no tabs", (lambda s: s["tabs"] == "none" and NOT_NEXT(s) and s["wide"] <= 0)(pg.evaluate(STATE)))
     pg.evaluate("sv.step = 6; svSave(); svGo(6)"); pg.wait_for_timeout(500); pg.tap("#svBox .stars button:nth-child(5)"); pg.clock.fast_forward(1000); pg.wait_for_timeout(500); pg.tap("#svNext"); pg.wait_for_timeout(500); pg.fill("#svText", "A wonderful week. Thank you all."); pg.screenshot(path=SHOTS + "lock_review.png")
     for _ in range(2): pg.clock.fast_forward(95000); pg.wait_for_timeout(600)
@@ -82,13 +82,13 @@ with sync_playwright() as p:
     f = pg.posts[0] if pg.posts else {}
     ok("Send: the review goes to the guest's own cruise, on its last day and port", len(pg.posts) == 1 and (f.get("sid"), f.get("day"), f.get("port"), f.get("rating"), f.get("kind"), f.get("text")) == (MAGIC, 8, "Nürnberg", 5, "survey", "A wonderful week. Thank you all."), pg.posts)
     ok("the team finds it under that cruise, and the next cruise has nothing", len(rows(MAGIC)) == before_magic + 1 and len(rows("c-next")) == before_next and rows(MAGIC)[0]["text"] == "A wonderful week. Thank you all.", [len(rows(MAGIC)), len(rows("c-next"))])
-    ok("after sending: thank you, the review is with the team, and no button any more", thanks(s) and s["acts"] == [] and s["line"] == "Your onboard team has it now." and s["mine"]["late"] == 1, s)
+    ok("after sending: thank you, the review is with the team, and no button any more", thanks(s) and s["acts"] == [] and s["line"] == "Thank you. Your words are now with our team on board." and s["mine"]["late"] == 1, s)
     pg.close(); pg = open_(c, "2026-12-13T12:00:00+01:00"); s = pg.evaluate(STATE)
     ok("opened again: one review per phone, no button", thanks(s) and s["acts"] == [] and NOT_NEXT(s), s); c.close()
 
     # ---------- 48 hours, then nothing but the words ----------
     c = ctx(put([(MINE, MAGIC_MINE)])); pg = open_(c, "2026-12-14T11:30:00+01:00"); s = pg.evaluate(STATE)
-    ok("47 and a half hours after the cruise: the button is still there", thanks(s) and s["acts"] == ["Leave a review"], s)
+    ok("47 and a half hours after the cruise: the button is still there", thanks(s) and s["acts"] == ["Share your experience"], s)
     pg.close(); pg = open_(c, "2026-12-14T12:30:00+01:00"); s = pg.evaluate(STATE)
     ok("after 48 hours: Thank you for sailing with us, and that is all. No button, no link, no next cruise", thanks(s) and s["acts"] == [] and s["line"] == "" and NOT_NEXT(s) and not s["bar"] and "Team" not in s["text"], s)
     pg.screenshot(path=SHOTS + "lock_after.png"); pg.close()
@@ -119,7 +119,7 @@ with sync_playwright() as p:
     # ---------- phones from before this rule ----------
     kept = json.dumps({"program": magic, "feedback": []})
     c = ctx(put([(K, kept), (K + "-pulse-" + MAGIC, '{"done":1}')])); pg = open_(c, "2026-12-12T13:00:00+01:00"); s = pg.evaluate(STATE)
-    ok("a phone from before the rule that answered the mid-cruise question counts as a guest of that cruise", thanks(s) and NOT_NEXT(s) and s["mine"] and s["mine"]["sid"] == MAGIC and s["acts"] == ["Leave a review"], s); c.close()
+    ok("a phone from before the rule that answered the mid-cruise question counts as a guest of that cruise", thanks(s) and NOT_NEXT(s) and s["mine"] and s["mine"]["sid"] == MAGIC and s["acts"] == ["Share your experience"], s); c.close()
     c = ctx(put([(K, kept), (K + "-nudge-" + MAGIC, json.dumps({"n": 1, "at": T(2026, 12, 10, 19)}))])); pg = open_(c, "2026-12-12T13:00:00+01:00"); s = pg.evaluate(STATE)
     ok("...and so does one that was reminded of the review two days before the end", thanks(s) and NOT_NEXT(s), s); c.close()
     c = ctx(put([(K, kept), (K + "-nudge-" + MAGIC, json.dumps({"n": 1, "at": T(2026, 12, 12, 9)}))])); pg = open_(c, "2026-12-12T13:00:00+01:00"); s = pg.evaluate(STATE)
@@ -152,7 +152,7 @@ with sync_playwright() as p:
     # ---------- small phones, larger text, a laptop ----------
     for w, h in ((320, 640), (360, 740), (412, 915), (1366, 900)):
         c = ctx(put([(MINE, MAGIC_MINE)]), w, h); pg = open_(c, "2026-12-12T13:00:00+01:00"); s = pg.evaluate(STATE)
-        ok(f"{w} px wide: the thank you page fits", thanks(s) and s["wide"] <= 0 and s["acts"] == ["Leave a review"], s)
+        ok(f"{w} px wide: the thank you page fits", thanks(s) and s["wide"] <= 0 and s["acts"] == ["Share your experience"], s)
         pg.tap("[data-act=latefb]") if w < 1000 else pg.click("[data-act=latefb]"); pg.wait_for_timeout(700)
         ok(f"{w} px wide: the review page fits", pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0 and pg.locator('#svNext').count() == 1)
         if w == 320: pg.screenshot(path=SHOTS + "lock_320.png", full_page=True)

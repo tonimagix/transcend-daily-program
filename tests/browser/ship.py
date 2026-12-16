@@ -48,7 +48,7 @@ with sync_playwright() as p:
         pg.clock.install(time=at); pg.goto(B + url); pg.wait_for_timeout(1800); return c, pg
     T = lambda pg: pg.inner_text("#app").replace("\xa0", " ")
     c, pg = phone(EVE, "/?c=next-fam"); t = T(pg)
-    ok("the day before: Your cruise starts tomorrow", "Your cruise starts tomorrow" in t.replace("\n", " ") and "Frankfurt" in t and "SATURDAY, DECEMBER 12" in t.upper() and "opens here tomorrow at 1:00 PM" in t, t)
+    ok("the day before: Your cruise starts tomorrow", "Your cruise starts tomorrow" in t.replace("\n", " ") and "Frankfurt" in t and "SATURDAY, DECEMBER 12" in t.upper() and "will be ready for you tomorrow from 1:00 PM" in t, t)
     ok("nothing of the running cruise and no program of the coming one", "Erlangen" not in t and "Secret" not in t and "Cochem" not in t)
     ok("no location entered: nothing about the ship's location", pg.locator(".shipbox").count() == 0 and "Where the ship is" not in t); pg.close()
     NEXT["days"][0].update(shipLink="https://maps.app.goo.gl/pin123", shipAddr="Mainkai 35, 60311 Frankfurt", shipAt="50.1085,8.6825"); ok("the team adds the location", publish(NEXT).ok)

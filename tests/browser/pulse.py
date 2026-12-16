@@ -1,4 +1,4 @@
-"""The mid-cruise question: "Are you enjoying your cruise?", five faces, one tap. Asked once per phone on the middle day
+"""The mid-cruise question: "Are you enjoying your journey?", five faces, one tap. Asked once per phone on the middle day
 of the cruise (or the day the team chose), and the day after for a phone that was not opened. Never twice, never on a
 team device, never on the demo link, never on top of another sheet. The answers stand in the KPIs apart from the stars."""
 import os, sys, json, re, tempfile, urllib.request
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     ok("a moment later it is there: day 4 of 8 is the middle day", comes(pg) and "day 4 of 8" in pg.inner_text("body").lower(), pg.evaluate(SHEET))
     pg.wait_for_timeout(700)
     t = pg.evaluate(SHEET)
-    ok("it asks one thing, in plain words", "Are you enjoying your cruise?" in t and "One tap is all it takes. Nobody sees which answer is yours." in t, t)
+    ok("it asks one thing, in plain words", "Are you enjoying your journey?" in t and "A single tap is all it takes, and your answer remains anonymous." in t, t)
     faces = pg.evaluate("[...document.querySelectorAll('#dlg .faces button')].map(b => [b.dataset.v, b.textContent.trim(), !!b.querySelector('svg'), Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height), Math.round(b.getBoundingClientRect().left)])")
     ok("five faces, each with its word, from Not at all on the left to Very much on the right", [f[:3] for f in faces] == [[str(i + 1), WORDS[i], True] for i in range(5)] and [f[5] for f in faces] == sorted(f[5] for f in faces), faces)
     ok("every face is easy to hit with a thumb", all(f[3] >= 56 and f[4] >= 100 for f in faces), faces)
@@ -70,7 +70,7 @@ with sync_playwright() as p:
         ok("the sheet passes the accessibility check (contrast, names, structure)", res == [], res)
     n0 = len(rows())
     pg.tap("#dlg .faces button[data-v='5']"); pg.wait_for_timeout(900); t = pg.evaluate(SHEET)
-    ok("one tap on Very much: thank you, and nothing more is asked", "Thank you" in t and "We are glad you are enjoying your cruise." in t and "faces" not in pg.evaluate("document.querySelector('#dlg').innerHTML") and pg.locator("#dlg textarea").count() == 0, t)
+    ok("one tap on Very much: thank you, and nothing more is asked", "Thank you" in t and "We are delighted you are enjoying your journey." in t and "faces" not in pg.evaluate("document.querySelector('#dlg').innerHTML") and pg.locator("#dlg textarea").count() == 0, t)
     ok("the answer went to the server once: the question, 5, day 4, the port, no words", until(pg, "true", 100) and len(pg.posts) == 1 and (pg.posts[0]["kind"], pg.posts[0]["rating"], pg.posts[0]["day"], pg.posts[0]["port"], pg.posts[0]["text"], pg.posts[0]["sid"]) == ("pulse", 5, 4, "Würzburg", "", MAGIC), pg.posts)
     ok("it carries no name, no stateroom, nothing about the guest", sorted(pg.posts[0].keys()) == ["cid", "day", "kind", "port", "rating", "sid", "text", "topic", "ts"], sorted(pg.posts[0].keys()))
     r = rows(); ok("the server has it as an answer to the mid-cruise question", len(r) == n0 + 1 and (r[0]["rating"], r[0]["topic"], r[0]["day"], r[0]["text"]) == (5, "Mid-cruise question", 4, ""), r[:1])
@@ -100,7 +100,7 @@ with sync_playwright() as p:
     ok("the second sheet fits the screen too", not pg.evaluate(FITS), pg.evaluate(FITS))
     pg.screenshot(path=SHOTS + "pulse_low.png")
     pg.fill("#pulseText", "  The room is a little cold at night.  "); pg.tap("#dlg [data-act=pulsesend]"); pg.wait_for_timeout(900); t = pg.evaluate(SHEET)
-    ok("Send: the guest is thanked and reminded of the front desk", "Thank you" in t and "The front desk is glad to help at any time." in t, t)
+    ok("Send: the guest is thanked and reminded of the front desk", "Thank you" in t and "Our reception team is always here for you." in t, t)
     ok("one answer with its line, not two", sent(pg) == [("pulse", 2, "The room is a little cold at night.")], sent(pg))
     pg.tap("#dlg .btn[data-act=close]"); pg.wait_for_timeout(600); ok("answered: remembered, and nothing more is sent on closing", state(pg) == '{"done":1}' and len(pg.posts) == 1, [state(pg), sent(pg)])
     c.close()
@@ -225,7 +225,7 @@ with sync_playwright() as p:
     blk = ap.evaluate("(() => { const b = document.querySelector('.rp-pulse'); if (!b) return null; const t = e => e.textContent.replace(/\\s+/g, ' ').trim(); return {facts: [...b.querySelectorAll('dl.facts > div')].map(d => [t(d.querySelector('dt')), t(d.querySelector('dd'))]), bars: [...b.querySelectorAll('.bl')].map(x => [t(x.querySelector('span')), t(x.querySelector('em'))]), text: t(b)}; })()")
     dist = {r: sum(1 for f in R if f["rating"] == r) for r in range(1, 6)}
     ok("KPIs: the question has its own block, with the average, the share of Yes or Very much, and how many answered", blk and blk["facts"] == [["Average answer", f"{one(avg)}of 5"], ["Yes or very much", f"{happy}%"], ["Answers", f"{n}of 53 guests"]], blk and blk["facts"])
-    ok("KPIs: it says what was asked, and on which day", blk and '"Are you enjoying your cruise?" Asked on every guest phone on day 4, Würzburg, and until day 5 on phones that have not answered.' in blk["text"], blk and blk["text"][:200])
+    ok("KPIs: it says what was asked, and on which day", blk and '"Are you enjoying your journey?" Asked on every guest phone on day 4, Würzburg, and until day 5 on phones that have not answered.' in blk["text"], blk and blk["text"][:200])
     ok("KPIs: how guests answered, from Very much down to Not at all", blk and blk["bars"] == [[WORDS[r - 1], f"{dist[r]}{half(dist[r] / n * 100)}%"] for r in (5, 4, 3, 2, 1)], blk and blk["bars"])
     star = dict(ap.evaluate("[...document.querySelectorAll('.rp > dl.facts.five > div')].map(d => [d.querySelector('dt').childNodes[0].textContent.trim(), d.querySelector('dd').childNodes[0].textContent.trim()])"))
     ok("KPIs: the star numbers are the star ratings alone (3 ratings, 4.7, 100%)", (star.get("Ratings received"), star.get("Average rating"), star.get("Satisfaction")) == ("3", "4.7", "100%"), star)
@@ -255,7 +255,7 @@ with sync_playwright() as p:
     ap.click("#cwNav [data-s=settings]"); ap.wait_for_timeout(1000)
     opts = ap.evaluate("[...document.querySelectorAll('#sfPulse option')].map(o => [o.value, o.textContent.trim(), o.selected])")
     ok("cruise settings: the day of the question, the middle day by itself", opts[0] == ["", "The middle day, day 4", True] and [o[0] for o in opts[1:]] == [str(i) for i in range(1, 9)] + ["0"] and opts[5][1] == "Day 5, Kitzingen" and opts[-1][1] == "Do not ask", opts)
-    ok("cruise settings: it says in one line what the question is", "Are you enjoying your cruise?" in ap.inner_text(".field:has(#sfPulse)") and ap.locator("label[for=sfPulse]").inner_text().strip().lower() == "mid-cruise question")
+    ok("cruise settings: it says in one line what the question is", "Are you enjoying your journey?" in ap.inner_text(".field:has(#sfPulse)") and ap.locator("label[for=sfPulse]").inner_text().strip().lower() == "mid-cruise question")
     ap.select_option("#sfPulse", "5"); ap.wait_for_timeout(1900); ap.click("#cwPublish"); ap.wait_for_timeout(800); sheet = ap.inner_text("#dlg")
     ok("another day is a change like any other: the publish sheet names it", "The mid-cruise question is asked on day 5" in sheet, sheet[:500])
     ap.click("[data-c=publishgo]"); ap.wait_for_timeout(1500)
