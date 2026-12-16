@@ -325,6 +325,7 @@ html[data-crew] #askBtn{display:none}
 .foot .caps{display:block;margin-bottom:6px}
 .crewlink{display:none}
 /* Privacy and terms: a quiet line at the bottom of every page, and two plain pages behind it. */
+.hello1 span{display:inline-block}
 .hello1{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.3;color:var(--taupe-ink);margin:0 0 8px}
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:2px 12px 26px}
 .legal button{min-height:44px;padding:0 9px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
@@ -825,7 +826,9 @@ async function pull(){
 let opened = false;
 /* A light tap under the finger. Android phones vibrate. iPhones do not let web pages vibrate, so a hidden switch is flipped, which iOS answers with its own tick. */
 const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-function buzz(p){ try { if (navigator.vibrate) navigator.vibrate(p); else if (IOS) document.getElementById("hx").click(); } catch(e){} }
+function buzz(p){ try { if (navigator.vibrate) navigator.vibrate(p); else if (IOS){ const hx = document.getElementById("hx"); if (!Array.isArray(p)){ hx.click(); return; } let at = 0; p.forEach((ms, i) => { if (i % 2 === 0) setTimeout(() => hx.click(), at); at += ms; }); } } catch(e){} }
+/* The feel of the app, the same everywhere: a tick for choosing, a soft tap for opening, a double tap for done, a firm double for "not quite". */
+const HAP = {tick:8, tap:12, done:[14,50,22], no:[24,70,24]};
 /* ---------- Anonymous usage counts for the admin: what guests open and tap. No name, no stateroom, no location.
    Each phone makes up a random number once, so the same phone is not counted twice. Team devices are left out.
    Guests whose browser asks not to be tracked are left out too. Counts are sent in small batches. ---------- */
@@ -911,6 +914,11 @@ function arrive(scope, root, units, o){
   [...root.querySelectorAll(units)].filter(onScreen).slice(0, o.max || 12).forEach((el, i) => { try {
     moving[scope].push(el.animate([from, {opacity:1, transform:"none"}], {duration:o.ms || 520, delay:(o.wait || 0) + i * (o.step || 34), easing:SPRING, fill:"backwards"})); } catch(e){} });
 }
+/* "Not quite": the part shakes twice, softly, and the phone gives a firm double tap. */
+function nope(el){ buzz(HAP.no); if (Array.isArray(el)){ el.forEach(nope1); return; } nope1(el); }
+function nope1(el){ if (still || !el || !el.animate) return; try { el.animate([{transform:"none"}, {transform:"translate3d(-9px,0,0)"}, {transform:"translate3d(7px,0,0)"}, {transform:"translate3d(-4px,0,0)"}, {transform:"translate3d(2px,0,0)"}, {transform:"none"}], {duration:460, easing:"ease-out"}); } catch(e){} }
+/* A page steps back before the next one takes its place: a fifth of a second. */
+function leave(el){ if (still || !el || !el.animate || document.hidden) return Promise.resolve(); return new Promise(r => { try { const a = el.animate([{opacity:1, transform:"none"}, {opacity:0, transform:"translate3d(0,-10px,0) scale(.99)"}], {duration:200, easing:"cubic-bezier(.4,0,1,1)"}); a.onfinish = a.oncancel = () => r(); setTimeout(r, 400); } catch(e){ r(); } }); }
 /* One thing answering a tap: it starts a little small and springs to its size. */
 function pop(el, from, wait){ if (still || !el || !el.animate) return; try { el.animate([{transform:`scale(${from || .9})`}, {transform:"none"}], {duration:520, delay:wait || 0, easing:BOUNCE, fill:"backwards"}); } catch(e){} }
 /* The pieces of each page, in reading order. */
@@ -920,8 +928,16 @@ const UNITS = {
   feedback:".form > *, .done > :not(img)",
   health:"#p-health > .title, .yhc > :not(.feat), .feat > li"};
 /* Coming onto a page. On the program the photo settles from slightly closer. */
+let helloDone = false;
+function greet(wait){ const w = $("#p-program .hello1"); if (helloDone || !w || still || !onScreen(w)) return; helloDone = true;
+  [...w.children].forEach((el, i) => { try { el.animate([{opacity:0, filter:"blur(6px)", transform:"translate3d(0,8px,0)"}, {opacity:1, filter:"blur(0)", transform:"none"}], {duration:900, delay:(wait || 0) + 120 + i * 110, easing:SPRING, fill:"backwards"}); } catch(e){} }); }
+/* Rows below the fold rise softly the first time they scroll into view. Once each, never again. */
+const REVEAL = {program:"#dayBody > ol > li, #dayBody > .more, #p-program > .band, #p-program > .foot", route:".stops > li", health:".yhc > :not(.feat), .feat > li", feedback:""};
+const io = !still && "IntersectionObserver" in window ? new IntersectionObserver(es => { for (const x of es){ if (!x.isIntersecting) continue; const el = x.target; io.unobserve(el); el._seen = 1;
+  try { el.animate([{opacity:0, transform:"translate3d(0,22px,0)"}, {opacity:1, transform:"none"}], {duration:620, easing:SPRING, fill:"backwards"}); } catch(e){} } }, {rootMargin:"0px 0px -6% 0px"}) : null;
+function reveal(){ if (!io || !REVEAL[tab]) return; for (const el of P[tab].querySelectorAll(REVEAL[tab])){ if (el._seen) continue; if (onScreen(el)){ el._seen = 1; continue; } io.observe(el); } }
 function entrance(wait){
-  arrive("page", P[tab], UNITS[tab], {wait:wait || 0});
+  arrive("page", P[tab], UNITS[tab], {wait:wait || 0}); greet(wait); requestAnimationFrame(reveal);
   const ph = tab === "program" && $("#stack") && $("#stack").lastElementChild;
   if (ph && !still && ph.animate && onScreen(ph)) try { ph.animate([{transform:"scale(1.06)"}, {transform:"none"}], {duration:1100, easing:SPRING}); } catch(e){}
 }
@@ -1149,7 +1165,8 @@ function titleHTML(){
 function hello(){
   if (sel !== R || !pass || pass.sid !== sidOf(program) || !pass.name) return "";
   const w = String(pass.name).trim().split(/\s+/)[0] || "", first = w ? w.charAt(0).toUpperCase() + w.slice(1) : "", h = ship().h;
-  return first ? `<p class="hello1">${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}, ${esc(first)}</p>` : "";
+  const words = `${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}, ${first}`.split(" ");
+  return first ? `<p class="hello1" aria-label="${esc(words.join(" "))}">${words.map(w => `<span aria-hidden="true">${esc(w)}</span>`).join(" ")}</p>` : "";
 }
 /* The weather of day i, or nothing: only for today and the days ahead, only for the cruise and the port the forecast was made for. */
 const isoDay = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -1159,7 +1176,7 @@ const degF = c => Math.round(c * 9 / 5 + 32), degC = c => Math.round(c) || 0;   
 const deg = c => `${degF(c)}&deg;F<small>${degC(c)}&deg;C</small>`;
 function wxHTML(i, inSheet){
   const w = wxOf(i); if (!w) return "";
-  return `<div class="wx${inSheet ? " in" : Date.now() - wxNew < 700 ? " late" : ""}"><div><dl class="facts${inSheet ? " in" : ""}" aria-label="Weather forecast"><div><dt class="caps">High</dt><dd>${deg(w.hi)}</dd></div><div><dt class="caps">Low</dt><dd>${deg(w.lo)}</dd></div><div><dt class="caps">Feels like</dt><dd>${deg(w.feel)}</dd></div></dl>
+  return `<div class="wx${inSheet ? " in" : Date.now() - wxNew < 700 && !document.querySelector("#p-program .wx:not(.in)") ? " late" : ""}"><div><dl class="facts${inSheet ? " in" : ""}" aria-label="Weather forecast"><div><dt class="caps">High</dt><dd>${deg(w.hi)}</dd></div><div><dt class="caps">Low</dt><dd>${deg(w.lo)}</dd></div><div><dt class="caps">Feels like</dt><dd>${deg(w.feel)}</dd></div></dl>
     <p class="wx-say"><b>${esc(w.say)}.</b> ${esc(w.tip || "")}</p>${TIMEOK.test(w.rise || "") && TIMEOK.test(w.set || "") ? `<p class="wx-sun">Sunrise ${fmt(w.rise)}, sunset ${fmt(w.set)}.</p>` : ""}${WX.credit ? `<p class="wx-by">${esc(WX.credit)}</p>` : ""}</div></div>`;
 }
 const TIMEOK = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -1202,7 +1219,8 @@ function setPhoto(d, animate){
   const put = el => { if (shownImg !== key) return;
     el.classList.remove("new");
     if (still || (!animate && (st.children.length || document.documentElement.classList.contains("boot")))){ st.replaceChildren(el); return; }
-    void el.offsetWidth; el.classList.add("new"); st.appendChild(el); setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 650); };   /* by then the new photo covers the old one completely */
+    if (photoDir && el.animate){ const x = photoDir * 7; photoDir = 0; st.appendChild(el); try { el.animate([{opacity:0, transform:`translate3d(${x}%,0,0) scale(1.06)`}, {opacity:1, transform:"none"}], {duration:760, easing:SPRING}); } catch(e){} }
+    else { void el.offsetWidth; el.classList.add("new"); st.appendChild(el); } setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 650); };   /* by then the new photo covers the old one completely */
   const brand = () => { const el = document.createElement("div"); el.className = "brand"; return el; };
   if (!key){ put(brand()); return; }
   pic(key).then(im => { if (shownImg !== key) return;
@@ -1211,7 +1229,9 @@ function setPhoto(d, animate){
 }
 /* Changing day: the date strip answers at once. The old day leaves, and the new day arrives together with its photo.
    A redraw of the same day (the clock moving on, a newer program) touches only the lines that changed. */
-let dayRun = 0;
+let dayRun = 0, photoDir = 0;
+/* The caption on the photo changes with the photo, not before it. */
+function captionIn(dir){ if (still) return; for (const id of ["capL", "capR"]){ const el = $("#" + id); if (el && el.animate) try { el.animate([{opacity:0, transform:`translate3d(${dir * 10}px,0,0)`}, {opacity:1, transform:"none"}], {duration:520, delay:id === "capR" ? 60 : 0, easing:SPRING, fill:"backwards"}); } catch(e){} } }
 function fillDay(dir){
   const tr = $("#track"), parts = [$("#dayTitle"), $("#glance"), $("#dayBody")], run = ++dayRun;
   tr.style.setProperty("--i", Math.max(0, visible().indexOf(sel)));
@@ -1220,9 +1240,10 @@ function fillDay(dir){
   if (dir === null || still){ for (const p of parts) p.className = ""; paint(false); return; }
   const key = dayAt(sel) ? imgOf(dayAt(sel)) : null;
   for (const p of parts) p.className = dir > 0 ? "out-l" : "out-r";
-  Promise.all([wait(120), key ? Promise.race([pic(key), wait(700)]) : 0]).then(() => { if (run !== dayRun) return;
-    for (const p of parts) p.className = ""; paint(true); parts[2].classList.add("grow");
-    arrive("page", P.program, UNITS.program, {x:dir > 0 ? 28 : -28, step:26, ms:480}); });
+  photoDir = dir;
+  Promise.all([wait(120), key ? Promise.race([pic(key), wait(260)]) : 0]).then(() => { if (run !== dayRun) return;
+    for (const p of parts) p.className = ""; paint(true); captionIn(dir); parts[2].classList.add("grow");
+    arrive("page", P.program, UNITS.program, {x:dir > 0 ? 28 : -28, step:26, ms:480}); requestAnimationFrame(reveal); });
 }
 function programShell(){
   const vis = visible();
@@ -1249,6 +1270,8 @@ function countText(el){
 document.addEventListener("input", e => { const el = e.target; if (el && /^(fb|sv|pulse)Text$/.test(el.id)) countText(el); if (el && el.id === "svName") clearErr(); if (el && /^sv(Text|Note|Name|Room)$/.test(el.id)) svTake(); });
 const starRow = (act, q) => `<div class="stars" role="group" aria-label="${q ? esc(q) + ", " : ""}from 1 to 5 stars">${[1,2,3,4,5].map(v => `<button data-act="${act}"${q ? ` data-q="${esc(q)}"` : ""} data-v="${v}" aria-pressed="false" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div>`;
 const paintStars = (box, v) => box.querySelectorAll("button").forEach((x, i) => { x.classList.toggle("on", i < v); x.setAttribute("aria-pressed", i === v - 1); });
+function starPop(box, v){ if (still) return; box.querySelectorAll("button svg").forEach((g, i) => { if (i >= v || !g.animate) return; try { g.animate([{transform:"scale(.7)"}, {transform:"scale(1.14)", offset:.55}, {transform:"none"}], {duration:460, delay:i * 55, easing:"cubic-bezier(.3,.7,.4,1)"}); } catch(e){} });
+  if (v === 5) setTimeout(() => buzz(HAP.done), 5 * 55); }
 /* ---------- Quick feedback. The speech bubble at the top of every page opens it, on any day: stars, what it is about, a
    few words. What a guest began stays on the sheet until it is sent, also when the sheet is closed in between. ---------- */
 let quickOn = false, quickText = "";
@@ -1325,7 +1348,7 @@ function svNext(){
 }
 /* A tap on the stars: three or more move on after a moment, so the guest sees the stars fill. One or two wait for a word. */
 function svRate(b){
-  const s = ASK[sv.step], v = +b.dataset.v, low = v <= 2, was = $("#svNoteBox").hidden; sv.a[s.k] = v; svSave(); paintStars(b.parentElement, v); $("#svWord").innerHTML = `<span>${WORDS[v]}</span>`; clearErr();
+  const s = ASK[sv.step], v = +b.dataset.v, low = v <= 2, was = $("#svNoteBox").hidden; sv.a[s.k] = v; svSave(); paintStars(b.parentElement, v); starPop(b.parentElement, v); $("#svWord").innerHTML = `<span>${WORDS[v]}</span>`; clearErr();
   b.parentElement.querySelectorAll("button.on svg").forEach((x, i) => pop(x, .5, i * 40));
   $("#svNoteBox").hidden = !low; const n = $("#svNext"); n.textContent = "Next"; n.classList.remove("out"); clearTimeout(svMove);
   if (low){ if (was) arrive("sheet", $("#svBox"), "#svNoteBox", {}); } else { const at = sv.step; svMove = setTimeout(() => { if (sv.step === at && $("#svBox")) svGo(at + 1); }, still ? 350 : 850); }
@@ -1469,8 +1492,9 @@ async function guestSign(pick){
     signPick = null; signTries = 0; signOn = signAsked = false; linkOn = ""; pass = {sid:x.sid, k:x.k, pass:x.pass, id:x.id, name:x.name, room:x.room}; keepPass(); const f = x.facts || {};
     mine = {sid:x.sid, a:f.a, b:f.b, n:f.n, port:f.port, late:x.done && x.done.end ? 1 : 0, link:1, ...(x.before ? {before:x.before} : {})}; keepMine(); iconLink();
     try { if (x.done && x.done.end) localStorage.setItem(KEY + "-reviewed-" + x.sid, "1"); if (x.done && x.done.mid) localStorage.setItem(KEY + "-pulse-" + x.sid, '{"done":1}'); } catch(e){}
-    buzz([14,50,22]); hold = ""; keepHold(); if (document.activeElement) document.activeElement.blur(); await pull(); if (closed) settle([program, FILE, KEPT]); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0); entrance(60);
+    buzz(HAP.done); hold = ""; keepHold(); if (document.activeElement) document.activeElement.blur(); hush = true; try { await pull(); if (closed) settle([program, FILE, KEPT]); await leave(P.program); } finally { hush = false; } helloDone = false; P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0); entrance(60);
   } catch(e){
+    if (e.status === 404) nope($(".signpg .field + .field") ? [...document.querySelectorAll(".signpg .field")] : null);
     if (e.status === 404){ signTries++; say(signTries >= 3 ? "We are unable to find these details. Our reception team will be delighted to assist you." : "We could not find these details. Please check your stateroom number and name."); }
     else say(e.status ? e.message : "The connection is a little slow. Please try again in a moment.");
   } finally { guestSign.busy = false; const c = $("#siGo"); if (c){ c.disabled = false; c.textContent = "Continue"; } }
@@ -1505,14 +1529,15 @@ function buildProgram(){
 let built = false, late = false;
 function buildLate(){ if (late || !built) return; late = true; morph(P.route, routeView()); P.health.innerHTML = healthView(); ports(); }
 function buildAll(){ built = true; buildProgram(); P.feedback.innerHTML = feedbackView(); svPaint(); if (late){ morph(P.route, routeView()); P.health.innerHTML = healthView(); } chrome(); }
-function refresh(){ if (!built) return; buildProgram(); if (late) morph(P.route, routeView()); chrome(); }
+let hush = false;      /* true for the moment between a right sign in and the program arriving: the sign-in page stays until it steps back */
+function refresh(){ if (!built || hush) return; buildProgram(); if (late) morph(P.route, routeView()); chrome(); }
 const pos = {}; let shown = "program";
 function goTab(t, top){
   if (t === tab){ if (top) scrollTo(0,0); return; }
   buildLate();
   if (t === "feedback" && (hasReviewed() || svFor !== svKey() || !$("#p-feedback #svBox"))){ P.feedback.innerHTML = feedbackView(); svPaint(); pos.feedback = 0; }
   pos[shown] = scrollY; if (top) pos[t] = 0; tab = t;
-  swap(() => { chrome(); shown = tab; scrollTo(0, pos[tab] || 0); fade(); entrance(); }, P[t]);
+  chrome(); shown = tab; scrollTo(0, pos[tab] || 0); fade(); entrance();      /* one move only: the new page is there at once and its pieces rise into place. No dissolve of two pages over each other */
 }
 function goDay(i){ if (!visible().includes(i) || i === sel) return; const dir = i > sel ? 1 : -1; sel = i; showEarlier = false; fillDay(dir); if (dayAt(i)) track("day", "", i + 1); }
 
@@ -1650,7 +1675,7 @@ document.addEventListener("click", ev => {
   else if (a==="close"){ if (pulseOn) pulseBtn = true; close(); }
   else if (a==="nudgego"){ quickOn = false; close(); goTab("feedback", true); track("feedback", "review reminder used"); }
   else if (a==="open") eventSheet(b.dataset.id);
-  else if (a==="rate"){ pick.rating = +b.dataset.v; paintStars(b.parentElement, pick.rating); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
+  else if (a==="rate"){ pick.rating = +b.dataset.v; paintStars(b.parentElement, pick.rating); starPop(b.parentElement, pick.rating); $("#word").innerHTML = `<span>${WORDS[pick.rating]}</span>`; clearErr();
     b.parentElement.querySelectorAll("button.on svg").forEach((s,i) => pop(s, .5, i * 40)); }
   else if (a==="pick"){ pick[b.dataset.g] = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o===b)); clearErr(); pop(b, .93); }
   else if (a==="sendfb"){
@@ -1856,10 +1881,12 @@ function renew(){
   const rating = !document.body.classList.contains("crewmode") && (((tab === "feedback" || lateOn) && svTouched()) || pick.rating || quickText.trim());
   const busy = window.TC && window.TC.busy && window.TC.busy();
   if (dlg.open || typing || rating || busy) return;
+  if (!document.hidden && Date.now() - usedAt < 10 * 60000) return;      /* the guest is looking at it: it waits for the background, or a quiet ten minutes */
   try { if (sessionStorage.getItem("tc-renewed") === stale) return; sessionStorage.setItem("tc-renewed", stale); } catch(e){ return; }
   location.reload();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) renew(); });
+let usedAt = Date.now(); for (const ev of ["pointerdown", "keydown", "scroll"]) addEventListener(ev, () => { usedAt = Date.now(); }, {passive:true, capture:true});
+document.addEventListener("visibilitychange", () => renew()); setInterval(renew, 60000);
 /* Shared store: the crew publishes on a laptop, every open phone updates by itself. */
 (async () => { try {
   if (!window.claude || !claude.use) return; const db = await claude.use("db"); if (!db) return; store.db = db; notify("sync");
@@ -1873,7 +1900,7 @@ const helper = () => { try { if (LIVE && "serviceWorker" in navigator) navigator
 let sw = null;
 view.addEventListener("touchstart", e => { sw = e.touches.length === 1 && !e.target.closest(".days") ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : null; }, {passive:true});
 view.addEventListener("touchend", e => { if (!sw || tab !== "program" || dlg.open) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; sw = null;
-  if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 2) goDay(sel + (dx < 0 ? 1 : -1)); }, {passive:true});
+  if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 2){ const was = sel; goDay(sel + (dx < 0 ? 1 : -1)); if (sel !== was) buzz(HAP.tick); } }, {passive:true});
 /* The photo drifts slower than the page on phones; the bar gains a hairline once you scroll */
 let tick = false;
 addEventListener("scroll", () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; const y = scrollY;
