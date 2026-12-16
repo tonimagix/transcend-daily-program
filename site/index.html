@@ -324,6 +324,7 @@ html[data-crew] #askBtn{display:none}
 .foot .caps{display:block;margin-bottom:6px}
 .crewlink{display:none}
 /* Privacy and terms: a quiet line at the bottom of every page, and two plain pages behind it. */
+.hello1{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.3;color:var(--taupe-ink);margin:0 0 8px}
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:2px 12px 26px}
 .legal button{min-height:44px;padding:0 9px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
 .legaldoc h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.2;margin-bottom:8px}
@@ -799,7 +800,7 @@ async function crewWord(c){
   if (localStorage.getItem("tc-team") !== "1" && crewToken()){ const r = await fetch("/api/word" + q, {credentials:"omit", cache:"no-store", headers:{"x-tc":"1", "x-crew":crewToken()}}); if (r.status === 401){ localStorage.removeItem("tc-crew"); crewMark(); } return r.ok ? r.json() : null; }
   return api("GET", "word" + q);
 }
-const crewMark = () => { document.documentElement.toggleAttribute("data-crew", crewOnly()); };
+const crewMark = () => { document.documentElement.toggleAttribute("data-crew", crewOnly()); outMark(); };
 try { crewMark(); } catch(e){}      /* pastOn: no cruise is running, but guests of the last one can still sign in to leave their review */
 async function pull(){
   try { let c = askFor(), r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0;
@@ -1024,7 +1025,10 @@ const keepMine = () => { try { if (mine) localStorage.setItem(MINE, JSON.stringi
    after closing the app. The pass also tells the app which cruise this guest belongs to and whether the review was left. ---------- */
 let pass = null, signOn = false, signTries = 0, signPick = null, signAsked = false;      /* signOn: the server wants a sign in. signAsked: the guest pressed Sign in on the welcome page */
 try { const v = JSON.parse(localStorage.getItem(KEY + "-guest") || "null"); if (v && v.sid && v.k && v.pass) pass = v; signOn = !pass && localStorage.getItem(KEY + "-sign") === "1"; } catch(e){}
-const keepPass = () => { try { if (pass) localStorage.setItem(KEY + "-guest", JSON.stringify(pass)); else localStorage.removeItem(KEY + "-guest"); if (signOn) localStorage.setItem(KEY + "-sign", "1"); else localStorage.removeItem(KEY + "-sign"); } catch(e){} };
+const keepPass = () => { try { if (pass) localStorage.setItem(KEY + "-guest", JSON.stringify(pass)); else localStorage.removeItem(KEY + "-guest"); if (signOn) localStorage.setItem(KEY + "-sign", "1"); else localStorage.removeItem(KEY + "-sign"); } catch(e){} outMark(); };
+/* Sign out, at the bottom with the privacy links: only on a phone that signed in, as a guest or as crew. */
+function outMark(){ const f = document.querySelector("footer.legal"); if (!f) return; const on = !!pass || crewOnly(), b = f.querySelector("[data-act=signout]");
+  if (on && !b) f.insertAdjacentHTML("beforeend", `<button data-act="signout">Sign out</button>`); else if (!on && b) b.remove(); }
 const teamWord = () => { try { return teamDevice() ? localStorage.getItem("tc-word") || "" : ""; } catch(e){ return ""; } };
 const guestPhone = () => !AS && (!teamDevice() || !!LINK);      /* a team member who opens the link of a cruise sees what its guests see */
 const askFor = () => { if (AS) return ""; if (linkOn) return linkOn; if (pass) return pass.sid; const m = tied(); return m && m.link ? m.sid : ""; };
@@ -1135,7 +1139,13 @@ function offDay(i){
 function titleHTML(){
   if (!dayAt(sel)) return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${offDay(sel).head}</h1></div>`;
   const d = program.days[sel], lead = (relDay(sel) || dstr(sel,{weekday:"long"})) + " in";
-  return `<div class="title pad"><span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${lead} <em>${esc(d.port)}</em></h1></div>`;
+  return `<div class="title pad">${hello()}<span class="caps">${dstr(sel,{weekday:"long",month:"long",day:"numeric"})}</span><h1>${lead} <em>${esc(d.port)}</em></h1></div>`;
+}
+/* Good morning, and the guest's first name: only on today's page, only for a guest who signed in to this cruise. */
+function hello(){
+  if (sel !== R || !pass || pass.sid !== sidOf(program) || !pass.name) return "";
+  const w = String(pass.name).trim().split(/\s+/)[0] || "", first = w ? w.charAt(0).toUpperCase() + w.slice(1) : "", h = ship().h;
+  return first ? `<p class="hello1">${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}, ${esc(first)}</p>` : "";
 }
 /* The weather of day i, or nothing: only for today and the days ahead, only for the cruise and the port the forecast was made for. */
 const isoDay = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -1619,6 +1629,9 @@ document.addEventListener("click", ev => {
   else if (a==="signin1") guestSign();
   else if (a==="signpick") guestSign(b.dataset.v);
   else if (a==="signback"){ signPick = null; P.program.innerHTML = ""; P.program._h = null; refresh(); }
+  else if (a==="signout") open("Sign out", `<div><h2 id="dlgTitle">Sign <em>out?</em></h2><p class="lede">To return, simply enter your stateroom number and name again.</p></div>
+    <button class="btn" data-act="signoutgo">Sign out</button><button class="btn out" data-act="close">Stay signed in</button>`);
+  else if (a==="signoutgo"){ pass = null; signOn = false; try { localStorage.removeItem("tc-crew"); if (localStorage.getItem("tc-team") !== "1") localStorage.removeItem("tc-word"); } catch(e){} keepPass(); crewMark(); close(); location.replace(location.pathname); }
   else if (a==="signnew"){ signAsked = true; P.program.innerHTML = ""; P.program._h = null; closed = true; refresh(); scrollTo(0,0); entrance(40); }
   else if (a==="srate") svRate(b);
   else if (a==="svnext") svNext();
