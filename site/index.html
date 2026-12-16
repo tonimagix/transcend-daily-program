@@ -261,12 +261,15 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .btn.go{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:auto;max-width:100%;min-height:48px;padding:14px 20px 13px;margin-top:14px;font-size:12.5px}
 .btn.go .pin{width:13px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
 /* Where the ship is: the place in the team's words and the two ways to get there */
-.shipbox{background:var(--mist);margin:26px 24px 0;padding:22px 20px 22px}
+.shipbox{margin:22px 24px 0;padding:4px 0}
 .shipbox .caps{color:var(--grey)}
-.shipbox p{font-family:var(--display);font-size:23px;line-height:1.3;color:var(--ink);margin:8px 0 18px;text-wrap:balance}
-.shipbox .btn{display:flex;align-items:center;justify-content:center;gap:11px}
-.shipbox .btn svg{width:15px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
-.shipbox .btn .car{width:22px;height:18px}
+.shipbox p{font-family:var(--display);font-size:20px;line-height:1.35;color:var(--ink);margin:6px 0 10px;text-wrap:balance}
+.shipgo{display:flex;flex-wrap:wrap;gap:6px 26px}
+.shipgo a{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--navy);text-decoration:none;font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;border-bottom:1px solid transparent}
+.shipgo a span{border-bottom:1px solid var(--taupe-ink);padding-bottom:2px}
+.shipgo a:hover span,.shipgo a:focus-visible span{border-bottom-color:var(--navy)}
+.shipgo svg{width:14px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.shipgo .car{width:20px;height:16px}
 .note+.shipbox{margin-top:30px}
 #glance .shipbox{margin-bottom:30px}
 .offday .shipbox{margin:30px 0 0;text-align:left}
@@ -1118,7 +1121,7 @@ function shipHTML(d){
   if (!d || !(d.shipLink || d.shipAddr || d.shipAt)) return "";
   const to = d.shipAt || d.shipAddr, walk = to ? "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(to) : d.shipLink, at = d.shipAt ? d.shipAt.split(",") : null;
   const uber = at ? "https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=" + at[0] + "&dropoff[longitude]=" + at[1] + "&dropoff[nickname]=" + encodeURIComponent("Transcend Connect") + "&dropoff[formatted_address]=" + encodeURIComponent(d.shipAddr || d.port || "") : "";
-  return `<section class="shipbox"><span class="caps">Where the ship is</span><p>${esc(d.shipAddr || "In " + d.port)}</p><a class="btn" href="${esc(walk)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, walk" data-p="${esc(d.port)}">${PIN}<span>${to ? "Walk to the ship" : "Open the map"}</span></a>${uber ? `<a class="btn out" href="${esc(uber)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, Uber" data-p="${esc(d.port)}">${CAR}<span>Get an Uber to the ship</span></a>` : ""}</section>`;
+  return `<section class="shipbox"><span class="caps">Where the ship is</span><p>${esc(d.shipAddr || "In " + d.port)}</p><div class="shipgo"><a href="${esc(walk)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, walk" data-p="${esc(d.port)}">${PIN}<span>${to ? "Walk there" : "Map"}</span></a>${uber ? `<a href="${esc(uber)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, Uber" data-p="${esc(d.port)}">${CAR}<span>Uber</span></a>` : ""}</div></section>`;
 }
 /* A day outside the sailing. Every word comes from the program itself: the first or last day and its port. */
 function offDay(i){
@@ -1150,7 +1153,7 @@ function glanceHTML(){
   if (!dayAt(sel)) return "";
   const d = program.days[sel], facts = [["Arrive",d.arrive],["All aboard",d.aboard],["Depart",d.depart]].filter(f => f[1]);
   return (facts.length ? `<dl class="facts">${facts.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : "") + wxHTML(sel)
-    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "") + (sel >= R ? shipHTML(d) : "");
+    + (d.note ? `<div class="note pad"><p>${esc(d.note)}</p>${d.by ? `<span class="caps">${esc(d.by)}</span>` : ""}</div>` : "") + (sel === R ? shipHTML(d) : "");
 }
 function bodyHTML(){
   if (!dayAt(sel)) return offDay(sel).html;
