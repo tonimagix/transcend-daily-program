@@ -212,7 +212,7 @@ export async function insightsReport(meta, c, ins, all) {
     d.rule(base); [0, 6, 12, 18, 23].forEach(h => d.put(hl(h), M + h * bw, base - 11, "m400", 7, GREY)); d.y = base - 20;
     const inst = ins.install || {}, got = Math.max(inst.accepted || 0, inst.installed || 0, t.installed || 0), fun = [["Saw the pop-up", inst.shown || 0], ["Tapped Add to my phone", inst.tap || 0], ["Opened it from the home screen", got], ["Chose Not now", inst.later || 0]];
     d.h2("Install", "pop-up"); fun.forEach(([l, v]) => d.bar(l, v, top(fun.map(f => f[1])), String(v), "devices"));
-    const fb = ins.feedback || { opened: 0, sent: 0 }; d.h2("Feedback", "path"); d.bar("Opened the feedback page", fb.opened, top([fb.opened, fb.sent]), String(fb.opened), "devices"); d.bar("Sent a rating", fb.sent, top([fb.opened, fb.sent]), String(fb.sent), "devices");
+    const fb = ins.feedback || { opened: 0, sent: 0 }; d.h2("Feedback", "path"); d.bar("Saw a feedback page or question", fb.opened, top([fb.opened, fb.sent]), String(fb.opened), "devices"); d.bar("Sent a rating, an answer or the survey", fb.sent, top([fb.opened, fb.sent]), String(fb.sent), "devices");
     const fm = ins.forms || {}; d.h2("Phones and", "laptops"); d.bar("Phone", fm.phone || 0, top([fm.phone || 0, fm.laptop || 0]), String(fm.phone || 0), "devices"); d.bar("Laptop", fm.laptop || 0, top([fm.phone || 0, fm.laptop || 0]), String(fm.laptop || 0), "devices");
     d.bar("Switched to larger text", t.larger || 0, Math.max(1, t.devices), String(t.larger || 0), "devices");
   }

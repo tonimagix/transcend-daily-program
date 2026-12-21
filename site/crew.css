@@ -753,3 +753,19 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
   #crew h1 [contenteditable]{padding:0 42px 4px 12px;background-position:right 13px center;background-size:16px}
   #crew .ai-top .cw-link{min-height:36px}
 }
+
+/* ---------- FraudProt ---------- */
+.fr .fr-case{margin-top:34px;padding:26px 28px;background:#fff;box-shadow:inset 0 0 0 1px rgba(11,37,69,.14);border-left:4px solid #B8860B}
+.fr .fr-case.approved{border-left-color:#2E6B4A}.fr .fr-case.discarded,.fr .fr-case.blocked{border-left-color:#8C2417}
+.fr .fr-case header{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;color:var(--grey)}
+.fr .fr-case h3{font-family:var(--display);font-size:24px;line-height:1.25;font-weight:500;margin:12px 0 6px}
+.fr .fr-ai{margin-top:14px;padding:14px 16px;background:#F4F1EA;font-size:15.5px;line-height:1.5}
+.fr .fr-ai b{display:block;font-size:11px;letter-spacing:.13em;text-transform:uppercase;margin-bottom:4px}
+.fr .fr-kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 26px;margin-top:20px}
+.fr .fr-kv dd{margin-top:4px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.fr .fr-kv code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.fr .fr-case .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+@media (max-width:900px){.fr .fr-kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.fr .fr-case{padding:20px 16px}.fr .fr-kv{grid-template-columns:1fr}.fr .fr-case .acts .cw-btn{flex:1 1 100%}}
+.fr-link{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin-bottom:22px;font-size:15px;color:var(--grey)}
+.fr-link.warn span{color:#8C2417;font-weight:600}

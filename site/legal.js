@@ -8,7 +8,7 @@
    {email} and {keep} in the texts. A word in curly brackets whose value is empty shows as a marked gap, and the
    release check fails (tests/browser/legal.py), so a gap can never reach guests by accident. */
 window.TC_LEGAL = {
-  updated: "December 15, 2026",
+  updated: "December 21, 2026",
   who: {
     company: "",     // the legal name of the company behind the app (not used in the general version)
     address: "",     // its postal address
@@ -32,8 +32,9 @@ window.TC_LEGAL = {
         "Your answer, if you give one, when the app asks in the middle of the cruise whether you are enjoying it: the answer you tap, a comment if you add one, and the day and port. It carries no name. You can close the question without answering.",
         "Counts of how the app is used: which sections, days, events and city pages are opened, taps on the map and partner buttons, the text size, and whether the app was added to a home screen, with the date, the hour, and whether it is a phone or a laptop. Each phone makes up a random number once, so it is counted once. The number says nothing about who you are.",
         "A shortened code made from the network address a rating or a count came from. We keep it only to stop misuse.",
+        "With every rating, review and answer you send: the random number of your phone and a few technical details of it (browser type, screen size, language and time zone). We use them only to protect the results from misuse, for example to notice when many reviews come from one phone. They do not say who you are, and the app never reads your location.",
         "The technical record every website keeps for a short time: the network address, time and browser type of each request."],
-        p: ["If your browser is set to Do Not Track or sends a Global Privacy Control signal, nothing is counted."] },
+        p: ["If your browser is set to Do Not Track or sends a Global Privacy Control signal, nothing is counted. A rating you choose to send still carries the random number of your phone, to protect the results from misuse."] },
       { h: "What stays on your phone", p: ["So the app works on weak Wi-Fi and remembers your choices, it keeps a few things on your phone: the program, your text size, ratings that are waiting to be sent, a review you have started, whether the mid-cruise question was already shown to you, whether you already left a review and when you were last reminded to, which cruise you sailed on and when it ends (so that after your cruise the app shows a thank you page and not the next cruise), that you are signed in and to which cruise, whether you added the app to your home screen, and the random number used for counting. Clearing the website data in your browser settings removes all of it."] },
       { h: "When you leave the app", l: [
         "Open in Google Maps and Walk to the ship open Google Maps with the place. From there, Google's own terms and privacy policy apply.",
