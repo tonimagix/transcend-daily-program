@@ -18,7 +18,7 @@ const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M
 
 /* Three access levels. In this prototype the PIN picks the level; the live version reads it from the person's login. */
 const ROLES = {
-  ship:       {label:"Ship team",  sections:["program","guests","feedback","share"],                   edit:true},
+  ship:       {label:"Ship team",  sections:["program","guests","feedback","fraud","share"],           edit:true},
   management: {label:"Management", sections:["program","guests","feedback","fraud","settings","team","share"], edit:true},
   executive:  {label:"Executive",  sections:["feedback","insights","fraud"],          edit:false},
   admin:      {label:"Admin",      sections:["program","guests","feedback","insights","fraud","settings","team","share"], edit:true}
@@ -662,6 +662,27 @@ function fbCsv(){
   const d = fbData(), all = d.all || [], /* Guests write the comments. A comment that starts like a spreadsheet formula (= + - @) gets a leading apostrophe, so Excel shows it as text and never runs it. */
     cell = v => { let s = String(v ?? "").replace(/[\r\n\t]+/g, " "); if (typeof v !== "number" && /^\s*[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   return ["Day,Port,Question,Score,Department,Comment,When,Handled by,Handled note,Guest,Stateroom", ...all.map(f => [f.day, f.port, f.kind === "recommend" ? "Recommend 0 to 10" : f.kind === "pulse" ? "Enjoying the cruise 1 to 5" : f.set ? "End of cruise survey 1 to 5" : "Stars 1 to 5", f.rating, f.topic, f.text, when(f.ts), f.handledBy, f.handledNote, f.guest, f.room].map(cell).join(","))].join("\r\n");
+}
+
+/* The same list as a real Excel file in the Transcend look: logo, title, a header that stays in view, filters on every column.
+   The server makes the file (server/sheet.mjs). The preview has no server, so there it stays a plain list. */
+const saveFile = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); };
+async function fbSheet(b){
+  if (!LIVE()){ try { saveFile(new Blob(["\ufeff" + fbCsv()], {type:"text/csv"}), "transcend-guest-feedback.csv"); toast("Saved as transcend-guest-feedback.csv."); } catch(e){ toast("Saving files is blocked in this view."); } return; }
+  if (b.disabled) return; const was = b.textContent; b.disabled = true; b.textContent = "Making the file";
+  try {
+    const all = fbData().all || [], c = cruiseOf(S.cur) || {}, full = ts => ts ? new Date(ts).toLocaleString("en-US", {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"}) : "";
+    const columns = [["Day", 7, 1], ["Port", 16], ["Question", 26], ["Score", 8, 1], ["Department", 22], ["Comment", 60, 0, 1], ["When", 23], ["Handled by", 16], ["Handled note", 34, 0, 1], ["Guest", 22], ["Stateroom", 13]].map(([name, width, num, wrap]) => ({name, width, num:!!num, wrap:!!wrap}));
+    const rows = all.map(f => [f.day ?? "", f.port, f.kind === "recommend" ? "Recommend, 0 to 10" : f.kind === "pulse" ? "Enjoying the cruise, 1 to 5" : f.set ? "End of cruise survey, 1 to 5" : "Stars, 1 to 5", +f.rating, f.topic, f.text, full(f.ts), f.handledBy, f.handledNote, f.guest, f.room]);
+    const sub = [cruiseLabel(c), c.a ? rangeText(c) : "", fbDay === "all" ? "All days" : "Day " + fbDay, rows.length + (rows.length === 1 ? " line" : " lines"), "Made " + full(Date.now())].filter(Boolean).join("   |   ");
+    const r = await fetch("/api/sheet", {method:"POST", credentials:"same-origin", cache:"no-store", headers:{"content-type":"application/json", "x-tc":"1"}, body:JSON.stringify({title:"Guest feedback", sub, columns, rows})});
+    if (r.status === 401) return signedOut();
+    if (r.status >= 500){ saveFile(new Blob(["\ufeff" + fbCsv()], {type:"text/csv"}), "transcend-guest-feedback.csv"); toast("The Excel file could not be made, so the plain list was saved instead."); return; }      /* never leave the team without their list */
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || "The file could not be made. Please try again.");
+    const name = "Transcend Guest Feedback - " + cruiseLabel(c).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) + ".xlsx";
+    saveFile(await r.blob(), name); toast("Saved as " + name);
+  } catch(e){ toast(e.message || "Saving files is blocked in this view."); }
+  finally { b.disabled = false; b.textContent = was; }
 }
 
 /* ---------- assistant ----------
@@ -1310,7 +1331,7 @@ function alerts(){
   if (ed && dirty()) out.push({t:"There are changes guests cannot see yet.", sub:(S.draftBy ? `Last change by ${S.draftBy}, ${dayClock(S.draftAt)}. ` : "") + "Publish when the draft is right.", c:"publish", go:"Review and publish"});
   if (ed) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open " + FB()});
-  if (LIVE() && S.openFraud && me().sections.includes("fraud")) out.push({t:`${S.openFraud} ${S.openFraud === 1 ? "rating needs" : "ratings need"} a fraud check.`, sub:"It came from a crew phone, or from a phone that sent too many surveys. It counts in the numbers until you decide.", c:"nav", s:"fraud", go:"Open FraudProt"});
+  if (LIVE() && S.openFraud && TC.role !== "ship" && me().sections.includes("fraud")) out.push({t:`${S.openFraud} ${S.openFraud === 1 ? "rating needs" : "ratings need"} a fraud check.`, sub:"It came from a crew phone, or from a phone that sent too many surveys. It counts in the numbers until you decide.", c:"nav", s:"fraud", go:"Open FraudProt"});
   return out;
 }
 const ACT = {crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
@@ -1388,7 +1409,7 @@ async function roleGo(b){
 
 /* ---------- FraudProt: ratings that may not come from a guest. For management, executives and the admin.
    Nothing is decided by the app. It shows the facts, the AI gives its view, and a person approves, discards or bans. ---------- */
-const frLink = () => LIVE() && me().sections.includes("fraud") ? `<p class="fr-link ${S.openFraud ? "warn" : ""}"><button class="cw-link" data-c="nav" data-s="fraud">FraudProt</button><span>${S.openFraud ? `${S.openFraud} ${S.openFraud === 1 ? "rating is" : "ratings are"} waiting for a fraud check.` : "Fraud protection is on. Nothing is waiting."}</span></p>` : "";
+const frLink = () => LIVE() && me().sections.includes("fraud") ? `<p class="fr-link ${S.openFraud ? "warn" : ""}"><button class="cw-link" data-c="nav" data-s="fraud">FraudProt</button><span>${S.openFraud ? `${S.openFraud} ${S.openFraud === 1 ? "rating is" : "ratings are"} waiting for a fraud check${TC.role === "ship" ? " by the office" : ""}.` : "Fraud protection is on. Nothing is waiting."}</span></p>` : "";
 const FR_WHY = {
   crew:["Crew phone sent guest feedback", "A team or crew member signed in on this phone. Guest feedback should never come from it."],
   twice:["Second survey for the same cruise", "This phone had already sent an end of cruise survey for this cruise."],
@@ -1406,10 +1427,17 @@ function fraudHTML(){
   if (!LIVE()) return `<div class="rp"><span class="caps">FraudProt</span><h1>Fraud <em>protection</em></h1><p class="rp-lede">On the live site this page lists ratings that may not come from a guest. The preview has no guests, so there is nothing to check here.</p></div>`;
   if (!S.fraud){ loadFraud(); return `<div class="rp"><p class="cw-hint">Checking the ratings</p></div>`; }
   const L = S.fraud.cases, open = L.filter(c => c.status === "open"), out = L.filter(c => c.status === "discarded" || c.status === "blocked"), banned = new Set(L.filter(c => c.bannedAt).map(c => c.device));
-  const row = (k, v) => `<div><dt class="caps">${k}</dt><dd>${v}</dd></div>`;
+  const row = (k, v) => `<div><dt class="caps">${k}</dt><dd>${v}</dd></div>`, office = TC.role !== "ship";
+  const real = c => c.realBy ? `<p class="fr-real"><b>The ship team says this is a real guest</b>${esc(c.realBy)}, ${frWhen(c.realAt)}</p>` : "";
+  /* The ship team: what was flagged and why, never how the phone was recognized. One button, and it only leaves a note for the office. */
+  const shipCard = c => { const cr = cruiseOf(c.sid), why = (c.reasons || []).map(r => FR_WHY[r]).filter(Boolean);
+    return `<article class="fr-case ${esc(c.status)}"><header><span class="caps">${c.status === "open" ? "Waiting for the office to decide" : FR_STATE[c.status] || ""}</span><span class="caps">${frWhen(c.at)}</span></header>
+      <h3>${why.map(w => esc(w[0])).join(" and ") || "Flagged"}</h3>${real(c)}
+      <dl class="fr-kv">${row("Attempt", `${FR_KIND[c.kind] || esc(c.kind)}, ${c.rating} of ${c.kind === "recommend" ? 10 : 5}`)}${row("Cruise", esc((cr && (cr.title || cr.name)) || c.sid))}</dl>
+      ${c.realBy ? "" : `<div class="acts"><button class="cw-btn out" data-c="fraud" data-a="real" data-id="${esc(c.id)}">This is a real guest</button></div>`}</article>`; };
   const card = c => { const fp = c.fp || {}, cr = cruiseOf(c.sid), why = (c.reasons || []).map(r => FR_WHY[r]).filter(Boolean);
     return `<article class="fr-case ${esc(c.status)}"><header><span class="caps">${FR_STATE[c.status] || ""}${c.by ? " By " + esc(c.by) + ", " + frWhen(c.decidedAt) + "." : ""}</span><span class="caps">${frWhen(c.at)}</span></header>
-      <h3>${why.map(w => esc(w[0])).join(" and ") || "Flagged"}</h3>${why.map(w => `<p class="cw-hint">${esc(w[1])}</p>`).join("")}
+      <h3>${why.map(w => esc(w[0])).join(" and ") || "Flagged"}</h3>${why.map(w => `<p class="cw-hint">${esc(w[1])}</p>`).join("")}${real(c)}
       <p class="fr-ai"><b>AI check</b>${c.ai ? esc(c.ai) : S.fraud.ai ? "The AI has not looked at this one yet. Open this page again in a moment." : "The AI is switched off on this site, so there is no second opinion here."}</p>
       <dl class="fr-kv">${row("Attempt", `${FR_KIND[c.kind] || esc(c.kind)}, ${c.rating} of ${c.kind === "recommend" ? 10 : 5}`)}${row("Cruise", esc((cr && (cr.title || cr.name)) || c.sid))}${row("On page", esc(c.page || "not known"))}
         ${row("Phone ID", `<code>${esc(c.device)}</code>`)}${row("Fingerprint", `<code>${esc(c.fph || "none")}</code>`)}${row("Network", `<code>${esc(c.src || "none")}</code>`)}
@@ -1419,15 +1447,15 @@ function fraudHTML(){
       <div class="acts">${c.status !== "approved" ? `<button class="cw-btn" data-c="fraud" data-a="approve" data-id="${esc(c.id)}">Approve</button>` : ""}${c.status === "open" || c.status === "approved" ? `<button class="cw-btn out" data-c="fraud" data-a="discard" data-id="${esc(c.id)}">Discard</button>` : ""}<button class="cw-btn out" data-c="fraud" data-a="${c.bannedAt ? "unban" : "ban"}" data-id="${esc(c.id)}">${c.bannedAt ? "Lift the ban" : "Ban this phone"}</button></div></article>`; };
   return `<div class="rp fr"><p class="fr-link"><button class="cw-link" data-c="nav" data-s="feedback">Back to ${FB()}</button></p><div class="rp-top"><span class="caps">All cruises</span><span class="caps">No names, no staterooms, no location</span></div>
     <h1>Fraud <em>protection</em></h1>
-    <p class="rp-lede">${!L.length ? "Nothing has been flagged. Every rating so far looks like it came from a guest." : open.length ? `${open.length} ${open.length === 1 ? "rating is" : "ratings are"} waiting for your decision.` : "Every flagged rating has been decided."}</p>
+    <p class="rp-lede">${!L.length ? "Nothing has been flagged. Every rating so far looks like it came from a guest." : open.length ? `${open.length} ${open.length === 1 ? "rating is" : "ratings are"} waiting for ${office ? "your decision" : "the office to decide"}.` : "Every flagged rating has been decided."}</p>
     <dl class="facts rp-combined">${row("Waiting", open.length)}${row("Approved", L.filter(c => c.status === "approved").length)}${row("Out of the numbers", out.length)}${row("Banned phones", banned.size)}</dl>
-    <p class="cw-hint">Approve: the rating counts. Discard: it leaves every number and stays in this list, nothing is deleted. Ban: the phone keeps the app and sees the usual thank you, and whatever it sends from then on stays out of the numbers. Discard and Ban ask twice.</p>
-    ${L.map(card).join("")}</div>`;
+    <p class="cw-hint">${office ? "Approve: the rating counts. Discard: it leaves every number and stays in this list, nothing is deleted. Ban: the phone keeps the app and sees the usual thank you, and whatever it sends from then on stays out of the numbers. Discard and Ban ask twice." : "The office decides what happens with a flagged rating. If you know that one came from a real guest, say so here. The office sees your note with your name."}</p>
+    ${L.map(office ? card : shipCard).join("")}</div>`;
 }
 async function fraudDo(b){
-  const a = b.dataset.a; if (a === "discard" && !sure(b, "Tap again to discard")) return; if (a === "ban" && !sure(b, "Tap again to ban")) return;
+  const a = b.dataset.a; if (a === "discard" && !sure(b, "Tap again to discard")) return; if (a === "ban" && !sure(b, "Tap again to ban")) return; if (a === "real" && !sure(b, "Tap again to confirm")) return;
   b.disabled = true;
-  try { await TC.api("POST", "fraud", {id:b.dataset.id, act:a}); toast({approve:"Approved. It counts.", discard:"Discarded. It is out of every number.", ban:"This phone is banned.", unban:"The ban is lifted."}[a] || "Done."); S.fb = null; S.sailings = null; await loadFraud(); }
+  try { await TC.api("POST", "fraud", {id:b.dataset.id, act:a}); toast({approve:"Approved. It counts.", discard:"Discarded. It is out of every number.", ban:"This phone is banned.", unban:"The ban is lifted.", real:"Noted. The office will see it."}[a] || "Done."); S.fb = null; S.sailings = null; await loadFraud(); }
   catch(e){ b.disabled = false; if (e.status === 401) return signedOut(); toast(e.message); }
 }
 
@@ -1583,7 +1611,7 @@ function onClick(ev){
   else if (c === "fbexample"){ S.example = !S.example; renderMain(null, true); }
   else if (c === "insexample"){ S.insExample = !S.insExample; renderMain(null, true); }
   else if (c === "fbprint"){ stampPrint(); window.print(); }
-  else if (c === "fbcsv"){ try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + fbCsv()], {type:"text/csv"})); a.download = "transcend-guest-feedback.csv"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-guest-feedback.csv."); } catch(e){ toast("Saving files is blocked in this view."); } }
+  else if (c === "fbcsv") fbSheet(b);
   else if (c === "fbdone"){ const id = b.closest(".q").dataset.id; TC.sheet("Follow up", `<div><h2 id="dlgTitle">Mark as <em>handled</em></h2><p class="lede">Your name and the time are saved with it.</p></div><div class="field"><label class="caps" for="fuNote">What was done, in a few words</label><textarea id="fuNote" placeholder="For example: spoke with the guest, room serviced again"></textarea></div><p class="err" id="err" role="alert"></p><button class="btn" data-c="fbsave" data-id="${esc(id)}">Save</button>`); }
   else if (c === "fbsave" || c === "fbreopen"){ if (c === "fbreopen" && !sure(b, "Click again to reopen")) return; const id = c === "fbsave" ? b.dataset.id : b.closest(".q").dataset.id, note = c === "fbsave" ? document.getElementById("fuNote").value : "";
     TC.api("PATCH", "feedback/" + id, {handled:c === "fbsave", note}).then(r => { for (const x of r.all || [r.feedback]){ const k = S.fb.findIndex(f => f.id === x.id); if (k >= 0) S.fb[k] = x; } S.open = new Set(S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).map(f => f.set || f.id)).size; TC.closeSheet(); renderHead(); renderMain(); toast(c === "fbsave" ? "Marked as handled." : "Open again."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }

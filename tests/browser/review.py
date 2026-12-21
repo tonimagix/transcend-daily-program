@@ -126,9 +126,9 @@ with sync_playwright() as p:
     ok("workspace: a change typed just before closing the tab is saved", bool(d) and "Z9" in json.dumps(d))
     pg.click('#cwNav [data-s="feedback"]'); pg.wait_for_timeout(900)
     with pg.expect_download() as dl: pg.click("[data-c=fbcsv]")
-    dl.value.save_as(SHOTS + "fb-review.csv"); csv = open(SHOTS + "fb-review.csv", encoding="utf-8-sig").read()
-    bad = [l for l in csv.split("\r\n")[1:] if any(('"' + s) in l for s in ("=", "+1", "-2", "@"))]
-    ok("export: a comment that looks like a formula is exported as text", "\"'=HYPERLINK(\"\"http://x.test\"\",\"\"Click\"\")\"" in csv and "\"'+1+1\"" in csv and "\"'-2 stars really\"" in csv and "\"'@SUM(A1)\"" in csv and '"Plain and happy"' in csv and not bad, bad[:2])
+    dl.value.save_as(SHOTS + "fb-review.xlsx"); cells = [c for r in __import__("openpyxl").load_workbook(SHOTS + "fb-review.xlsx").active.iter_rows(min_row=7) for c in r]
+    texts = [c.value for c in cells if isinstance(c.value, str)]; bad = [c.value for c in cells if c.data_type == "f"]
+    ok("export: a comment that looks like a formula is exported as text", all(t in texts for t in ('=HYPERLINK("http://x.test","Click")', "+1+1", "-2 stars really", "@SUM(A1)", "Plain and happy")) and not bad, (bad[:2], texts[:6]))
     c.close()
     print("page errors:", errs); ok("no script errors, nothing blocked by the page rules", not errs, errs[:3])
     br.close()
