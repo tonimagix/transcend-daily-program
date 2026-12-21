@@ -72,7 +72,7 @@ with sync_playwright() as p:
     pg.tap("#dlg .faces button[data-v='5']"); pg.wait_for_timeout(900); t = pg.evaluate(SHEET)
     ok("one tap on Very much: thank you, and nothing more is asked", "Thank you" in t and "We are delighted you are enjoying your journey." in t and "faces" not in pg.evaluate("document.querySelector('#dlg').innerHTML") and pg.locator("#dlg textarea").count() == 0, t)
     ok("the answer went to the server once: the question, 5, day 4, the port, no words", until(pg, "true", 100) and len(pg.posts) == 1 and (pg.posts[0]["kind"], pg.posts[0]["rating"], pg.posts[0]["day"], pg.posts[0]["port"], pg.posts[0]["text"], pg.posts[0]["sid"]) == ("pulse", 5, 4, "Würzburg", "", MAGIC), pg.posts)
-    ok("it carries no name, no stateroom, nothing about the guest", sorted(pg.posts[0].keys()) == ["cid", "day", "kind", "port", "rating", "sid", "text", "topic", "ts"], sorted(pg.posts[0].keys()))
+    ok("it carries no name, no stateroom, nothing about the guest", sorted(pg.posts[0].keys()) == ["cid", "day", "dev", "fp", "kind", "page", "port", "rating", "sid", "team", "text", "topic", "ts"], sorted(pg.posts[0].keys()))
     r = rows(); ok("the server has it as an answer to the mid-cruise question", len(r) == n0 + 1 and (r[0]["rating"], r[0]["topic"], r[0]["day"], r[0]["text"]) == (5, "Mid-cruise question", 4, ""), r[:1])
     # the recommend question comes with the thank you, once per phone
     ok("after the answer: would you recommend us, 0 to 10, on the same sheet", pg.locator("#dlg .reco .nps button").count() == 11 and "How likely are you to recommend Transcend to a friend?" in pg.evaluate(SHEET), pg.evaluate(SHEET))

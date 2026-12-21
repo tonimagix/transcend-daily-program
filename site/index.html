@@ -750,8 +750,15 @@ const notify = what => listeners.forEach(f => { try { f(what); } catch(e){} });
 /* ---------- The server. On the live site the program, the ratings and the logins live there.
    The Claude preview has no server and keeps working from this device, with demo PINs. ---------- */
 const CAN_API = /^https?:$/.test(location.protocol) && !/claude|anthropic|usercontent/.test(location.hostname);
+/* The ID of this phone: a random number the app makes once and keeps in the browser store. No cookie is set. It travels with
+   every request and with every rating: it is how the team can tell that one phone sent many surveys, or that a crew phone sent
+   a guest rating. It says nothing about who the guest is or where. */
+const deviceId = (() => { try { let d = localStorage.getItem("tc-device"); if (!/^[a-zA-Z0-9-]{8,64}$/.test(d || "")){ d = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); localStorage.setItem("tc-device", d); } return d; } catch(e){ return "anon"; } })();
+/* What the phone looks like from the outside: browser, screen, language, time zone. Two phones of the same model look the same,
+   so it is shown to the team as a hint and never used on its own. No location. */
+const printOf = () => { try { const n = navigator; return {ua:String(n.userAgent || "").slice(0, 220), scr:screen.width + "x" + screen.height + "@" + (window.devicePixelRatio || 1), tz:Intl.DateTimeFormat().resolvedOptions().timeZone || "", lang:n.language || "", plat:n.platform || "", cpu:String(n.hardwareConcurrency || ""), mem:String(n.deviceMemory || ""), touch:String(n.maxTouchPoints || 0)}; } catch(e){ return {}; } };
 async function api(method, path, data){
-  const r = await fetch("/api/" + path, {method, credentials:"same-origin", cache:"no-store", headers: data === undefined ? {"x-tc":"1"} : {"content-type":"application/json", "x-tc":"1"}, body: data === undefined ? undefined : JSON.stringify(data)});
+  const r = await fetch("/api/" + path, {method, credentials:"same-origin", cache:"no-store", headers: data === undefined ? {"x-tc":"1", "x-dev":deviceId} : {"content-type":"application/json", "x-tc":"1", "x-dev":deviceId}, body: data === undefined ? undefined : JSON.stringify(data)});
   let b = {}; try { b = await r.json(); } catch(e){}
   if (!r.ok) throw Object.assign(new Error(b.error || "Something went wrong. Please try again."), {status:r.status, body:b});
   return b;
@@ -835,7 +842,6 @@ const HAP = {tick:8, tap:12, done:[14,50,22], no:[24,70,24]};
    Each phone makes up a random number once, so the same phone is not counted twice. Team devices are left out.
    Guests whose browser asks not to be tracked are left out too. Counts are sent in small batches. ---------- */
 const TRK = []; let trkT = null;
-const deviceId = (() => { try { let d = localStorage.getItem("tc-device"); if (!d){ d = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("tc-device", d); } return d; } catch(e){ return "anon"; } })();
 const crewToken = () => { try { return localStorage.getItem("tc-crew") || ""; } catch(e){ return ""; } };
 /* A team device: a team member signed in to the workspace here, or a crew member signed in with the crew code. Neither is ever
    asked for feedback, counted in the usage numbers, or tied to a cruise as a guest. */
@@ -1732,7 +1738,7 @@ async function drain(){
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); if (pass && pass.sid === f.sid && (f.kind === "survey" || f.kind === "pulse")) f.pass = pass.pass; if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
+  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); f.dev = deviceId; f.fp = printOf(); f.team = teamDevice(); f.page = String(tab || ""); if (pass && pass.sid === f.sid && (f.kind === "survey" || f.kind === "pulse")) f.pass = pass.pass; if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });

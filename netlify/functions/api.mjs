@@ -327,6 +327,43 @@ const fetchAll = async (bx, keys) => { const out = []; for (let i = 0; i < keys.
 const dropAll = async (bx, keys) => { for (let i = 0; i < keys.length; i += 20) await Promise.all(keys.slice(i, i + 20).map(k => bx.delete(k).catch(e => console.error("shelf delete", e && e.message)))); };
 const aside = async (bx, key, item, why) => { console.error("could not be moved into the database", key, why); try { await bx.setJSON("bad/" + key, { item, why: String(why).slice(0, 300), at: Date.now() }); await bx.delete(key); } catch (e) { console.error("shelf", e && e.message); } };
 const badData = e => !!(e && /^(22|23)/.test(String(e.code || "")));        // the row itself is wrong: trying again would fail the same way
+/* ---------- fraud protection ----------
+   Every rating carries the ID of the phone that sent it. When it is moved into the database, four rules look at it:
+   banned: the phone was banned by the team.           crew:  a team or crew member signed in on this phone.
+   twice:  a second survey for the same cruise.        often: more than two surveys from this phone within 30 days.
+   A rating that breaks a rule becomes a case. It still counts until the team discards it (a banned phone: it never counts
+   until the team approves it). Discarded ratings move to feedback_held. Nothing is deleted. No location is read or kept. */
+const cleanPrint = p => { const o = {}; if (p && typeof p === "object") for (const k of ["ua", "scr", "tz", "lang", "plat", "cpu", "mem", "touch"]) { const v = str(p[k], k === "ua" ? 220 : 40); if (v) o[k] = v; } return o; };
+const hold = ref => q(`WITH d AS (DELETE FROM feedback WHERE grp = $1 OR cid = $1 RETURNING *) INSERT INTO feedback_held SELECT * FROM d`, [ref]);
+const release = ref => q(`WITH d AS (DELETE FROM feedback_held WHERE grp = $1 OR cid = $1 RETURNING *) INSERT INTO feedback OVERRIDING SYSTEM VALUE SELECT * FROM d`, [ref]);
+async function inspect(bx, f) {
+  const dev = str(f.dev, 64), at = Number(f.at) || Date.now(), ref = str(f.cid, 70), fp = cleanPrint(f.fp), fph = Object.keys(fp).length ? A.sha(JSON.stringify(fp)).slice(0, 16) : "";
+  if (dev.length < 8 || !ref) return;
+  const mark = await bx.get("fraud/crew/" + dev, { type: "json" }).catch(() => null);
+  await q(`INSERT INTO devices (id, fph, fp, src, first_seen, last_seen, crew_at, crew_how) VALUES ($1, $2, $3::jsonb, $4, to_timestamp($5::float8 / 1000), to_timestamp($5::float8 / 1000), to_timestamp($6::float8 / 1000), $7)
+           ON CONFLICT (id) DO UPDATE SET fph = EXCLUDED.fph, fp = EXCLUDED.fp, src = EXCLUDED.src, last_seen = GREATEST(devices.last_seen, EXCLUDED.last_seen),
+             crew_at = COALESCE(devices.crew_at, EXCLUDED.crew_at), crew_how = CASE WHEN devices.crew_at IS NULL THEN EXCLUDED.crew_how ELSE devices.crew_how END`,
+    [dev, fph, JSON.stringify(fp), str(f.src, 16), at, mark ? Number(mark.at) || at : null, mark ? str(mark.how, 40) : f.team === true ? "signed in on this phone" : ""]);
+  const why = [];
+  if (f.banned) why.push("banned");
+  if (mark || f.team === true) why.push("crew");
+  if (f.kind === "survey") {
+    const n = await one(`SELECT count(DISTINCT grp) FILTER (WHERE created_at > to_timestamp($2::float8 / 1000) - interval '30 days')::int AS month, count(DISTINCT grp) FILTER (WHERE sid = $3)::int AS same
+                         FROM (SELECT grp, sid, created_at FROM feedback WHERE device = $1 AND grp <> '' UNION ALL SELECT grp, sid, created_at FROM feedback_held WHERE device = $1 AND grp <> '') t`, [dev, at, slug(f.sid)]);
+    if (n.same > 1) why.push("twice");
+    if (n.month > 2) why.push("often");
+  }
+  if (!why.length) return;
+  const made = await one(`INSERT INTO fraud_cases (ref, sid, device, kind, rating, reasons, page, src, status, created_at) VALUES ($1, $2, $3, $4, $5::smallint, $6::text[], $7, $8, $9, to_timestamp($10::float8 / 1000))
+                          ON CONFLICT (ref) DO NOTHING RETURNING id`, [ref, slug(f.sid), dev, KIND(f.kind), Math.round(+f.rating), why, str(f.page, 30), str(f.src, 16), f.banned ? "blocked" : "open", at]);
+  if (made && f.banned) await hold(ref);
+}
+// The AI reads the facts of one case and says in two sentences how it looks. It never sees a name, a stateroom or a comment.
+async function verdict(c) {
+  const a = await askQuick(`You help a river cruise company protect its guest feedback from misuse, mostly by crew who rate their own ship. You get the facts of one flagged rating. Rules that fired: "crew" = a team or crew member signed in on this phone (strongest sign), "twice" = a second survey for the same cruise from one phone, "often" = more than two surveys from one phone in 30 days (guests rarely sail more than two cruises a month, but a couple may share a phone), "banned" = the team banned this phone earlier. Judge only from the facts. Answer as JSON: {"reply":"<two short plain sentences: first how likely misuse is (low, medium or high) and why, then what the manager should check before deciding>"}`,
+    [{ role: "user", content: JSON.stringify({ kind: c.kind, rating: c.rating, rules: c.reasons, page: c.page, phone_first_seen: c.firstSeen, crew_signed_in_at: c.crewAt, crew_sign_in_kind: c.crewHow, ratings_from_this_phone: c.sent, cruises_rated_by_this_phone: c.cruises, cases_for_this_phone: c.cases, phone_banned: !!c.bannedAt }) }]).catch(() => ({}));
+  return str(a && a.reply, 400);
+}
 // Ratings guests sent while the database slept are moved in. Each carries its own number, so it is stored once, however often this runs.
 async function moveRatings(bx) {
   let keys; try { keys = await waiting(bx, "fb", 300); } catch (e) { console.error("shelf list", e && e.message); return 0; }
@@ -337,12 +374,13 @@ async function moveRatings(bx) {
     try {
       // A whole ship shares one address, so the limit per address is generous: 300 guests in the hour before this one. A survey
       // counts as one, however many answers it has. The recommend answer of a phone that is asked again replaces its older one.
-      for (const x of rowsOf(f)) await q(`INSERT INTO feedback AS old (sid, kind, rating, topic, comment, day, port, src, cid, created_at, grp, guest_name, guest_room)
-               SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000), $11::text, $12::text, $13::text
+      for (const x of rowsOf(f)) await q(`INSERT INTO feedback AS old (sid, kind, rating, topic, comment, day, port, src, cid, created_at, grp, guest_name, guest_room, device)
+               SELECT $1::text, $2::text, $3::smallint, $4::text, $5::text, $6::smallint, $7::text, $8::text, $9::text, to_timestamp($10::float8 / 1000), $11::text, $12::text, $13::text, $14::text
                WHERE (SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), id::text)) FROM feedback WHERE src = $8::text AND created_at > to_timestamp($10::float8 / 1000) - interval '1 hour' AND grp IS DISTINCT FROM NULLIF($11::text, '')) < 300
                ON CONFLICT (cid) WHERE cid IS NOT NULL DO UPDATE SET rating = EXCLUDED.rating, day = EXCLUDED.day, port = EXCLUDED.port, created_at = EXCLUDED.created_at, grp = EXCLUDED.grp, guest_name = EXCLUDED.guest_name, guest_room = EXCLUDED.guest_room
                WHERE old.kind = 'recommend' AND EXCLUDED.kind = 'recommend' AND old.sid = EXCLUDED.sid AND old.created_at < EXCLUDED.created_at`,
-        [slug(x.sid), KIND(x.kind), Math.round(+x.rating), str(x.topic, 60), str(x.text, TEXT_MAX), Number.isInteger(x.day) ? x.day : null, str(x.port, 60), str(x.src, 16), str(x.cid, 70), Number(x.at) || Date.now(), str(x.grp, 64), str(x.guest, 80), str(x.room, 12)]);
+        [slug(x.sid), KIND(x.kind), Math.round(+x.rating), str(x.topic, 60), str(x.text, TEXT_MAX), Number.isInteger(x.day) ? x.day : null, str(x.port, 60), str(x.src, 16), str(x.cid, 70), Number(x.at) || Date.now(), str(x.grp, 64), str(x.guest, 80), str(x.room, 12), str(f.dev, 64)]);
+      if (f.dev) await inspect(bx, f).catch(e => console.error("fraud check", e && e.message));      // a failed check never holds a rating back
       await bx.delete(key).catch(e => console.error("shelf delete", e && e.message)); n++;
     } catch (e) { if (badData(e)) await aside(bx, key, f, e.message); else throw e; }
   }
@@ -384,6 +422,10 @@ export default async (req, context) => {
     }
     const src = A.sha((context && context.ip ? context.ip : "") + (process.env.TC_SALT || "tc")).slice(0, 16);
     const bx = box(context);
+    // Fraud protection: the phone names itself with the ID the app keeps on it. A phone on which a team or crew member signed in
+    // is noted on the shelf, so a guest rating that later comes from it can be told apart. The database is not woken for it.
+    const dev = str(req.headers.get("x-dev"), 64).replace(/[^a-zA-Z0-9-]/g, "");
+    const crewDevice = async how => { if (dev.length >= 8) await bx.setJSON("fraud/crew/" + dev, { at: clock(), how }, { onlyIfNew: true }).catch(() => {}); };
 
     /* ---------- open to everyone ---------- */
     if (path === "program" && m === "GET") {
@@ -431,6 +473,7 @@ export default async (req, context) => {
     // belongs to, what it may show, and whether this guest has already left a review.
     if (path === "word" && m === "GET" && req.headers.get("x-crew")) {
       if (!(await soft(() => G.crewOk(bx, str(req.headers.get("x-crew"), 40)), false))) return fail(401, "Please sign in again.");
+      await crewDevice("crew code");
       const want = slug(url.searchParams.get("c")), list = await soft(() => recent(bx), []), x = (want && list.find(y => y.sid === want)) || list.find(y => y.st === "running");
       return json({ sid: x ? x.sid : "", word: x ? await soft(() => G.openWord(bx, x.sid), "") : "" }, 200, { "cache-control": "no-store" });
     }
@@ -440,6 +483,7 @@ export default async (req, context) => {
       // The crew: stateroom 400 and the word "crew" as the name. The phone then opens every cruise.
       if (room.replace(/\D/g, "") === G.CREW_ROOM && name.trim().toLowerCase() === "crew") { let c = await soft(() => G.crewCode(bx), null);
         if (!c || !c.code) c = await G.setCrewCode(bx, String(1000 + randomInt(9000)), "the app");
+        await crewDevice("crew code");
         return json({ crew: await G.crewToken(bx, c.code) }, 200, { "cache-control": "no-store" }); }
       // A whole ship shares one address, so the limit is generous. It only stops a machine from trying names without end.
       const mk = "miss/" + src, miss = (await bx.get(mk, { type: "json" })) || { n: 0, at: 0 }, fresh = clock() - miss.at < 600000; if (fresh && miss.n >= 150) return fail(429, "Too many attempts from this network. Our reception team will be delighted to assist you.");
@@ -470,9 +514,12 @@ export default async (req, context) => {
         notes: Object.fromEntries(AREAS.concat(WHOLE).filter(a => str((b.notes || {})[a], 2000)).map(a => [a, str(b.notes[a], 2000)])),
         recommend: Number.isInteger(b.recommend) && b.recommend >= 0 && b.recommend <= 10 ? b.recommend : null, rid: CID(b.rid) && b.rid !== cid ? String(b.rid) : "", guest: str(b.name, 80), room: str(b.name, 80) ? str(b.room, 12) : "" };
       const low = kind !== "recommend" && (rating <= 2 || Object.values(sv.answers || {}).some(v => v <= 2));
+      // Fraud protection: which phone sent it. A banned phone gets the same thank you as everyone, and its rating is kept out of every number.
+      const fdev = str(b.dev, 64).replace(/[^a-zA-Z0-9-]/g, "") || dev, banned = fdev.length >= 8 && !!(await soft(() => bx.get("fraud/ban/" + fdev, { type: "json" }), null));
+      const who = fdev.length >= 8 ? { dev: fdev, fp: cleanPrint(b.fp), team: b.team === true, page: str(b.page, 30), ...(banned ? { banned: true } : {}) } : {};
       // A low rating says so in its name. The open workspace can then tell, without the database, that an alert is waiting.
       // A low answer to the mid-cruise question is a low rating too: the team is told the same way.
-      await bx.setJSON("in/fb/" + (low ? "low." : "ok.") + cid, { sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : kind === "survey" ? WHOLE : str(b.topic, 60), text: str(b.text, TEXT_MAX), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock(), ...sv }, { onlyIfNew: true });
+      await bx.setJSON("in/fb/" + (low && !banned ? "low." : "ok.") + cid, { ...who, sid: slug(b.sid) || (await current(bx)).sid, kind, rating, topic: kind === "pulse" ? PULSE_TOPIC : kind === "survey" ? WHOLE : str(b.topic, 60), text: str(b.text, TEXT_MAX), day: Number.isFinite(day) && day > 0 && day < 60 ? day : null, port: str(b.port, 60), src, cid, at: clock(), ...sv }, { onlyIfNew: true });
       if (gid && step) await bx.setJSON(`done/${gsid}/${gid}/${step}`, { day: Number.isFinite(day) ? day : null, ...(step === "end" ? { c: A.sha(cid).slice(0, 12) } : {}) }, { onlyIfNew: true });
       return json({ ok: true }, 201);
     }
@@ -522,6 +569,7 @@ export default async (req, context) => {
       if (!ok) return fail(401, wrong);
       await q(`UPDATE users SET last_login = now() WHERE id = $1`, [u.id]);
       await q(`DELETE FROM login_attempts WHERE at < now() - interval '2 days'`);
+      await crewDevice("team sign in");
       return json({ user: A.publicUser(u) }, 200, { "set-cookie": A.cookieFor(req, await A.startSession(u.id)) });
     }
     if (path === "logout" && m === "POST") {
@@ -580,6 +628,8 @@ export default async (req, context) => {
     const sinceBy = list => Object.fromEntries(list.map(c => [c.sid, c.since || 0]));
     if (path === "workspace" && m === "GET") {
       const C = await cruises(), b = builtin(), bsid = builtinSid();
+      await crewDevice("team sign in");
+      const openFraud = can("management", "executive", "admin") ? (await one(`SELECT count(*)::int AS n FROM fraud_cases WHERE status = 'open'`)).n : 0;
       // The shelf is checked against the database on every load, and put right if a publish could not reach it.
       try { const fresh = { list: C.rows.map(r => entry(r.sid, r.ver, r.program)) }, have = await bx.get("plan", { type: "json" }); if (!have || JSON.stringify(have.list) !== JSON.stringify(fresh.list)) await bx.setJSON("plan", fresh); } catch (e) { console.error("shelf check", e && e.message); }
       // Which cruise this person is working on: the one they ask for, or the one guests see now.
@@ -599,7 +649,7 @@ export default async (req, context) => {
         cruise: sel ? sel.sid : "", live: C.live, near: C.near, opens: C.opens, cruises: C.list.map(({ since, ...c }) => c),
         ver: row ? Number(row.ver) : 0, program: base, publishedBy: row ? row.by : "", publishedAt: row ? new Date(row.at).getTime() : null,
         draft: d && d.draft ? { draft: d.draft, ver: Number(d.ver), by: d.by, at: d.at ? new Date(d.at).getTime() : null } : { draft: null, ver: d ? Number(d.ver) : 0 },
-        activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n });
+        activity: activity.map(a => ({ at: new Date(a.at).getTime(), actor: a.actor, kind: a.kind, detail: a.detail })), openFollowUps: open.n, openFraud });
     }
     // The AI button on a day of the program: writes the city page of that port and chooses among the photos the browser found.
     if (path === "city" && m === "POST") {
@@ -812,6 +862,36 @@ export default async (req, context) => {
     };
     if (path === "sailings" && m === "GET") { const C = await cruises(); return json({ sailings: await numbers(C, can("executive", "admin")), live: C.live, near: C.near }); }
 
+    /* ---------- fraud protection: the cases, and what the team decides ---------- */
+    if (path === "fraud") {
+      if (!can("management", "executive", "admin")) return fail(403, "Only management, executives and the admin can see this.");
+      const ms = v => (v ? new Date(v).getTime() : null);
+      if (m === "GET") {
+        await moveRatings(bx);
+        const rows = await q(`SELECT c.id, c.ref, c.sid, c.device, c.kind, c.rating, c.reasons, c.page, c.src, c.status, c.ai, c.decided_by AS "by", c.decided_at AS "decidedAt", c.created_at AS at,
+            d.fph, d.fp, d.first_seen AS "firstSeen", d.last_seen AS "lastSeen", d.crew_at AS "crewAt", d.crew_how AS "crewHow", d.banned_at AS "bannedAt", d.banned_by AS "bannedBy",
+            (SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), cid)) FROM (SELECT grp, cid FROM feedback WHERE device = c.device UNION ALL SELECT grp, cid FROM feedback_held WHERE device = c.device) t)::int AS sent,
+            (SELECT count(DISTINCT sid) FROM (SELECT sid FROM feedback WHERE device = c.device UNION ALL SELECT sid FROM feedback_held WHERE device = c.device) t)::int AS cruises,
+            (SELECT count(*) FROM fraud_cases x WHERE x.device = c.device)::int AS cases
+          FROM fraud_cases c LEFT JOIN devices d ON d.id = c.device ORDER BY (c.status = 'open') DESC, c.id DESC LIMIT 200`);
+        // The AI is asked once per case, a few cases per visit, and its answer is kept. So it costs almost nothing.
+        if (aiOn()) for (const r of rows.filter(r => !r.ai).slice(0, 3)) { const v = await verdict(r); if (v) { r.ai = v; await q(`UPDATE fraud_cases SET ai = $2 WHERE id = $1`, [r.id, v]); } }
+        return json({ ai: aiOn(), cases: rows.map(r => ({ ...r, id: String(r.id), fp: r.fp || {}, at: ms(r.at), decidedAt: ms(r.decidedAt), firstSeen: ms(r.firstSeen), lastSeen: ms(r.lastSeen), crewAt: ms(r.crewAt), bannedAt: ms(r.bannedAt) })) });
+      }
+      if (m === "POST") {
+        const b = await body(req), act = str(b.act, 12), c = await one(`SELECT id, ref, device, kind FROM fraud_cases WHERE id = $1`, [/^\d{1,15}$/.test(String(b.id)) ? String(b.id) : "0"]);
+        if (!c) return fail(404, "That case is not there any more.");
+        if (act === "approve") { await release(c.ref); await q(`UPDATE fraud_cases SET status = 'approved', decided_by = $2, decided_at = now() WHERE id = $1`, [c.id, me.name]); }
+        else if (act === "discard") { await hold(c.ref); await q(`UPDATE fraud_cases SET status = 'discarded', decided_by = $2, decided_at = now() WHERE id = $1`, [c.id, me.name]); }
+        else if (act === "ban") { await bx.setJSON("fraud/ban/" + c.device, { at: clock(), by: me.name });
+          await q(`INSERT INTO devices (id, banned_at, banned_by) VALUES ($1, now(), $2) ON CONFLICT (id) DO UPDATE SET banned_at = now(), banned_by = $2`, [c.device, me.name]); }
+        else if (act === "unban") { await bx.delete("fraud/ban/" + c.device); await q(`UPDATE devices SET banned_at = NULL, banned_by = '' WHERE id = $1`, [c.device]); }
+        else return fail(400, "That is not something this page can do.");
+        await log(me.name, "fraud", `${act}: ${c.kind} from phone ${c.device.slice(0, 8)}`); await bump(bx);
+        return json({ ok: true });
+      }
+    }
+
     // What guests opened and tapped on one cruise, counted from its start.
     const insightsOf = async (sid, since) => {
       const w = [sid, since];
@@ -826,7 +906,10 @@ export default async (req, context) => {
         q(`SELECT local_hour AS h, count(*)::int AS n FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND local_hour IS NOT NULL GROUP BY local_hour ORDER BY local_hour`, w),
         q(`SELECT name, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'install' GROUP BY name`, w),
         q(`SELECT form, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) GROUP BY form`, w),
-        one(`SELECT count(DISTINCT device) FILTER (WHERE kind = 'tab' AND name = 'feedback')::int AS opened, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS sent FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000)`, w),
+        // "sent" used to count quick ratings only, and "opened" missed the survey and the question that open by themselves. Each kind has its own count now.
+        one(`SELECT count(DISTINCT device) FILTER (WHERE (kind = 'tab' AND name = 'feedback') OR (kind = 'feedback' AND name IN ('review reminder shown', 'pulse shown')))::int AS opened,
+                    count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name IN ('sent', 'survey', 'pulse'))::int AS sent, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'sent')::int AS quick,
+                    count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'pulse')::int AS pulse, count(DISTINCT device) FILTER (WHERE kind = 'feedback' AND name = 'survey')::int AS survey FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000)`, w),
         q(`SELECT name, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'city' AND name <> '' GROUP BY name ORDER BY n DESC, name LIMIT 12`, w),
         // which places guests opened in Google Maps: the place, and the port it belongs to
         q(`SELECT name, ref AS port, count(*)::int AS n, count(DISTINCT device)::int AS devices FROM events WHERE sid = $1 AND at >= to_timestamp($2::float8 / 1000) AND kind = 'map' AND name <> '' GROUP BY name, ref ORDER BY n DESC, name LIMIT 12`, w)]);

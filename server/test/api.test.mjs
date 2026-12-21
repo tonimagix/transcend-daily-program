@@ -699,6 +699,57 @@ test("the mid-cruise question: its own kind of answer, its own numbers, low answ
   const next = await exec("POST", "reports", { sid, kind: "feedback" }); assert.equal(next.status, 201); assert.notEqual(next.body.report.dataHash, made.body.report.dataHash);
 });
 
+test("fraud protection: crew phones, too many surveys, discard, approve, ban", async () => {
+  const { q } = await import("../db.mjs");
+  const w = (await boss("GET", "workspace")).body, sid = w.live || w.near; assert.ok(sid);
+  assert.equal((await guest("GET", "fraud")).status, 401);
+  const rowsOf = async cid => (await boss("GET", "feedback?sid=" + sid)).body.feedback.filter(f => f.set === cid).length;
+  const cases = async () => (await boss("GET", "fraud")).body.cases;
+  const survey = (dev, cid, extra = {}) => guest("POST", "feedback", { sid, kind: "survey", rating: 5, answers: { Cleanliness: 5 }, cid, dev, fp: { ua: "TestPhone", scr: "390x844@3", junk: "x" }, page: "feedback", ...extra });
+  // a guest phone, one survey: nothing is flagged
+  assert.equal((await survey("guest-phone-0001", "fraud-a-0001")).status, 201);
+  assert.equal((await cases()).filter(c => c.device === "guest-phone-0001").length, 0);
+  assert.equal(await rowsOf("fraud-a-0001"), 2);
+  // the same phone, a second survey for the same cruise: a case, and it still counts until someone decides
+  assert.equal((await survey("guest-phone-0001", "fraud-a-0002")).status, 201);
+  let c = (await cases()).find(x => x.ref === "fraud-a-0002");
+  assert.deepEqual([c.status, c.reasons, c.kind, c.page, c.sent, c.fp], ["open", ["twice"], "survey", "feedback", 2, { ua: "TestPhone", scr: "390x844@3" }]);
+  assert.equal((await boss("GET", "workspace")).body.openFraud, 1);
+  assert.equal(await rowsOf("fraud-a-0002"), 2);
+  // discard: out of every number, nothing deleted. approve: back in.
+  assert.equal((await boss("POST", "fraud", { id: c.id, act: "discard" })).status, 200);
+  assert.equal(await rowsOf("fraud-a-0002"), 0);
+  assert.equal((await q(`SELECT count(*)::int AS n FROM feedback_held WHERE grp = 'fraud-a-0002'`))[0].n, 2);
+  assert.equal((await cases()).find(x => x.ref === "fraud-a-0002").status, "discarded");
+  assert.equal((await boss("POST", "fraud", { id: c.id, act: "approve" })).status, 200);
+  assert.equal(await rowsOf("fraud-a-0002"), 2);
+  assert.equal((await q(`SELECT count(*)::int AS n FROM feedback_held`))[0].n, 0);
+  // a phone on which the crew code was used sends a guest rating: flagged as crew
+  const crewIn = await api(new Request("https://app.test/api/guest", { method: "POST", headers: { "content-type": "application/json", "x-tc": "1", "x-dev": "crew-phone-0001" }, body: JSON.stringify({ name: "crew", room: "400" }) }), { ip: "10.0.0.1" });
+  assert.ok((await crewIn.json()).crew);
+  assert.equal((await guest("POST", "feedback", { sid, rating: 5, cid: "fraud-c-0001", dev: "crew-phone-0001" })).status, 201);
+  c = (await cases()).find(x => x.ref === "fraud-c-0001");
+  assert.deepEqual([c.status, c.reasons, c.crewHow, !!c.crewAt], ["open", ["crew"], "crew code", true]);
+  // ban: the phone gets the same thank you, and what it sends stays out of the numbers until someone approves it
+  assert.equal((await boss("POST", "fraud", { id: c.id, act: "ban" })).status, 200);
+  assert.equal((await guest("POST", "feedback", { sid, rating: 5, cid: "fraud-c-0002", dev: "crew-phone-0001" })).status, 201);
+  c = (await cases()).find(x => x.ref === "fraud-c-0002");
+  assert.deepEqual([c.status, c.reasons, !!c.bannedAt], ["blocked", ["banned", "crew"], true]);
+  assert.equal((await q(`SELECT count(*)::int AS n FROM feedback WHERE cid = 'fraud-c-0002'`))[0].n, 0);
+  assert.equal((await q(`SELECT count(*)::int AS n FROM feedback_held WHERE cid = 'fraud-c-0002'`))[0].n, 1);
+  assert.equal((await boss("POST", "fraud", { id: c.id, act: "unban" })).status, 200);
+  assert.equal((await guest("POST", "feedback", { sid, rating: 4, cid: "fraud-c-0003", dev: "crew-phone-0001" })).status, 201);
+  assert.equal((await cases()).find(x => x.ref === "fraud-c-0003").status, "open");
+  // more than two surveys from one phone within 30 days
+  await q(`INSERT INTO feedback (sid, kind, rating, topic, grp, cid, device, created_at) VALUES ('2026-11-20-old', 'rating', 5, 'The whole cruise', 'old-survey-1', 'old-survey-1', 'busy-phone-0001', now() - interval '12 days'), ('2026-11-27-old', 'rating', 5, 'The whole cruise', 'old-survey-2', 'old-survey-2', 'busy-phone-0001', now() - interval '6 days')`);
+  assert.equal((await survey("busy-phone-0001", "fraud-b-0001")).status, 201);
+  assert.deepEqual((await cases()).find(x => x.ref === "fraud-b-0001").reasons, ["often"]);
+  await q(`DELETE FROM feedback WHERE grp IN ('old-survey-1', 'old-survey-2')`);
+  // an old app that names no phone still works, and nothing is flagged
+  assert.equal((await guest("POST", "feedback", { sid, rating: 5, cid: "fraud-n-0001" })).status, 201);
+  assert.equal((await cases()).filter(x => x.ref === "fraud-n-0001").length, 0);
+  assert.equal((await boss("POST", "fraud", { id: "999999", act: "discard" })).status, 404);
+});
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);
 });

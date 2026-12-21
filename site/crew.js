@@ -19,13 +19,13 @@ const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M
 /* Three access levels. In this prototype the PIN picks the level; the live version reads it from the person's login. */
 const ROLES = {
   ship:       {label:"Ship team",  sections:["program","guests","feedback","share"],                   edit:true},
-  management: {label:"Management", sections:["program","guests","feedback","settings","team","share"], edit:true},
-  executive:  {label:"Executive",  sections:["feedback","insights"],                  edit:false},
-  admin:      {label:"Admin",      sections:["program","guests","feedback","insights","settings","team","share"], edit:true}
+  management: {label:"Management", sections:["program","guests","feedback","fraud","settings","team","share"], edit:true},
+  executive:  {label:"Executive",  sections:["feedback","insights","fraud"],          edit:false},
+  admin:      {label:"Admin",      sections:["program","guests","feedback","insights","fraud","settings","team","share"], edit:true}
 };
 /* The ship team calls its ratings page Feedback. Everyone else calls the same page KPI. */
 const FB = role => (role || TC.role) === "ship" ? "Feedback" : "KPI";
-const TABS = {program:"Program", guests:"Guests", get feedback(){ return FB(); }, settings:"Cruises", team:"Team", share:"Share", insights:"Insights"};
+const TABS = {program:"Program", guests:"Guests", get feedback(){ return FB(); }, settings:"Cruises", team:"Team", share:"Share", insights:"Insights", fraud:"FraudProt"};
 const me = () => { if (!ROLES[TC.role]){ try { if (!sessionStorage.getItem("tc-role-reload")){ sessionStorage.setItem("tc-role-reload", "1"); location.reload(); } } catch(e){} return ROLES.executive; } return ROLES[TC.role]; };
 
 let draft = null, section = "program", dsel = 0, mounted = false, aiOpen = false;
@@ -111,9 +111,9 @@ function renderHead(){
   $("#cwDiscard").hidden = $("#cwPublish").hidden = $("#aiAttach").hidden = !ed;
   $("#cwDiscard").disabled = !d; $("#cwPublish").disabled = !d;
   $("#aiText").placeholder = ed ? (LIVE() ? innerWidth < 560 ? "Ask anything" : "Ask for any change, on any day, or attach a file" : "Ask the assistant, or drop a file to build the program") : "Ask about guest feedback";
-  const nav = $("#cwNav"), n = TC.feedback.length; nav.style.setProperty("--n", r.sections.length); nav.style.setProperty("--i", r.sections.indexOf(section));
+  const nav = $("#cwNav"), n = TC.feedback.length; const tabsOf = r.sections.filter(k => k !== "fraud"); nav.style.setProperty("--n", tabsOf.length); nav.style.setProperty("--i", tabsOf.indexOf(section === "fraud" ? "feedback" : section));      /* FraudProt has no tab of its own: it is opened from the KPI page and shows as part of it */
   { const cb = $("#cwCruise"); TC.morph(cb, cruiseBar()); cb.hidden = !LIVE() || !S.cur; }
-  TC.morph(nav, r.sections.map(k => `<button data-c="nav" data-s="${k}" ${k===section?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && (LIVE() ? S.open : n) ? " (" + (LIVE() ? S.open : n) + ")" : ""}</button>`).join("") + `<i class="ind"></i>`);
+  TC.morph(nav, tabsOf.map(k => `<button data-c="nav" data-s="${k}" ${k===section || (k==="feedback" && section==="fraud")?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && (LIVE() ? S.open : n) ? " (" + (LIVE() ? S.open : n) + ")" : ""}</button>`).join("") + `<i class="ind"></i>`);
 }
 /* A cruise nobody has published yet reads in the lists the way its draft reads right now. A published cruise keeps what guests see. */
 function mirror(){
@@ -134,7 +134,7 @@ function cruiseBar(){
 /* The page under the tabs. Staying on a section, a redraw touches only what changed: nothing blinks, the cursor
    stays put. Moving to another section, the old page dissolves into the new one, and the new one opens at its top. */
 let shownSec = null, mainJob = null;
-const mainHTML = () => section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : section === "guests" ? guestsHTML() : settingsHTML();
+const mainHTML = () => section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : section === "guests" ? guestsHTML() : section === "fraud" ? fraudHTML() : settingsHTML();
 function renderMain(focus, top){
   if (dsel >= draft.days.length) dsel = draft.days.length - 1;
   const main = $("#cwMain"), after = () => { if (top) scrollTo(0,0); if (focus){ const el = root.querySelector(focus); if (el) el.focus(); } };
@@ -570,7 +570,7 @@ function kpiHTML(){
   const fu = f => `<div class="q" data-id="${esc(f.id||"")}">${head(f)}${f.handledAt ? `<small class="ok">Handled by ${esc(f.handledBy || "the team")}, ${esc(dayClock(f.handledAt))}${f.handledNote ? ". " + esc(f.handledNote) : ""}${canHandle ? ` <button class="cw-link" data-c="fbreopen">Reopen</button>` : ""}</small>` : canHandle ? `<button class="cw-link" data-c="fbdone">Mark as handled</button>` : ""}</div>`;
   const latest = data.all.filter(f => f.kind !== "recommend" && inDay(f) && f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this cruise" : "day " + fbDay;
   const sail = LIVE() && !isDemo && S.sailings && S.sailings.length ? S.sailings : null;
-  const top = `<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
+  const top = `${frLink()}<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
       <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
         <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
   if (LIVE() && me().edit) loadGuests();
@@ -1033,7 +1033,7 @@ async function loadWorkspace(first, force, want){
   TC.store.user = r.user; TC.role = r.user.role;
   if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
   try { if (r.word) localStorage.setItem("tc-word", r.word); else localStorage.removeItem("tc-word"); } catch(e){}      /* this device opens the guest app without a guest sign in */
-  Object.assign(S, {gate:!!r.gate, cur:r.cruise || "", live:r.live || "", near:r.near || r.live || "", opens:typeof r.opens === "string" ? r.opens : "", cruises:Array.isArray(r.cruises) ? r.cruises : [], base:r.program || null, ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, now:typeof r.now === "string" ? r.now : "", loadedAt:Date.now()});
+  Object.assign(S, {gate:!!r.gate, cur:r.cruise || "", live:r.live || "", near:r.near || r.live || "", opens:typeof r.opens === "string" ? r.opens : "", cruises:Array.isArray(r.cruises) ? r.cruises : [], base:r.program || null, ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, openFraud:r.openFraud || 0, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, now:typeof r.now === "string" ? r.now : "", loadedAt:Date.now()});
   try { sessionStorage.setItem("tc-cruise", S.cur); } catch(e){}
   /* The guest side of this device follows the same rule as every phone: if the open cruise is the one guests see, its newest version is handed over. */
   if (r.program && r.ver > 0 && r.cruise === r.live) TC.offer(r.program, r.cruise, r.ver);
@@ -1222,7 +1222,7 @@ setInterval(async () => {
     if (same && !(p.low > 0) && !(p.n > 0 && Date.now() - S.loadedAt > 15 * 60000)) return;
     const before = draft ? canon(draft) : "", was = S.cur; await loadWorkspace(false); renderHead();
     if (S.cur !== was){ toast("The cruise you had open is no longer on the list."); if (!me().sections.includes(section)) section = me().sections[0]; renderMain(null, true); return; }
-    if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); if (section === "settings") renderMain(); }
+    if (draft && canon(draft) !== before && section !== "feedback") renderMain(); if (section === "feedback") loadFeedback(); if (section === "insights") loadInsights(); if (section === "fraud") loadFraud(); if (section === "settings") renderMain(); }
   catch(e){ if (e.status === 401) signedOut(); }
 }, 45000);
 
@@ -1310,6 +1310,7 @@ function alerts(){
   if (ed && dirty()) out.push({t:"There are changes guests cannot see yet.", sub:(S.draftBy ? `Last change by ${S.draftBy}, ${dayClock(S.draftAt)}. ` : "") + "Publish when the draft is right.", c:"publish", go:"Review and publish"});
   if (ed) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open " + FB()});
+  if (LIVE() && S.openFraud && me().sections.includes("fraud")) out.push({t:`${S.openFraud} ${S.openFraud === 1 ? "rating needs" : "ratings need"} a fraud check.`, sub:"It came from a crew phone, or from a phone that sent too many surveys. It counts in the numbers until you decide.", c:"nav", s:"fraud", go:"Open FraudProt"});
   return out;
 }
 const ACT = {crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
@@ -1385,6 +1386,51 @@ async function roleGo(b){
 }
 
 
+/* ---------- FraudProt: ratings that may not come from a guest. For management, executives and the admin.
+   Nothing is decided by the app. It shows the facts, the AI gives its view, and a person approves, discards or bans. ---------- */
+const frLink = () => LIVE() && me().sections.includes("fraud") ? `<p class="fr-link ${S.openFraud ? "warn" : ""}"><button class="cw-link" data-c="nav" data-s="fraud">FraudProt</button><span>${S.openFraud ? `${S.openFraud} ${S.openFraud === 1 ? "rating is" : "ratings are"} waiting for a fraud check.` : "Fraud protection is on. Nothing is waiting."}</span></p>` : "";
+const FR_WHY = {
+  crew:["Crew phone sent guest feedback", "A team or crew member signed in on this phone. Guest feedback should never come from it."],
+  twice:["Second survey for the same cruise", "This phone had already sent an end of cruise survey for this cruise."],
+  often:["More than 2 surveys in 30 days", "Guests rarely sail more than two cruises in a month. Two guests sharing one phone can be the reason."],
+  banned:["Banned phone tried again", "This phone was banned by the team. Its feedback stays out of every number unless you approve it."]};
+const FR_KIND = {survey:"End of cruise survey", pulse:"Mid-cruise answer", recommend:"Recommend answer", rating:"Quick rating"};
+const FR_STATE = {open:"Waiting for your decision", approved:"Approved. It counts.", discarded:"Discarded. Out of every number.", blocked:"Blocked. Out of every number."};
+const frWhen = t => t ? new Date(t).toLocaleString("en-US", {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"}) : "never";
+async function loadFraud(){
+  try { S.fraud = await TC.api("GET", "fraud"); S.openFraud = S.fraud.cases.filter(c => c.status === "open").length; renderHead(); }
+  catch(e){ if (e.status === 401) return signedOut(); S.fraud = S.fraud || {cases:[]}; toast(e.message); }
+  if (section === "fraud") renderMain();
+}
+function fraudHTML(){
+  if (!LIVE()) return `<div class="rp"><span class="caps">FraudProt</span><h1>Fraud <em>protection</em></h1><p class="rp-lede">On the live site this page lists ratings that may not come from a guest. The preview has no guests, so there is nothing to check here.</p></div>`;
+  if (!S.fraud){ loadFraud(); return `<div class="rp"><p class="cw-hint">Checking the ratings</p></div>`; }
+  const L = S.fraud.cases, open = L.filter(c => c.status === "open"), out = L.filter(c => c.status === "discarded" || c.status === "blocked"), banned = new Set(L.filter(c => c.bannedAt).map(c => c.device));
+  const row = (k, v) => `<div><dt class="caps">${k}</dt><dd>${v}</dd></div>`;
+  const card = c => { const fp = c.fp || {}, cr = cruiseOf(c.sid), why = (c.reasons || []).map(r => FR_WHY[r]).filter(Boolean);
+    return `<article class="fr-case ${esc(c.status)}"><header><span class="caps">${FR_STATE[c.status] || ""}${c.by ? " By " + esc(c.by) + ", " + frWhen(c.decidedAt) + "." : ""}</span><span class="caps">${frWhen(c.at)}</span></header>
+      <h3>${why.map(w => esc(w[0])).join(" and ") || "Flagged"}</h3>${why.map(w => `<p class="cw-hint">${esc(w[1])}</p>`).join("")}
+      <p class="fr-ai"><b>AI check</b>${c.ai ? esc(c.ai) : S.fraud.ai ? "The AI has not looked at this one yet. Open this page again in a moment." : "The AI is switched off on this site, so there is no second opinion here."}</p>
+      <dl class="fr-kv">${row("Attempt", `${FR_KIND[c.kind] || esc(c.kind)}, ${c.rating} of ${c.kind === "recommend" ? 10 : 5}`)}${row("Cruise", esc((cr && (cr.title || cr.name)) || c.sid))}${row("On page", esc(c.page || "not known"))}
+        ${row("Phone ID", `<code>${esc(c.device)}</code>`)}${row("Fingerprint", `<code>${esc(c.fph || "none")}</code>`)}${row("Network", `<code>${esc(c.src || "none")}</code>`)}
+        ${row("Browser", esc(fp.ua || "not known"))}${row("Screen", esc(fp.scr || "not known"))}${row("Language and time zone", esc([fp.lang, fp.tz].filter(Boolean).join(", ") || "not known"))}
+        ${row("Phone first seen", frWhen(c.firstSeen))}${row("Crew sign in on this phone", c.crewAt ? frWhen(c.crewAt) + (c.crewHow ? ", " + esc(c.crewHow) : "") : "never")}
+        ${row("Feedback from this phone", `${c.sent} sent, on ${c.cruises} ${c.cruises === 1 ? "cruise" : "cruises"}, ${c.cases} flagged`)}${row("Ban", c.bannedAt ? "Banned by " + esc(c.bannedBy) + ", " + frWhen(c.bannedAt) : "Not banned")}</dl>
+      <div class="acts">${c.status !== "approved" ? `<button class="cw-btn" data-c="fraud" data-a="approve" data-id="${esc(c.id)}">Approve</button>` : ""}${c.status === "open" || c.status === "approved" ? `<button class="cw-btn out" data-c="fraud" data-a="discard" data-id="${esc(c.id)}">Discard</button>` : ""}<button class="cw-btn out" data-c="fraud" data-a="${c.bannedAt ? "unban" : "ban"}" data-id="${esc(c.id)}">${c.bannedAt ? "Lift the ban" : "Ban this phone"}</button></div></article>`; };
+  return `<div class="rp fr"><p class="fr-link"><button class="cw-link" data-c="nav" data-s="feedback">Back to ${FB()}</button></p><div class="rp-top"><span class="caps">All cruises</span><span class="caps">No names, no staterooms, no location</span></div>
+    <h1>Fraud <em>protection</em></h1>
+    <p class="rp-lede">${!L.length ? "Nothing has been flagged. Every rating so far looks like it came from a guest." : open.length ? `${open.length} ${open.length === 1 ? "rating is" : "ratings are"} waiting for your decision.` : "Every flagged rating has been decided."}</p>
+    <dl class="facts rp-combined">${row("Waiting", open.length)}${row("Approved", L.filter(c => c.status === "approved").length)}${row("Out of the numbers", out.length)}${row("Banned phones", banned.size)}</dl>
+    <p class="cw-hint">Approve: the rating counts. Discard: it leaves every number and stays in this list, nothing is deleted. Ban: the phone keeps the app and sees the usual thank you, and whatever it sends from then on stays out of the numbers. Discard and Ban ask twice.</p>
+    ${L.map(card).join("")}</div>`;
+}
+async function fraudDo(b){
+  const a = b.dataset.a; if (a === "discard" && !sure(b, "Tap again to discard")) return; if (a === "ban" && !sure(b, "Tap again to ban")) return;
+  b.disabled = true;
+  try { await TC.api("POST", "fraud", {id:b.dataset.id, act:a}); toast({approve:"Approved. It counts.", discard:"Discarded. It is out of every number.", ban:"This phone is banned.", unban:"The ban is lifted."}[a] || "Done."); S.fb = null; S.sailings = null; await loadFraud(); }
+  catch(e){ b.disabled = false; if (e.status === 401) return signedOut(); toast(e.message); }
+}
+
 /* ---------- insights: what guests open and tap. For executives and the admin. ---------- */
 const BAR = (label, v, max, right, tip) => `<div class="bl" title="${esc(tip || "")}"><span>${esc(label)}</span><i><b style="width:${max ? Math.max(0, Math.min(100, v/max*100)).toFixed(1) : 0}%"></b></i><em>${right}</em></div>`;
 const ITIPS = {
@@ -1407,7 +1453,7 @@ function demoInsights(){
     cities:days.slice(0, 6).map((d, i) => ({name:d.port, n:[48, 39, 35, 27, 19, 12][i], devices:[31, 27, 24, 20, 15, 10][i]})),
     maps:days.slice(0, 5).map((d, i) => { const s = ((window.TC_PORTS || {})[TC.portKey(d.port)] || {}).see || []; return s[0] ? {name:s[0][0], port:d.port, n:[29, 22, 17, 11, 8][i], devices:[21, 17, 14, 9, 7][i]} : null; }).filter(Boolean),
     hours:[[7,14],[8,31],[9,22],[10,9],[12,18],[13,12],[16,26],[17,44],[18,52],[19,21],[21,33],[22,17]].map(([h, c]) => ({h, n:c})),
-    install:{shown:44, tap:33, accepted:21, later:9}, forms:{phone:43, laptop:4}, feedback:{opened:27, sent:19}};
+    install:{shown:44, tap:33, accepted:21, later:9}, forms:{phone:43, laptop:4}, feedback:{opened:27, sent:19, quick:11, pulse:14, survey:9}};
 }
 function insightsHTML(){
   if (!LIVE()) return `<div class="rp"><span class="caps">Insights</span><h1>Guest <em>insights</em></h1><p class="rp-lede">On the live site this page shows what guests open and tap. The preview has no guests, so there is nothing to count here.</p></div>`;
@@ -1437,7 +1483,7 @@ function insightsHTML(){
       <section><h2 class="h2">When they <em>look</em></h2><div class="hrs" role="img" aria-label="Activity by hour of the day. Busiest hour ${hl(peak)}">${hr.map((v, h) => `<i title="${hl(h)}: ${v}" style="height:${(v / mx(hr) * 100).toFixed(1)}%" class="${h === peak && v ? "pk" : ""}"></i>`).join("")}</div><div class="hrs-x"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></section>
       <section><h2 class="h2">Days guests <em>check</em></h2>${d.viewed.length ? d.viewed.slice(0, 8).map(x => BAR(`Day ${x.ref}${days[x.ref - 1] ? ", " + days[x.ref - 1].port : ""}`, x.n, d.viewed[0].n, `${x.n}`, `Day ${x.ref} was opened ${x.n} times`)).join("") : `<p class="cw-hint">Guests have only looked at the day they opened on.</p>`}</section>
       <section><h2 class="h2">Install <em>pop-up</em></h2>${fun.map(([l, v]) => BAR(l, v, mx(fun.map(f => f[1])), `${v}<small>dev.</small>`, `${l}: ${v} devices`)).join("")}</section>
-      <section><h2 class="h2">Feedback <em>path</em></h2>${BAR("Opened the feedback page", fbk.opened, mx([fbk.opened, fbk.sent]), `${fbk.opened}<small>dev.</small>`, "")}${BAR("Sent a rating", fbk.sent, mx([fbk.opened, fbk.sent]), `${fbk.sent}<small>dev.</small>`, "")}</section>
+      <section><h2 class="h2">Feedback <em>path</em></h2>${[["Saw a feedback page or question", fbk.opened], ["Sent a quick rating", fbk.quick ?? fbk.sent], ["Answered the mid-cruise question", fbk.pulse || 0], ["Sent the end of cruise survey", fbk.survey || 0]].map(([l, v], _i, all) => BAR(l, v, mx(all.map(x => x[1])), `${v}<small>dev.</small>`, "")).join("")}<p class="cw-hint">Counted in phones, not in answers. Team phones and phones that ask not to be counted are left out, so this can be lower than the KPI page.</p></section>
       <section><h2 class="h2">Phones and <em>laptops</em></h2>${BAR("Phone", d.forms.phone || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.phone || 0}`, "")}${BAR("Laptop", d.forms.laptop || 0, mx([d.forms.phone || 0, d.forms.laptop || 0]), `${d.forms.laptop || 0}`, "")}${BAR("Switched to larger text", t.larger || 0, Math.max(1, t.devices), `${t.larger || 0}`, "Devices where the guest chose larger text")}</section></div>${isDemo ? "" : reportsHTML("insights")}</div>`;
 }
 /* ---------- share: the code and the link guests use to open the app ---------- */
@@ -1468,6 +1514,7 @@ const blankDay = () => ({port:"", country:"", img:"", arrive:"", aboard:"", depa
 function onClick(ev){
   const b = ev.target.closest("[data-c]"); if (!b) return; const c = b.dataset.c;
   if (b.dataset.close && c !== "publish" && c !== "goto") TC.closeSheet();
+  if (c === "fraud") return fraudDo(b);
   if (c === "nav"){ if (section === b.dataset.s) return; section = b.dataset.s; renderHead(); renderMain(null, true); }
   else if (c === "exit") TC.exit(true);
   else if (c === "dsel"){ dsel = +b.dataset.i; renderMain(); }
