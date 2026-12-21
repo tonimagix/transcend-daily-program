@@ -243,8 +243,8 @@ with sync_playwright() as p:
     ok("cruise by cruise: a Mid-cruise column with the average answer", cmp_ and "Mid-cruise" in cmp_["heads"] and cmp_["heads"].index("Mid-cruise") == cmp_["heads"].index("Satisfied") + 1 and cmp_["mid"].strip() == one(avg), cmp_)
     ok("the KPIs page is not wider than the screen", ap.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0)
     with ap.expect_download() as dl: ap.click("[data-c=fbcsv]")
-    csv = open(dl.value.path(), encoding="utf-8-sig").read()
-    ok("the spreadsheet names the answers for what they are", csv.count("Enjoying the cruise 1 to 5") == n and csv.count("Stars 1 to 5") == 3 and "Mid-cruise question" in csv, csv[:300])
+    xs = [[c.value for c in r] for r in __import__("openpyxl").load_workbook(__import__("shutil").copy(dl.value.path(), __import__("tempfile").gettempdir() + "/tc-fb-pulse.xlsx")).active.iter_rows(min_row=7)]
+    ok("the spreadsheet names the answers for what they are", sum(r[2] == "Enjoying the cruise, 1 to 5" for r in xs) == n and sum(r[2] == "Stars, 1 to 5" for r in xs) == 3 and any(r[4] == "Mid-cruise question" for r in xs), xs[:3])
     made = ap.request.post(B + "/api/reports", headers=H, data=json.dumps({"sid": MAGIC, "kind": "feedback"}))
     ok("the official report is made with the answers in it", made.status == 201 and made.json()["report"]["bytes"] > 20000, made.status)
     ap.set_viewport_size({"width": 390, "height": 844}); ap.wait_for_timeout(700)

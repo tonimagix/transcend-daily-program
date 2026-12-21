@@ -749,6 +749,29 @@ test("fraud protection: crew phones, too many surveys, discard, approve, ban", a
   assert.equal((await guest("POST", "feedback", { sid, rating: 5, cid: "fraud-n-0001" })).status, 201);
   assert.equal((await cases()).filter(x => x.ref === "fraud-n-0001").length, 0);
   assert.equal((await boss("POST", "fraud", { id: "999999", act: "discard" })).status, 404);
+  // the ship team: sees the cases without the phone details, cannot decide, can say "this is a real guest", and the admin sees that
+  const made = await boss("POST", "users", { name: "Deck Hand", email: "deck@ship.co", role: "ship" }), deck = browser(); assert.equal(made.status, 201);
+  assert.equal((await deck("POST", "login", { email: "deck@ship.co", password: made.body.code })).status, 200);
+  assert.equal((await deck("POST", "password", { current: made.body.code, next: "deck-hand-password-1" })).status, 200);
+  const forShip = (await deck("GET", "fraud")).body.cases, mine = forShip.find(x => x.reasons.includes("twice"));
+  assert.ok(forShip.length >= 3);
+  assert.deepEqual(Object.keys(mine).sort(), ["at", "id", "kind", "rating", "realAt", "realBy", "reasons", "sid", "status"]);
+  for (const act of ["approve", "discard", "ban", "unban"]) assert.equal((await deck("POST", "fraud", { id: mine.id, act })).status, 403, act);
+  assert.equal((await deck("POST", "fraud", { id: mine.id, act: "real" })).status, 200);
+  const seen = (await cases()).find(x => x.id === mine.id);
+  assert.ok(seen.realBy && seen.realAt); assert.equal(seen.status, mine.status);
+});
+test("a list is downloaded as an Excel file in the Transcend look", async () => {
+  assert.equal((await guest("POST", "sheet", { title: "Guest feedback", columns: [{ name: "Day" }], rows: [] })).status, 401);
+  assert.equal((await boss("POST", "sheet", { title: "Guest feedback", columns: [], rows: [] })).status, 400);
+  const r = await boss("POST", "sheet", { title: "Guest feedback", sub: "Test sailing", columns: [{ name: "Day", width: 7, num: true }, { name: "Comment", width: 60, wrap: true }], rows: [[1, "=1+1"], [2, "Lovely"]] }, { file: true });
+  assert.equal(r.status, 200); assert.match(r.headers.get("content-type"), /spreadsheetml/);
+  assert.deepEqual([...r.bytes.slice(0, 2)], [0x50, 0x4b]);                     // a real Excel file is a zip
+  const ExcelJS = (await import("exceljs")).default, wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(r.bytes)); const ws = wb.worksheets[0];
+  assert.equal(ws.getCell("A3").value, "Guest feedback"); assert.equal(ws.getCell("A3").font.name, "Georgia");
+  assert.deepEqual([ws.getCell("A6").value, ws.getCell("B6").value, ws.getCell("A7").value, ws.getCell("B7").value], ["Day", "Comment", 1, "=1+1"]);      // a comment that looks like a formula stays text
+  assert.ok(!ws.getCell("A6").font.bold && ws.getCell("A6").font.name === "Calibri");
+  assert.equal(ws.views[0].ySplit, 6); assert.ok(ws.autoFilter);
 });
 test("sign out ends the session", async () => {
   assert.equal((await exec("POST", "logout")).status, 200); assert.equal((await exec("GET", "me")).status, 401);

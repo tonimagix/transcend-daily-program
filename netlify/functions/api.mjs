@@ -629,7 +629,7 @@ export default async (req, context) => {
     if (path === "workspace" && m === "GET") {
       const C = await cruises(), b = builtin(), bsid = builtinSid();
       await crewDevice("team sign in");
-      const openFraud = can("management", "executive", "admin") ? (await one(`SELECT count(*)::int AS n FROM fraud_cases WHERE status = 'open'`)).n : 0;
+      const openFraud = can("ship", "management", "executive", "admin") ? (await one(`SELECT count(*)::int AS n FROM fraud_cases WHERE status = 'open'`)).n : 0;
       // The shelf is checked against the database on every load, and put right if a publish could not reach it.
       try { const fresh = { list: C.rows.map(r => entry(r.sid, r.ver, r.program)) }, have = await bx.get("plan", { type: "json" }); if (!have || JSON.stringify(have.list) !== JSON.stringify(fresh.list)) await bx.setJSON("plan", fresh); } catch (e) { console.error("shelf check", e && e.message); }
       // Which cruise this person is working on: the one they ask for, or the one guests see now.
@@ -862,13 +862,38 @@ export default async (req, context) => {
     };
     if (path === "sailings" && m === "GET") { const C = await cruises(); return json({ sailings: await numbers(C, can("executive", "admin")), live: C.live, near: C.near }); }
 
-    /* ---------- fraud protection: the cases, and what the team decides ---------- */
+    /* ---------- a list the team downloads as a spreadsheet in the Transcend look (server/sheet.mjs) ---------- */
+    if (path === "sheet" && m === "POST") {
+      const b = await body(req, 4000000), cols = (Array.isArray(b.columns) ? b.columns : []).slice(0, 30).map(c => ({ name: str(c && c.name, 60), width: Math.min(90, Math.max(6, Number(c && c.width) || 14)), wrap: !!(c && c.wrap), num: !!(c && c.num) }));
+      if (!cols.length || !str(b.title, 80)) return fail(400, "That list cannot be made into a spreadsheet.");
+      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 6000).map(r => (Array.isArray(r) ? r : []).slice(0, cols.length).map(v => (typeof v === "number" && Number.isFinite(v) ? v : String(v ?? "").replace(/[\r\n\t]+/g, " ").slice(0, 5000))));
+      const { sheetFile } = await import("../../server/sheet.mjs");      // loaded only when someone downloads a spreadsheet
+      const file = await sheetFile({ title: str(b.title, 80), sub: str(b.sub, 300), columns: cols, rows });
+      await log(me.name, "sheet", str(b.title, 80));
+      return new Response(file, { status: 200, headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "cache-control": "no-store" } });
+    }
+
+    /* ---------- fraud protection: the cases, and what the team decides ----------
+       The ship team sees the cases without the phone details and can do one thing: say that a rating came from a real guest.
+       That is a note for the office. It changes no number. Approve, discard and ban stay with management, executives and the admin. */
     if (path === "fraud") {
-      if (!can("management", "executive", "admin")) return fail(403, "Only management, executives and the admin can see this.");
+      const office = can("management", "executive", "admin");
       const ms = v => (v ? new Date(v).getTime() : null);
+      if (m === "GET" && !office) {
+        const rows = await q(`SELECT id, sid, kind, rating, reasons, status, created_at AS at, real_by AS "realBy", real_at AS "realAt" FROM fraud_cases ORDER BY (status = 'open') DESC, id DESC LIMIT 200`);
+        return json({ ai: false, cases: rows.map(r => ({ ...r, id: String(r.id), at: ms(r.at), realAt: ms(r.realAt) })) });
+      }
+      if (m === "POST" && !office) {
+        const b = await body(req), c = await one(`SELECT id, kind, device FROM fraud_cases WHERE id = $1`, [/^\d{1,15}$/.test(String(b.id)) ? String(b.id) : "0"]);
+        if (str(b.act, 12) !== "real") return fail(403, "Only management, executives and the admin can decide this.");
+        if (!c) return fail(404, "That case is not there any more.");
+        await q(`UPDATE fraud_cases SET real_by = $2, real_at = now() WHERE id = $1`, [c.id, me.name]);
+        await log(me.name, "fraud", `says real guest: ${c.kind} from phone ${c.device.slice(0, 8)}`); await bump(bx);
+        return json({ ok: true });
+      }
       if (m === "GET") {
         await moveRatings(bx);
-        const rows = await q(`SELECT c.id, c.ref, c.sid, c.device, c.kind, c.rating, c.reasons, c.page, c.src, c.status, c.ai, c.decided_by AS "by", c.decided_at AS "decidedAt", c.created_at AS at,
+        const rows = await q(`SELECT c.id, c.ref, c.sid, c.device, c.kind, c.rating, c.reasons, c.page, c.src, c.status, c.ai, c.decided_by AS "by", c.decided_at AS "decidedAt", c.created_at AS at, c.real_by AS "realBy", c.real_at AS "realAt",
             d.fph, d.fp, d.first_seen AS "firstSeen", d.last_seen AS "lastSeen", d.crew_at AS "crewAt", d.crew_how AS "crewHow", d.banned_at AS "bannedAt", d.banned_by AS "bannedBy",
             (SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), cid)) FROM (SELECT grp, cid FROM feedback WHERE device = c.device UNION ALL SELECT grp, cid FROM feedback_held WHERE device = c.device) t)::int AS sent,
             (SELECT count(DISTINCT sid) FROM (SELECT sid FROM feedback WHERE device = c.device UNION ALL SELECT sid FROM feedback_held WHERE device = c.device) t)::int AS cruises,
@@ -876,7 +901,7 @@ export default async (req, context) => {
           FROM fraud_cases c LEFT JOIN devices d ON d.id = c.device ORDER BY (c.status = 'open') DESC, c.id DESC LIMIT 200`);
         // The AI is asked once per case, a few cases per visit, and its answer is kept. So it costs almost nothing.
         if (aiOn()) for (const r of rows.filter(r => !r.ai).slice(0, 3)) { const v = await verdict(r); if (v) { r.ai = v; await q(`UPDATE fraud_cases SET ai = $2 WHERE id = $1`, [r.id, v]); } }
-        return json({ ai: aiOn(), cases: rows.map(r => ({ ...r, id: String(r.id), fp: r.fp || {}, at: ms(r.at), decidedAt: ms(r.decidedAt), firstSeen: ms(r.firstSeen), lastSeen: ms(r.lastSeen), crewAt: ms(r.crewAt), bannedAt: ms(r.bannedAt) })) });
+        return json({ ai: aiOn(), cases: rows.map(r => ({ ...r, id: String(r.id), fp: r.fp || {}, at: ms(r.at), decidedAt: ms(r.decidedAt), realAt: ms(r.realAt), firstSeen: ms(r.firstSeen), lastSeen: ms(r.lastSeen), crewAt: ms(r.crewAt), bannedAt: ms(r.bannedAt) })) });
       }
       if (m === "POST") {
         const b = await body(req), act = str(b.act, 12), c = await one(`SELECT id, ref, device, kind FROM fraud_cases WHERE id = $1`, [/^\d{1,15}$/.test(String(b.id)) ? String(b.id) : "0"]);

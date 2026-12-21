@@ -111,7 +111,7 @@ async def main():
         await e.click("[data-c=nav][data-s=feedback]"); await e.wait_for_timeout(900)
         await e.hover(".tip >> nth=2"); await e.wait_for_timeout(400); await e.screenshot(path=S+"e_kpi.png", full_page=True)
         async with e.expect_download() as dl: await e.click("[data-c=fbcsv]")
-        f = await dl.value; await f.save_as(SHOTS + "fb.csv"); csv = open(SHOTS + "fb.csv",encoding="utf-8-sig").read(); ok("executive: spreadsheet download", csv.count("\n")==4 and "Recommend 0 to 10" in csv, csv[:200])
+        f = await dl.value; await f.save_as(SHOTS + "fb.xlsx"); xs = [[c.value for c in r] for r in __import__("openpyxl").load_workbook(SHOTS + "fb.xlsx").active.iter_rows(min_row=6)]; ok("executive: spreadsheet download, a real Excel file", f.suggested_filename.endswith(".xlsx") and len(xs)==5 and xs[0][0]=="Day" and any(r[2]=="Recommend, 0 to 10" for r in xs), xs[:2])
         await e.click("#cwAcct"); await e.wait_for_timeout(600); ok("account: shows email and level", "kim@transcend.test" in await e.inner_text("#dlg") and "Executive access" in await e.inner_text("#dlg")); await e.screenshot(path=S+"e_account.png")
         await e.click("[data-c=signout]"); await e.wait_for_timeout(1500); ok("sign out: back in the guest app", await e.locator("body.crewmode").count()==0); ok("sign out: session is gone", (await e.evaluate("fetch('/api/me',{headers:{'x-tc':'1'}}).then(r=>r.status)"))==401)
         # ---------- management: alerts after activity, remove access
