@@ -305,6 +305,8 @@ html[data-crew] #askBtn{display:none}
 .sv-back .chev{transform:scaleX(-1);color:var(--navy);width:8px;height:14px}
 .sv-bar{height:3px;background:var(--line);margin-top:-14px}
 .sv-bar i{display:block;height:100%;background:var(--navy);transition:width .5s var(--spring)}
+.sv-cheer{font-family:var(--display);font-style:italic;font-size:17px;line-height:1.4;color:var(--taupe-ink);margin:-10px 0 -6px;min-height:24px}
+html.svlock .tabs,html.svlock #askBtn{display:none}
 .sv-q h1{font-size:clamp(33px,9.200vw,42px);line-height:1.12;margin-top:14px;outline:none}
 .sv-q .hint{font-size:17px;margin-top:12px}
 .wizard .stars{margin-top:0}
@@ -1300,6 +1302,8 @@ const ASK = [
   {t:"reco", q:"How likely are you to <em>recommend</em> Transcend to a friend?", h:""},
   {t:"text", q:"Is there anything you would like to <em>share?</em>", h:"A moment you loved, or something we could do better. This is optional."},
   {t:"who", q:"Would you like to include your <em>name?</em>", h:"With your name, our team can thank you personally or follow up. If you prefer, your review remains anonymous."}];
+/* A word of thanks on the way, one for each question. */
+const CHEER = ["Your journey is coming to an end. Ten short questions, about two minutes.", "Thank you. That is a great start.", "Thank you for taking the time.", "You are doing great.", "Almost halfway.", "You are halfway there.", "Only a few questions to go.", "Almost done.", "One more after this.", "Last question. Thank you for your time."];
 const freshSurvey = () => ({step:0, a:{}, notes:{}, reco:null, text:"", named:null, name:"", room:""});
 let sv = freshSurvey(), svFor = "", svMove = null;
 const svPass = () => !!pass && pass.sid === (lateOn && mine ? mine.sid : sidOf(program));
@@ -1311,7 +1315,7 @@ const surveyOpen = () => inEnd() && !hasReviewed();
 const svStarted = () => { if (svFor !== svKey()) svLoad(); return svTouched(); };
 function svStepHTML(){
   const i = sv.step, s = ASK[i], v = s.k ? sv.a[s.k] || 0 : 0, last = i === ASK.length - 1;
-  const top = `<div class="sv-top"><button class="caps sv-back" data-act="svback" ${i ? "" : "hidden"}>${CHEV}<span>Back</span></button><span class="caps">Question ${i + 1} of ${ASK.length}</span></div><div class="sv-bar" aria-hidden="true"><i style="width:${((i + 1) / ASK.length * 100).toFixed(0)}%"></i></div>`;
+  const top = `<div class="sv-top"><button class="caps sv-back" data-act="svback" ${i ? "" : "hidden"}>${CHEV}<span>Back</span></button><span class="caps">Question ${i + 1} of ${ASK.length}</span></div><div class="sv-bar" aria-hidden="true"><i style="width:${((i + 1) / ASK.length * 100).toFixed(0)}%"></i></div><p class="sv-cheer">${!i && lateOn ? "Ten short questions, about two minutes." : CHEER[i] || ""}</p>`;
   let body = "", next = "Next", quiet = false;
   if (s.k){
     body = `<div class="sv-stars">${starRow("srate", s.k)}<div class="ends2"><span>Poor</span><span>Exceptional</span></div><p class="word" id="svWord" aria-live="polite">${WORDS[v]}</p></div>
@@ -1453,6 +1457,7 @@ function chrome(){
   const t = $("#tabs"); if (NAV.includes(tab)) t.style.setProperty("--i", NAV.indexOf(tab)); t.classList.toggle("off", !NAV.includes(tab));
   t.querySelectorAll(".tab").forEach(b => b.dataset.t === tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   for (const k of TABS) P[k].hidden = k !== tab;
+  document.documentElement.classList.toggle("svlock", tab === "feedback" && nudgeDue());
   document.documentElement.toggleAttribute("data-big", big);
   $("#sizeBtn").setAttribute("aria-pressed", big); $("#sizeBtn span").textContent = big ? "Smaller text" : "Larger text";
 }
@@ -1534,6 +1539,7 @@ function refresh(){ if (!built || hush) return; buildProgram(); if (late) morph(
 const pos = {}; let shown = "program";
 function goTab(t, top){
   if (t === tab){ if (top) scrollTo(0,0); return; }
+  if (tab === "feedback" && nudgeDue()) return;      /* the survey stays until it is sent */
   buildLate();
   if (t === "feedback" && (hasReviewed() || svFor !== svKey() || !$("#p-feedback #svBox"))){ P.feedback.innerHTML = feedbackView(); svPaint(); pos.feedback = 0; }
   pos[shown] = scrollY; if (top) pos[t] = 0; tab = t;
@@ -1775,9 +1781,10 @@ async function install(){
 const PULSE_WORDS = ["", "Not at all", "Not really", "It is okay", "Yes", "Very much"];
 const FACE = v => `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="eye" cx="9" cy="10" r="1.1"/><circle class="eye" cx="15" cy="10" r="1.1"/><path d="${["", "M8.2 17c1.9-2.8 5.7-2.8 7.6 0", "M8.6 16.4c1.8-1.5 5-1.5 6.8 0", "M8.5 15.6h7", "M8.6 14.6c1.8 1.6 5 1.6 6.8 0", "M7.9 14c2 3.4 6.2 3.4 8.2 0"][v]}"/></svg>`;
 const pulseDay = p => { const n = p.days.length, d = Number.isInteger(p.pulse) ? p.pulse : (n >= 4 ? Math.ceil(n / 2) : 0); return d >= 1 && d <= n ? d : 0; };
-/* Until which day it keeps asking a phone that has not answered: up to three more days, on a long cruise more than on a short one.
-   It stops before the survey of the last days begins, always has at least the day after, and is never asked on the last day. */
-const pulseEnd = p => { const n = p.days.length, d = pulseDay(p); return Math.min(n - 1 >= d ? Math.max(n - 1, d) : d, Math.max(d + 1, endFrom(p)), d + 3); };
+/* Until which day it keeps asking a phone that has not answered. Most cruises have 7 or 8 days: there it is asked on its day only,
+   24 hours. A cruise of 9 to 11 days: two days. 12 days or more: three days, never longer. It stops before the survey of the
+   last days begins and is never asked on the last day. */
+const pulseEnd = p => { const n = p.days.length, d = pulseDay(p), more = n >= 12 ? 2 : n >= 9 ? 1 : 0; return Math.max(d, Math.min(d + more, endFrom(p), n - 1)); };
 const pulseKey = () => KEY + "-pulse-" + sidOf(program);
 /* What this phone already did with the question. A browser that keeps nothing (private mode) still remembers it until the page is closed. */
 const pulseMem = {};
@@ -1829,7 +1836,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
    cruise. A phone that sends a rating in these days is never asked again. Like the mid-cruise question it closes only
    with its Close button, waits while another sheet is open or the guest is typing, and comes instead of the "get the app"
    bar. Not on team devices, the demo link or the welcome page. TC_REVIEWNUDGE=off on the server switches it off. ---------- */
-const NUDGE_FROM = 0, NUDGE_MAX = 3;      /* from the first look at the app on these days */
 /* The end of the cruise starts two days before the last day (a cruise that ends on the 12th: the 10th and the 11th, and the
    last morning). On a short cruise it starts on the day before the last. From that day the Feedback page asks about the
    cruise as a whole: the survey, with one button above the program until it is sent (surveyOpen). */
@@ -1843,22 +1849,18 @@ const nudgeState = () => { try { const v = JSON.parse(localStorage.getItem(nudge
 const nudgeSet = v => { revMem[nudgeKey()] = v; try { localStorage.setItem(nudgeKey(), JSON.stringify(v)); } catch(e){} };
 let nudgeOn = false;
 const fixedOn = () => pulseOn || nudgeOn;
+/* In the last days the survey opens by itself, a moment after the app does, and stays until it is sent: no Close button, no
+   menu, no way around it. Every question but the overall stars can be skipped, and the answers stay on the phone, so a guest who
+   puts the phone away goes on where they stopped. It waits while a sheet is open or the guest is typing. */
 function nudgeDue(){
   if (AS || closed || !CAN_API || store.api !== true || store.nudge === false || teamDevice() || document.body.classList.contains("crewmode")) return false;
-  const n = program.days.length, t = rawIdx(); if (n < 2) return false;
-  const from = endFrom(program); if (t < from || (t === from && nowM() < NUDGE_FROM)) return false;
-  if (hasReviewed()) return false;
-  const st = nudgeState(); return st.n < NUDGE_MAX && st.d !== t;      /* once a day at most */
+  return inEnd() && !hasReviewed();
 }
 function maybeNudge(){
-  if (nudgeOn || pulseOn || pulseDue() || !built || tab === "feedback" || !nudgeDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
-  const st = nudgeState(), last = rawIdx() === program.days.length - 1;
-  nudgeSet({n:st.n + 1, at:Date.now(), d:rawIdx()}); hideInstall(true); nudgeOn = true; dlg.classList.add("fixed"); track("feedback", "review reminder shown");
-  open("Before you go", `<div><h2 id="dlgTitle">How was your <em>journey?</em></h2><p class="lede">${last ? "Today is your last day with us." : rawIdx() === program.days.length - 2 ? "Tomorrow is your last day with us." : "Your journey is coming to an end."} We would be grateful for a few minutes of your time to hear about your experience, with your name or anonymously.</p></div>
-    <button class="btn" data-act="nudgego">${svStarted() ? "Continue your review" : "Share your experience"}</button><p class="hint">Already shared your thoughts? Thank you, you may close this.</p>`);
-  const h = $("#dlgTitle"); if (h){ h.tabIndex = -1; try { h.focus({preventScroll:true}); } catch(e){} }
+  if (pulseOn || pulseDue() || !built || tab === "feedback" || !nudgeDue() || dlg.open || document.hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
+  const st = nudgeState(); if (st.d !== rawIdx()){ nudgeSet({n:(st.n || 0) + 1, at:Date.now(), d:rawIdx()}); track("feedback", "review reminder shown"); }
+  hideInstall(true); goTab("feedback", true);
 }
-dlg.addEventListener("close", () => { if (!nudgeOn) return; nudgeOn = false; dlg.classList.remove("fixed"); setTimeout(showInstall, 1500); });
 setTimeout(maybeNudge, 3400); setInterval(maybeNudge, 60000);
 crewMark();      /* the footer is on the page by now */
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(maybeNudge, 1700); });

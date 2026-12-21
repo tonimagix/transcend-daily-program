@@ -143,10 +143,10 @@ with sync_playwright() as p:
     pg.mouse.move(x, y); pg.mouse.down(); [pg.mouse.move(x, y + k * 40) for k in range(1, 9)]; pg.mouse.up(); pg.wait_for_timeout(900)
     ok("other sheets: a swipe down still closes them", not pg.evaluate("document.getElementById('dlg').open"))
     c.close()
-    # closed without an answer: once more on the next day, not later than the rule allows
+    # closed without an answer: on a cruise of 8 days the question lives 24 hours, so it does not come back
     closed = "try { localStorage.setItem('%s', '{\"closed\":2,\"day\":%d}'); } catch(e){}"
     c, pg = page(before=closed % (STATE, 4), at="2026-12-08T15:00:00Z"); ok("closed without an answer: not again on the same day", never(pg)); c.close()
-    c, pg = page(before=closed % (STATE, 4), at="2026-12-09T09:05:00Z"); ok("...but once more on the next day", comes(pg)); c.close()
+    c, pg = page(before=closed % (STATE, 4), at="2026-12-09T09:05:00Z"); ok("...and not on the next day either: 24 hours on a cruise of this length", never(pg)); c.close()
     c, pg = page(before=closed % (STATE, 4), at="2026-12-10T09:05:00Z"); ok("...and not any more when the survey of the last days has begun", never(pg)); c.close()
     # a browser that closes it on its own (Android back, twice, without a tap): not again in this visit, but on the next one
     c, pg = page(); comes(pg); pg.wait_for_timeout(600); pg.evaluate("document.getElementById('dlg').close()"); pg.wait_for_timeout(600)
@@ -159,7 +159,7 @@ with sync_playwright() as p:
     ok("a phone that closed it with the first version is asked once more", comes(pg)); c.close()
 
     # ---------- which days ----------
-    for at, day, want in (("2026-12-07T09:05:00Z", 3, False), ("2026-12-09T09:05:00Z", 5, True), ("2026-12-10T09:05:00Z", 6, False), ("2026-12-12T08:05:00Z", 8, False)):
+    for at, day, want in (("2026-12-07T09:05:00Z", 3, False), ("2026-12-09T09:05:00Z", 5, False), ("2026-12-10T09:05:00Z", 6, False), ("2026-12-12T08:05:00Z", 8, False)):
         c, pg = page(at=at); got = comes(pg) if want else not never(pg)
         ok(f"day {day}: " + ("asked, for the phone that was not opened on day 4" if want else "not asked"), got == want and f"day {day} of 8" in pg.inner_text("body").lower(), pg.evaluate(SHEET)[:120])
         c.close()
@@ -225,7 +225,7 @@ with sync_playwright() as p:
     blk = ap.evaluate("(() => { const b = document.querySelector('.rp-pulse'); if (!b) return null; const t = e => e.textContent.replace(/\\s+/g, ' ').trim(); return {facts: [...b.querySelectorAll('dl.facts > div')].map(d => [t(d.querySelector('dt')), t(d.querySelector('dd'))]), bars: [...b.querySelectorAll('.bl')].map(x => [t(x.querySelector('span')), t(x.querySelector('em'))]), text: t(b)}; })()")
     dist = {r: sum(1 for f in R if f["rating"] == r) for r in range(1, 6)}
     ok("KPIs: the question has its own block, with the average, the share of Yes or Very much, and how many answered", blk and blk["facts"] == [["Average answer", f"{one(avg)}of 5"], ["Yes or very much", f"{happy}%"], ["Answers", f"{n}of 53 guests"]], blk and blk["facts"])
-    ok("KPIs: it says what was asked, and on which day", blk and '"Are you enjoying your journey?" Asked on every guest phone on day 4, Würzburg, and until day 5 on phones that have not answered.' in blk["text"], blk and blk["text"][:200])
+    ok("KPIs: it says what was asked, and on which day", blk and '"Are you enjoying your journey?" Asked on every guest phone on day 4, Würzburg.' in blk["text"], blk and blk["text"][:200])
     ok("KPIs: how guests answered, from Very much down to Not at all", blk and blk["bars"] == [[WORDS[r - 1], f"{dist[r]}{half(dist[r] / n * 100)}%"] for r in (5, 4, 3, 2, 1)], blk and blk["bars"])
     star = dict(ap.evaluate("[...document.querySelectorAll('.rp > dl.facts.five > div')].map(d => [d.querySelector('dt').childNodes[0].textContent.trim(), d.querySelector('dd').childNodes[0].textContent.trim()])"))
     ok("KPIs: the star numbers are the star ratings alone (3 ratings, 4.7, 100%)", (star.get("Ratings received"), star.get("Average rating"), star.get("Satisfaction")) == ("3", "4.7", "100%"), star)
@@ -262,7 +262,9 @@ with sync_playwright() as p:
     ok("published: the program carries the day", get("/api/program")["program"].get("pulse") == 5, get("/api/program")["program"].get("pulse"))
     c, pg = page(at="2026-12-08T09:05:00Z"); ok("the day was moved to day 5: day 4 no longer asks", never(pg)); c.close()
     c, pg = page(at="2026-12-09T09:05:00Z"); ok("day 5 asks", comes(pg)); c.close()
-    c, pg = page(at="2026-12-10T09:05:00Z"); ok("and day 6 for the phones that were not opened on day 5", comes(pg)); c.close()
+    c, pg = page(at="2026-12-10T09:05:00Z"); ok("and day 6 does not: one day only", never(pg)); c.close()
+    span = pg0.evaluate("[4, 7, 8, 9, 10, 11, 12, 14, 21].map(n => { const p = {days: Array.from({length: n}, () => ({}))}; return [n, TC.pulseDay(p), TC.pulseEnd(p)]; })") if (pg0 := page(at="2026-12-08T09:05:00Z")[1]) else None
+    ok("how long it is asked: one day up to 8 days, two days from 9, three days from 12, never more", span == [[4, 2, 2], [7, 4, 4], [8, 4, 4], [9, 5, 6], [10, 5, 6], [11, 6, 7], [12, 6, 8], [14, 7, 9], [21, 11, 13]], span); pg0.context.close()
     ap.reload(); ap.wait_for_selector("body.crewmode", timeout=9000); ap.wait_for_timeout(1200); ap.click("#cwNav [data-s=settings]"); ap.wait_for_timeout(1000)
     ok("cruise settings: the chosen day is still chosen after a reload", ap.evaluate("document.getElementById('sfPulse').value") == "5")
     ap.select_option("#sfPulse", "7"); ap.wait_for_timeout(1900); ap.click("#cwPublish"); ap.wait_for_timeout(800); ap.click("[data-c=publishgo]"); ap.wait_for_timeout(1500)

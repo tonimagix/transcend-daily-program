@@ -163,10 +163,10 @@ short line under each port in the itinerary, and on the city page.
 Once per cruise the app asks every guest one thing: "Are you enjoying your journey?" Five faces, each with its word,
 from Not at all to Very much. One tap answers it.
 
-- **When.** On the middle day of the cruise: day 4 of 7 or 8, day 5 of 10. A phone that has not answered is asked again on
-  the next days, once a day, longer on a longer cruise (`pulseEnd()`): until day 5 of 7 or 8, until day 7 of 10. It stops when the
-  survey of the last days begins, but there is always at least one more day. Never on the last day, and never on a cruise of
-  fewer than four days.
+- **When.** On the middle day of the cruise: day 4 of 7 or 8, day 5 of 10. On a cruise of up to 8 days it is asked on that day
+  only, 24 hours. A phone that has not answered is asked once more on the next day only on longer cruises (`pulseEnd()`): two days
+  on a cruise of 9 to 11 days, three days on 12 or more, never longer. It stops when the survey of the last days begins. Never on
+  the last day, and never on a cruise of fewer than four days.
 - **Once.** After an answer it does not come back. Closed without an answer, it comes back on the next day.
 - **Only its Close button closes it.** A swipe, a tap beside it, the back gesture or the Escape key do nothing, so it
   is never closed by accident. If a browser still closes it on its own, it comes back on the next visit. It waits while another sheet is open or the guest is typing, and it comes instead of the "get the app"
@@ -255,8 +255,8 @@ There is no Feedback button in the menu. Guests send feedback in three ways, and
 1. **Quick feedback, any day.** The speech bubble at the top of every page (and the band under the program) opens a sheet: 1 to 5
    stars, what it is about, a few words. No name. What a guest began stays on the sheet when it is closed in between.
 2. **The mid-cruise question.** See above.
-3. **The survey, in the last days.** Two days before the last day a blue band with one button, Leave your review, appears above the
-   program and stays until the phone has sent its survey. A cruise that ends on the 12th: the 10th, the 11th and the last morning.
+3. **The survey, in the last days.** Two days before the last day the survey opens by itself, a moment after the app does, and
+   stays until the phone has sent it. A cruise that ends on the 12th: the 10th, the 11th and the last morning.
    On a short cruise it starts on the day before the last (`endFrom()`).
 
 The survey is a wizard: one question on the screen at a time (`ASK` in `site/index.html`), with Back, Skip and "Question 3 of
@@ -273,11 +273,14 @@ and in `netlify/functions/api.mjs`; change them together.
 - **Recommend counts once.** A phone that answered the question mid cruise and again in the survey sends the same random number: the
   newer answer replaces the older one.
 - **The name** is shown to the team in the workspace and in the spreadsheet, never in the official report.
-- **The reminder.** There is no banner on the program page. On the first of these days, when the app is opened, then on each day after it, the last morning included, a phone without a
-  survey is asked "How was your cruise?" with one button. Once a day at most, three times in all. It closes only with its Close
-  button, waits while another sheet is open or the guest is typing, and comes instead of the "get the app" bar. Not on team
-  devices, the demo link or the welcome page. Quick feedback does not count as the survey.
-- **Switch the reminder off everywhere.** Set `TC_REVIEWNUDGE` to `off` in Netlify and deploy.
+- **It opens by itself and stays.** No Close button, no menu, no feedback bubble: until the survey is sent, the app shows the
+  survey (`nudgeDue()`, `maybeNudge()`, the class `svlock`). Every question but the overall stars can be skipped. A guest who puts
+  the phone away finds the survey at the question where they stopped, with the answers kept. It waits while a sheet is open or the
+  guest is typing. Not on team devices, crew sign in, the demo link or the welcome page. Quick feedback does not count as the survey.
+- **A word on the way.** Above every question stands one short line (`CHEER`): what this is and how long it takes, "You are
+  halfway there." at question 6, "Last question. Thank you for your time." at the end.
+- **Switch it off everywhere.** Set `TC_REVIEWNUDGE` to `off` in Netlify and deploy. The survey then no longer opens by itself, and
+  guests reach it from the feedback bubble.
 - **After the cruise.** The button on the thank you page opens the same survey for 48 hours.
 
 ### Add to home screen
