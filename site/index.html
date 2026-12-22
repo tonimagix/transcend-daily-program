@@ -743,6 +743,47 @@ body.inst #view{padding-bottom:170px}
   .track{max-width:1400px}
   .beforepg{grid-template-columns:minmax(0,640px) minmax(0,1fr);column-gap:110px}
 }
+/* ---------- laptop and monitor ----------
+   The first screen of a laptop shows the photo and the times of the port. The photo takes the height that is left, not a fixed
+   shape. While the guest reads down the program, the times, the weather and the note stay beside it. */
+@media (min-width:1000px){
+  #p-program .dayGrid>.photo{aspect-ratio:auto;height:clamp(230px,calc((100dvh - 530px)/var(--zoom)),540px)}
+  #p-program .dayGrid>#glance{position:sticky;top:calc(var(--top) + 6px)}
+  .title,.dayGrid .title{text-wrap:balance}
+  .dayGrid .title{padding-bottom:32px}
+  /* sign in: the water fills the whole left half, everything to read and type stands on the right */
+  #view:has(.signpg){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto auto}
+  #view:has(.signpg)>#p-program,#view:has(.signpg) .signpg{display:contents}
+  #view:has(.signpg) .hero{grid-column:1;grid-row:1/-1}
+  #view:has(.signpg) .signform{grid-column:2;grid-row:1}
+  #view:has(.signpg) .foot{grid-column:2;grid-row:2;justify-content:flex-start;padding:0 40px 6px 80px}
+  #view:has(.signpg) .legal{grid-column:2;grid-row:3;justify-content:flex-start;padding:0 40px 24px 71px}
+  .hero h1{line-height:1.06}
+  /* Health: on the same edge as every other page. What it is on the left, what is inside on the right */
+  #p-health .title,.yhc{max-width:var(--wide);margin-left:auto;margin-right:auto;padding-left:40px;padding-right:40px}
+  #p-health .title{padding-bottom:36px}
+  .yhc{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);column-gap:80px;row-gap:24px;grid-template-rows:auto auto auto auto 1fr;align-items:start;padding-bottom:70px}
+  .yhc>*{grid-column:1;margin:0;text-wrap:pretty}
+  .yhc>.h2s{grid-column:2;grid-row:1;align-self:end;font-size:36px}
+  .yhc>.feat{grid-column:2;grid-row:2/-1}
+  .yhc .btn{width:100%;max-width:380px}
+  /* a window over the page: never higher than the screen, and the button stays in reach */
+  dialog{max-height:min(92dvh,860px)}
+}
+@media (min-width:1000px) and (max-width:1199px){
+  .dayGrid{grid-template-columns:minmax(0,.84fr) minmax(0,1fr);column-gap:48px}
+  .yhc{grid-template-columns:minmax(0,360px) minmax(0,1fr);column-gap:48px}.feat{column-gap:32px}
+}
+/* a low laptop screen: less air above, so the times still fit */
+@media (min-width:1000px) and (max-height:760px){
+  html{--top:64px}.bar{height:64px}.tabs,.tab{height:64px}.tabs .ind{bottom:12px}
+  .day{padding:12px 0 11px}
+  .dayGrid,.routewrap{padding-top:28px}
+  #p-health .title{padding-top:28px}
+  .dayGrid .title,.routewrap .title{padding-bottom:24px}
+  .dayGrid h1,.routewrap h1,#p-health h1{font-size:54px;margin-top:8px}
+  #p-program .dayGrid>.photo{height:clamp(200px,calc((100dvh - 440px)/var(--zoom)),540px)}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
