@@ -448,7 +448,7 @@ export default async (req, context) => {
     // the icon starts with an empty memory. So the icon's address carries the cruise.
     if (path === "manifest" && m === "GET") {
       const c = slug(url.searchParams.get("c")), icon = n => ({ src: `/img/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any maskable" });
-      return new Response(JSON.stringify({ name: "Transcend Connect Daily Program", short_name: "Transcend", description: "Your daily program on board Transcend Connect", id: "/", start_url: "/?app=1" + (c ? "&c=" + c : ""), scope: "/", display: "standalone", orientation: "portrait", background_color: "#FAE9AC", theme_color: "#FAE9AC", icons: [icon(192), icon(512)] }),
+      return new Response(JSON.stringify({ name: "Transcend Connect Daily Program", short_name: "Transcend", description: "Your daily program on board Transcend Connect", id: "/", start_url: "/?app=1" + (c ? "&c=" + c : ""), scope: "/", display: "standalone", orientation: "portrait", background_color: "#F8E092", theme_color: "#F8E092", icons: [icon(192), icon(512)] }),
         { status: 200, headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=300", "netlify-vary": "query=c" } });
     }
     if (path === "weather" && m === "GET") {

@@ -13,7 +13,7 @@ const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 const normTime = v => { const m = TIME.exec(String(v ?? "").trim()); return m ? m[1].padStart(2,"0") + ":" + m[2] : ""; };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max || 300);
-const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const cap = s => s ? ({wurzburg:"Würzburg", nurnberg:"Nürnberg"})[s] || s[0].toUpperCase() + s.slice(1) : s;
 const CHEV = '<svg class="chev" viewBox="0 0 9 16" aria-hidden="true"><path d="M1 1l7 7-7 7"/></svg>';
 
 /* Three access levels. In this prototype the PIN picks the level; the live version reads it from the person's login. */
@@ -105,7 +105,7 @@ function renderHead(){
     : ["Guests see the built-in program. Nothing published from here yet.", "Nothing published from here yet."];
   const note = $("#cwNote"); note.title = lines[0]; for (const l of lines){ note.textContent = l; if (note.scrollWidth <= note.clientWidth + 1) break; }
   const al = alerts().length; TC.morph($("#cwBell"), `Alerts${al ? `<b>${al}</b>` : ""}`); $("#cwBell").classList.toggle("on", al > 0);
-  const nm = who().trim().split(/\s+/); TC.morph($("#cwAcct"), nm[0] ? esc(nm[0]) + (nm.length > 1 ? "<i> " + esc(nm.slice(1).join(" ")) + "</i>" : "") : "Account"); root.classList.toggle("live", LIVE()); root.classList.toggle("aion", LIVE() && !!S.ai); root.classList.toggle("view", !ed); root.classList.toggle("many", r.sections.length > 5);
+  const nm = who().trim().split(/\s+/); TC.morph($("#cwAcct"), nm[0] ? esc(nm[0]) + (nm.length > 1 ? "<i> " + esc(nm.slice(1).join(" ")) + "</i>" : "") : "Account"); root.classList.toggle("live", LIVE()); root.classList.toggle("aion", LIVE() && !!S.ai); root.classList.toggle("view", !ed); root.classList.toggle("dirty", !!d); root.classList.toggle("many", r.sections.length > 5);
   const st = $("#cwStatus"); st.className = "st" + (d ? " dirty" : "");
   TC.morph(st, ed ? `<i></i><span>${d ? "Changes not published" : "All published"}</span>` : "");
   $("#cwDiscard").hidden = $("#cwPublish").hidden = $("#aiAttach").hidden = !ed;
@@ -128,7 +128,7 @@ function cruiseBar(){
   const opt = x => `<option value="${esc(x.sid)}" ${x.sid === S.cur ? "selected" : ""}>${esc(cruiseLabel(x))}, ${esc(rangeText(x))}${x.kind === "draft" ? ", not published yet" : x.sid === S.live ? ", guests see it now" : ""}</option>`;
   const state = c.kind === "draft" ? "New cruise, not published yet" : S.cur === S.live ? (c.state === "coming" ? `Open for guests now. The cruise starts ${startOfCruise(c)}` : "Guests see this cruise now")
     : c.state === "coming" ? (c.early === true ? "Coming. Opens for guests before its start" : `Coming. Guests see it from ${startOfCruise(c)}`) : c.state === "ended" ? "Over. Guests no longer see it" : "Running. Guests see a cruise that started later";
-  return `<span class="caps">Cruise</span>${S.cruises.length > 1 ? `<select class="in" data-c2="cruise" aria-label="Which cruise is open">${S.cruises.map(opt).join("")}</select>` : `<b>${esc(cruiseLabel(c))}</b><span class="rg">${esc(rangeText(c))}</span>`}
+  return `<span class="caps">Cruise</span>${S.cruises.length > 1 ? `<select class="in" data-c2="cruise" aria-label="Which cruise is open">${S.cruises.map(opt).join("")}</select>` : `<b title="${esc(cruiseLabel(c))}">${esc(cruiseLabel(c))}</b><span class="rg" title="${esc(rangeText(c))}">${esc(c.a ? dayText(c.a).replace(/, \d{4}$/, "") + " to " + dayText(c.b) : rangeText(c))}</span>`}
     <span class="cs ${S.cur === S.live ? "on" : ""}"><i></i>${esc(state)}</span>${admin && section !== "settings" ? `<button class="cw-link" data-c="nav" data-s="settings">All cruises</button>` : ""}`;
 }
 /* The page under the tabs. Staying on a section, a redraw touches only what changed: nothing blinks, the cursor
@@ -171,7 +171,7 @@ function programHTML(){
     else if (nx) live = `<section class="nowband next"><span class="caps"><i></i>Up next for guests</span><div class="now"><span><h2>${esc(nx.title)}</h2><span class="caps">${esc(nx.venue)}</span></span><div class="ends solo"><span>Starts ${fmt(nx.t)}</span><span>In <b>${TC.dur(mins(nx.t) - m)}</b></span></div></div></section>`; }
   return `<div class="cw-days"><nav class="days" role="tablist" aria-label="Days"><div class="track" style="--n:${N};--i:${dsel}">${draft.days.map((x,i) => `<button class="day" role="tab" aria-selected="${i===dsel}" data-c="dsel" data-i="${i}"><span class="caps">${dateStr(i,{weekday:"short"})}</span><span class="n">${TC.dateFor(draft,i).getDate()}</span><span class="p">${esc(x.port) || "No port yet"}</span></button>`).join("")}<i class="ind"></i></div></nav>
       <button class="cw-addday" data-c="addday"><span class="caps">Add a day</span><b>+</b></button></div>
-    <p class="cw-key"><i></i><span>Every shaded box can be changed: click it and type. Guests see nothing until you press Publish.</span></p>
+    <p class="cw-key"><i></i><span>Click a shaded box to change it. Guests see nothing until you press Publish.</span></p>
     <div class="dayGrid cw-grid">
       <div class="g-t"><div class="title pad"><span class="caps">Day ${dsel+1} of ${N}, ${dateStr(dsel,{weekday:"long",month:"long",day:"numeric"})}</span>
         <h1><span class="lead">${dateStr(dsel,{weekday:"long"})} in</span> <em contenteditable="true" spellcheck="false" data-df="port" data-ph="Port name">${esc(d.port)}</em></h1></div></div>
@@ -570,15 +570,16 @@ function kpiHTML(){
   const fu = f => `<div class="q" data-id="${esc(f.id||"")}">${head(f)}${f.handledAt ? `<small class="ok">Handled by ${esc(f.handledBy || "the team")}, ${esc(dayClock(f.handledAt))}${f.handledNote ? ". " + esc(f.handledNote) : ""}${canHandle ? ` <button class="cw-link" data-c="fbreopen">Reopen</button>` : ""}</small>` : canHandle ? `<button class="cw-link" data-c="fbdone">Mark as handled</button>` : ""}</div>`;
   const latest = data.all.filter(f => f.kind !== "recommend" && inDay(f) && f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this cruise" : "day " + fbDay;
   const sail = LIVE() && !isDemo && S.sailings && S.sailings.length ? S.sailings : null;
-  const top = `${frLink()}<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
+  const top = `<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
       <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
         <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
   if (LIVE() && me().edit) loadGuests();
-  if (!st.n && !rl.length && !pl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${partHTML(isDemo)}${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
+  if (!st.n && !rl.length && !pl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${frLink()}${partHTML(isDemo)}${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
     ${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
   return `<div class="rp">${top}
     <h1>${st.n ? `Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em>` : `Guests on <em>${scope}</em>`}</h1>
     <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${st.n ? Math.round(st.happy*100) + "% gave 4 or 5 stars." : ""}${trend} ${open.length ? open.length + " " + lowWord(open) + (open.length===1 ? " is" : " are") + " waiting for follow up." : lows.length ? (lows.some(f => f.kind === "pulse") ? "Every low rating and answer has been handled." : "Every low rating has been handled.") : "No low ratings."}</p>
+    ${frLink()}
     ${isDemo ? `<p class="rp-flag"><b>Example numbers.</b> These are not from guests. Real ratings replace them with the first one.${LIVE() ? ` <button class="cw-link" data-c="fbexample">Hide the example</button>` : ""}</p>` : ""}
     <dl class="facts five"><div><dt class="caps">Satisfaction ${TIP(TIPS.sat)}</dt><dd>${st.n ? Math.round(st.happy*100) + "%" : "n/a"}<small>4 or 5 stars</small></dd></div>
       <div><dt class="caps">Average rating ${TIP(TIPS.avg)}</dt><dd>${st.n ? st.avg.toFixed(1) : "n/a"}<small>of 5</small></dd></div>
@@ -1533,7 +1534,7 @@ function shareHTML(){
 let qrLoad = null;
 const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.min.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
 async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el || (el.dataset.url === appUrl() && el.firstChild)) return; const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); el.dataset.url = appUrl(); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
-async function saveQr(link){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(link || appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#00173D";
+async function saveQr(link){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(link || appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#081A3D";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
     const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "transcend-app-code.png"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-app-code.png."); } catch(e){ toast("Saving pictures is blocked in this view."); } }
 

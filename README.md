@@ -248,6 +248,29 @@ A comment has room for 10,000 characters, about 1,600 words (`TEXT_MAX` in the g
 characters a counter shows how much room is left. A text that is too long is not sent and not cut: the guest is told by
 how many characters, and keeps every word in the box. In the official report a long comment runs on to the next page.
 
+### Screens and sizes
+
+- **Phone (up to 639 px).** What matters now comes first: photo, title, port times, then "Happening now", then the way back to the
+  ship, the weather and the note, then the program. The pieces stand in the page in another order (a laptop needs that); the order
+  on screen is set with `order` in the style sheet.
+- **Folding phone opened, tablet, phone on its side (640 to 999 px).** Two columns over the whole width, tabs at the bottom.
+- **Laptop (from 1000 px)**, and a wider page from 1700 px (`--wide`).
+- **Sign in, welcome, thank you** stand on the brand's water (`.hero`, `.closedpg`, `.done`).
+- **Workspace on a phone.** With nothing to publish only the assistant is at the bottom. With a change, Publish takes the bottom and
+  the assistant stands above it (the class `dirty` on `#crew`). The events come before the settings of the day.
+- `tests/browser/design.py` measures all of this, with the widest times there are, on 13 screen sizes.
+
+### Letters and colors
+
+The brand guidelines, chosen by Antonio on December 22, 2026: Georgia for titles, Calibri for the rest, regular and italic only,
+Midnight Blue `#081A3D`, Butter Yellow `#F8E092`, white.
+
+- `TC Serif` and `TC Sans` use Georgia and Calibri where the device has them. Everywhere else the open twins with the same widths
+  load from `site/fonts/`: Gelasio and Carlito, both free to use (SIL Open Font License). Calibri is a small typeface, so it is drawn at 112 percent.
+- `TC Figures` gives titles numbers of one height, because the numbers of Georgia hang below the line.
+- The PDF reports carry the twins inside (`server/report-assets.mjs`), the Excel files name Georgia and Calibri.
+- After a change to a font file, raise the cache name in `site/sw.js`.
+
 ### What guests can send
 
 There is no Feedback button in the menu. Guests send feedback in three ways, and all of it lands on the KPI page.

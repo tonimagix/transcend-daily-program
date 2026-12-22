@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FAE9AC">
+<meta name="theme-color" content="#F8E092">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Your daily program on board Transcend Connect.">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,10 +15,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <title>Transcend Connect Daily Program</title>
-<link rel="preload" href="fonts/playfair-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/playfair-display-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/montserrat-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/montserrat-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/gelasio-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/carlito-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/logo.png" as="image">
 <link rel="preload" href="img/water.jpg" as="image">
 <script>
@@ -31,27 +29,33 @@
   setTimeout(function(){ d.classList.remove("boot", "boot-team"); }, 6000); })();
 </script>
 <style>
-/* Transcend's own brand, taken from transcendcruises.com: butter bar, navy ink, display serif with
-   italic accents, small spaced capitals, square photography, hairlines. No cards, no shadows, no radius.
+/* Transcend's brand guidelines: Midnight Blue and Butter Yellow on white, Georgia for titles with an italic accent, Calibri for the
+   rest, never bold. Small spaced capitals, square photography, hairlines. No cards, no shadows, no radius.
    Phone first for guests. From 1000px up it becomes a two-column desktop page, not a stretched phone.
    Built for older eyes: large type, strong contrast, one clear tap target per row. */
-@font-face{font-family:"Playfair Display";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/playfair-display-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Playfair Display";font-weight:400;font-style:italic;font-display:swap;src:url(fonts/playfair-display-latin-400-italic.woff2) format("woff2")}
-@font-face{font-family:"Playfair Display";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/playfair-display-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:400;font-display:swap;src:url(fonts/montserrat-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:500;font-display:swap;src:url(fonts/montserrat-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:600;font-display:swap;src:url(fonts/montserrat-latin-600-normal.woff2) format("woff2")}
+/* The brand's letters: Georgia for titles, Calibri for everything else, regular and italic only, never bold. A phone or a computer that
+   has them uses its own. Where they are missing (Android has neither) Gelasio and Carlito are sent along: open fonts with exactly
+   the same widths, so every line breaks in the same place. Each face stands for every weight, so nothing can turn bold.
+   Calibri is a small letter, so it is drawn a little larger. Georgia writes old-style figures that dance above and below the line;
+   the times of the day need calm ones, so the figures always come from Gelasio. */
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:normal;font-display:swap;src:url(fonts/figures.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:italic;font-display:swap;src:url(fonts/figures-italic.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:normal;font-display:swap;src:local("Georgia"),url(fonts/gelasio-400.woff2) format("woff2")}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:italic;font-display:swap;src:local("Georgia Italic"),local("Georgia-Italic"),url(fonts/gelasio-400-italic.woff2) format("woff2")}
+@font-face{font-family:"TC Sans";font-weight:100 900;font-style:normal;font-display:swap;size-adjust:112%;src:local("Calibri"),url(fonts/carlito-400.woff2) format("woff2")}
+@font-face{font-family:"TC Sans";font-weight:100 900;font-style:italic;font-display:swap;size-adjust:112%;src:local("Calibri Italic"),local("Calibri-Italic"),url(fonts/carlito-400-italic.woff2) format("woff2")}
 :root{
   color-scheme: light;
-  --navy:#00173D;      /* brand navy: buttons, bands */
-  --ink:#16293E;       /* brand text navy */
-  --butter:#FAE9AC;    /* brand yellow */
+  --wide:1200px;       /* the page on a laptop; a wide monitor gets more */
+  --navy:#081A3D;      /* Midnight Blue, from the brand guidelines: text, titles, buttons, bands */
+  --ink:#081A3D;       /* the same blue for text */
+  --butter:#F8E092;    /* Butter Yellow, from the brand guidelines */
   --mist:#F1F2F2;      /* brand light grey */
   --taupe-ink:#75613F; /* brand taupe, darkened so it reads as text */
   --grey:#55585C;      /* secondary text */
   --line:#D5D8DC;
-  --display:"SaolDisplay-Regular","Saol Display","Playfair Display",Georgia,serif;
-  --sans:"Gotham","Gotham SSm A","Montserrat","Helvetica Neue",Arial,sans-serif;
+  --display:"TC Figures","TC Serif",Georgia,serif;
+  --sans:"TC Sans",Calibri,Carlito,"Helvetica Neue",Arial,sans-serif;
   --ease:cubic-bezier(.32,.72,0,1);
   --soft:cubic-bezier(.25,.1,.25,1);
   /* Motion. Two springs, the way phone apps move: one that settles without overshooting (things arriving),
@@ -64,6 +68,7 @@
   --bounce:linear(0,0.051,0.175,0.335,0.502,0.659,0.794,0.902,0.982,1.035,1.067,1.081,1.083,1.076,1.064,1.05,1.037,1.024,1.014,1.006,1,0.996,0.994,0.993,0.993,0.994,0.995,0.996,0.997,0.998,1);
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+b,strong,th,h1,h2,h3,h4,optgroup{font-weight:400}      /* the brand is never bold: regular and italic only */
 html,body{margin:0;height:100%}
 html{overflow-y:scroll}   /* the scrollbar space is always there, so short and long pages sit in exactly the same place */
 body{background:var(--mist);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
@@ -75,11 +80,13 @@ img{display:block;max-width:100%}
 em{font-style:italic}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--navy);outline-offset:2px}
-.caps{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;line-height:1.4}
-.app{max-width:480px;margin:0 auto;min-height:100%;background:#fff;position:relative;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+.caps{font-family:var(--sans);font-size:12.5px;font-weight:400;letter-spacing:.13em;text-transform:uppercase;line-height:1.4}
+.app{max-width:480px;margin:0 auto;min-height:100%;background:#fff;position:relative;padding-bottom:var(--bot)}
 /* Nothing may stick out sideways, not even for a moment. On a phone, a few pixels of sideways overflow make the
    whole screen a little bigger than the glass, and the tab bar drops out of view until the movement is over. */
-#view{overflow-x:hidden;overflow-x:clip}
+#view{overflow-x:hidden;overflow-x:clip;display:flex;flex-direction:column;min-height:calc((100dvh - var(--top) - var(--bot))/var(--zoom))}
+html{--top:60px;--bot:calc(66px + env(safe-area-inset-bottom));--zoom:1}html[data-big]{--zoom:1.15}
+html.closed,html.svlock{--bot:env(safe-area-inset-bottom)}
 html[data-big] #view,html[data-big] .sh{zoom:1.15}
 #crew{display:none}
 body.crewmode .app,body.crewmode .tabs{display:none}
@@ -91,7 +98,7 @@ body.crewmode #crew{display:block}
 html.boot #view,html.boot .tabs .tab,html.boot .tabs .ind,html.boot .bar button{opacity:0}
 html.boot-team .app,html.boot-team .tabs,html.boot-team .install{visibility:hidden}
 html.boot-team body::before{content:"";position:fixed;inset:0;z-index:40;background:#fff url(img/mark.png) center/56px auto no-repeat}
-html.boot-team body::after{content:"Opening the team workspace";position:fixed;left:0;right:0;top:calc(50% + 52px);z-index:40;text-align:center;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#00173D;opacity:.7}
+html.boot-team body::after{content:"Opening the team workspace";position:fixed;left:0;right:0;top:calc(50% + 52px);z-index:40;text-align:center;font-size:11.5px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:#081A3D;opacity:.7}
 /* Moving between sections: the old page dissolves into the new one. The bar and the tabs stay perfectly still. */
 .bar{view-transition-name:bar}
 .tabs{view-transition-name:tabs}
@@ -104,14 +111,14 @@ html.boot-team body::after{content:"Opening the team workspace";position:fixed;l
 html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-head{view-transition-name:none}
 
 /* Brand bar */
-.bar{position:sticky;top:0;z-index:6;height:60px;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 16px 0 20px;transition:box-shadow .3s}
-.bar.scrolled{box-shadow:0 1px 0 rgba(0,23,61,.16)}
+.bar{position:sticky;top:0;z-index:6;height:60px;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 24px;transition:box-shadow .3s}
+.bar.scrolled{box-shadow:0 1px 0 rgba(8,26,61,.16)}
 .bar img{height:28px;width:auto}
 .bar button{height:48px;display:flex;align-items:center;gap:7px;font-size:11.5px;letter-spacing:.1em}
 .bar-r{display:flex;align-items:center;gap:4px}
 /* Quick feedback: the small speech bubble at the top of every page */
 .bar .ask svg{width:34px;height:32px;display:block;transition:transform .5s var(--bounce)}
-.bar .ask{min-width:48px;justify-content:center}
+.bar .ask{min-width:46px;justify-content:flex-end}
 .bar .ask:active svg{transform:scale(.88);transition-duration:.1s}
 .bar .ask span{display:none}
 html.closed .bar .ask{display:none}
@@ -124,32 +131,33 @@ html.closed .bar .ask{display:none}
 .day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:13px 0 13px;min-height:72px;min-width:0;color:var(--grey);transition:color .35s var(--soft),background .2s,transform .5s var(--bounce)}
 .day:active{background:var(--mist);transform:scale(.95);transition-duration:.1s}
 .day .caps{font-size:12px}
-.day .n{font-family:var(--display);font-size:29px;line-height:1.05}
+.day .n{font-family:var(--display);font-size:29px;line-height:1.05;font-variant-numeric:lining-nums}
 .days.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent)}
 .day[aria-selected="true"]{color:var(--navy)}
-.day .n small{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin-right:7px;vertical-align:3px}
+.day .n small{font-family:var(--sans);font-size:12.5px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;margin-right:7px;vertical-align:3px}
 .day .p{display:block;font-size:14px;line-height:1.3;margin-top:1px;max-width:100%;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.day.today .caps{background:var(--butter);color:var(--ink);padding:3px 9px 2px;margin-bottom:2px}
+.day.today .caps{background:var(--butter);color:var(--ink);padding:3px 9px 2px;margin:-3px 0 -2px}
 .day.today{color:var(--ink)}
 .ind{position:absolute;bottom:0;left:0;height:3px;width:calc(100%/var(--n));transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--bounce);pointer-events:none}
 .ind::after{content:"";position:absolute;inset:0 20%;background:var(--navy)}
 
 /* Photo: crossfades between ports, drifts slightly on scroll */
 .photo{position:relative;aspect-ratio:758/674;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
-.photo.none{background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.6)),url(img/water.jpg) center/cover}
+.photo.none{background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),url(img/water.jpg) center/cover}
 .photo.none::before{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:#fff;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.92;z-index:1}
 .photo.none .stack{display:none}
 .stack{position:absolute;inset:-6% 0;will-change:transform}
 .stack img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* a port without a photo gets the brand image, and it cross-fades like any photo */
-.stack .brand{position:absolute;inset:0;background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.6)),var(--navy) url(img/water.jpg) center/cover}
+.stack .brand{position:absolute;inset:0;background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),var(--navy) url(img/water.jpg) center/cover}
 .stack .brand::after{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:url(img/mark.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.92}
 .stack .new{animation:photoIn .9s var(--spring)}
 @keyframes photoIn{from{opacity:0;transform:scale(1.05)}to{opacity:1;transform:none}}
-.photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgba(0,23,61,0),rgba(0,23,61,.62));z-index:1}
+.photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgba(8,26,61,0),rgba(8,26,61,.62));z-index:1}
 .photo .credit{position:absolute;z-index:2;top:10px;right:12px;max-width:70%;text-align:right;color:#fff;font-size:10.5px;line-height:1.3;opacity:.85;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .photo .credit:empty{display:none}
-.photo .cap{position:absolute;z-index:2;left:20px;right:20px;bottom:16px;display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:12.5px}
+.photo .cap{position:absolute;z-index:2;left:24px;right:24px;bottom:16px;display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:12.5px}
+.photo .cap span+span{white-space:nowrap}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes inR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
@@ -165,27 +173,34 @@ html.closed .bar .ask{display:none}
 .pad{padding-left:24px;padding-right:24px}
 .title{padding-top:30px;padding-bottom:26px}
 .title .caps{color:var(--grey)}
-h1{font-family:var(--display);font-weight:400;font-size:clamp(40px,12vw,52px);line-height:1.04;color:var(--ink);margin-top:10px;text-wrap:balance}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(31px,9.7vw,46px);line-height:1.1;color:var(--ink);margin-top:10px;text-wrap:balance;font-variant-numeric:lining-nums}
 h1 em,.h2 em{color:var(--taupe-ink)}
 .facts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 24px}
 .facts div{padding:15px 0 14px}
+.facts div{min-width:0;padding-right:8px}
 .facts div+div{padding-left:14px;border-left:1px solid var(--line)}
 .facts dt{color:var(--grey);font-size:11.5px;letter-spacing:.1em}
 .facts dd{font-family:var(--display);font-size:23px;line-height:1.2;margin-top:4px;font-variant-numeric:lining-nums;white-space:nowrap}
+@media (max-width:639px){
+  #view .facts:has(>div:nth-child(3)) div+div{padding-left:12px}
+  #view .facts:has(>div:nth-child(3)) dt{font-size:clamp(10.5px,3vw,11.5px);letter-spacing:.05em;white-space:nowrap}
+  #view .facts dd{font-size:clamp(17px,5.2vw,22px)}
+}
+@media (max-width:339px){#view .facts:has(>div:nth-child(3)) dt{font-size:10.5px;letter-spacing:0}#view .facts dd{font-size:15.5px}}
 html[data-big] .facts{grid-auto-flow:row}
-html[data-big] .facts div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}
+html[data-big] .facts div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}html[data-big] #view .facts dd{font-size:22px}html[data-big] #view .facts:has(>div:nth-child(3)) div+div{padding-left:0}
 html[data-big] .facts div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
 .ticker{background:var(--butter);padding:15px 24px;font-family:var(--display);font-style:italic;font-size:21px;line-height:1.3;text-align:center;font-variant-numeric:lining-nums}
 /* The weather of the day. It uses the row of times above it, so it reads as one more row of facts: Fahrenheit first, Celsius
    beside it in the small type. Then one plain sentence on what to wear. The line under it names where the forecast comes from. */
-.facts dd small{display:block;font-family:var(--sans);font-size:15px;font-weight:500;color:var(--grey);margin-top:3px;letter-spacing:.01em}
+.facts dd small{display:block;font-family:var(--sans);font-size:15px;font-weight:400;color:var(--grey);margin-top:3px;letter-spacing:.01em}
 .wx{margin:0 24px;border-bottom:1px solid var(--line)}
 .wx .facts{margin:0}
 .wx .facts div{display:flex;flex-direction:column;justify-content:space-between}      /* a label that wraps on a narrow phone does not push its number out of line */
 html[data-big] .wx .facts div{flex-direction:row}
 .facts+.wx .facts{border-top:0}
 .wx-say{font-size:16px;line-height:1.5;padding-top:15px}
-.wx-say b{font-weight:600}
+.wx-say b{font-weight:400}
 .wx-sun{font-size:15px;line-height:1.5;color:var(--grey);margin-top:3px}
 .wx-by{font-size:12px;line-height:1.4;color:var(--grey);margin-top:9px;padding-bottom:15px}
 .wx.in{margin:0}
@@ -196,16 +211,16 @@ html[data-big] .wx .facts div{flex-direction:row}
 .stop .wxl{display:block;color:var(--ink);margin-top:3px}
 html[data-big] .facts dd small{display:inline;margin:0 0 0 9px}
 .note{padding-top:26px;padding-bottom:30px}
-.note p{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.45}
+.note p{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.45;font-variant-numeric:lining-nums}
 .note .caps{color:var(--grey);margin-top:12px;display:block}
 
 /* Happening now */
 .nowband{background:var(--navy) url(img/water.jpg) center/cover;position:relative;color:#fff}
-.nowband::before{content:"";position:absolute;inset:0;background:rgba(0,23,61,.78)}
+.nowband::before{content:"";position:absolute;inset:0;background:rgba(8,26,61,.78)}
 .nowband>*{position:relative}
 .nowband>.caps{display:flex;align-items:center;gap:10px;color:var(--butter);padding:26px 24px 0}
 .nowband>.caps i{width:8px;height:8px;border-radius:50%;background:var(--butter);animation:ping 2.2s cubic-bezier(.2,.6,.3,1) infinite}
-@keyframes ping{0%{box-shadow:0 0 0 0 rgba(250,233,172,.6)}70%,100%{box-shadow:0 0 0 10px rgba(250,233,172,0)}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(248,224,146,.6)}70%,100%{box-shadow:0 0 0 10px rgba(248,224,146,0)}}
 .now{display:grid;grid-template-columns:1fr 14px;column-gap:14px;align-items:center;width:100%;padding:18px 24px 24px;transition:background .25s}
 .now:active{background:rgba(255,255,255,.08);transition-delay:.06s}
 /* a row answers the finger: its arrow moves a little and springs back */
@@ -213,14 +228,15 @@ html[data-big] .facts dd small{display:inline;margin:0 0 0 9px}
 .row:active .chev,.stop:active .chev,.now:active .chev{transform:translateX(4px);transition-duration:.1s}
 .now+.now{border-top:1px solid rgba(255,255,255,.2)}
 .now h2,.now h3{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.12}
-.now .caps{color:rgba(255,255,255,.86);margin-top:6px;display:block}
+.now .caps{color:rgba(255,255,255,.88);margin-top:5px;display:block;font-size:16px;font-weight:400;letter-spacing:0;text-transform:none}
 .now .chev{color:#fff;opacity:.8}
 .prog{grid-column:1/-1;height:2px;background:rgba(255,255,255,.3);margin:20px 0 10px;position:relative}
 .prog i{position:absolute;left:0;top:-1px;height:4px;background:var(--butter);transform-origin:left;transition:width 1s var(--soft)}
 .grow .prog i{animation:grow 1.1s .15s var(--ease) both}
 @keyframes grow{from{transform:scaleX(0)}to{transform:none}}
-.now .ends{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;font-size:15px;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
-.now .ends b{font-weight:600;color:#fff}
+.now .ends{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:15px;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+.now .ends b{font-weight:400;color:#fff}
+.now .ends span{white-space:nowrap}
 .now .ends.solo{margin-top:18px;padding-top:12px;border-top:1px solid rgba(255,255,255,.28)}
 .nowband.next>.caps i{animation:none;background:none;box-shadow:inset 0 0 0 1.5px var(--butter)}
 div.now{cursor:default}
@@ -228,19 +244,19 @@ div.now{cursor:default}
 
 /* Program: every row is one large button */
 .h2{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.1;padding:36px 24px 14px}
-.row{display:grid;grid-template-columns:94px 1fr 14px;column-gap:6px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:0 10px;border-top:1px solid var(--line);min-height:76px;transition:background .25s var(--soft)}
+.row{display:grid;grid-template-columns:96px 1fr 14px;column-gap:10px;align-items:center;width:calc(100% - 48px);margin:0 24px;padding:0;border-top:1px solid var(--line);min-height:76px;transition:background .25s var(--soft)}
 li:last-child>.row{border-bottom:1px solid var(--line)}
-.row:active{background:var(--mist);transition-delay:.06s}
-.row .tm{align-self:start;padding:19px 0;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35}
+.row:active,.more:active,.stop:active{background:var(--mist);box-shadow:-12px 0 var(--mist),12px 0 var(--mist)}
+.row:active{transition-delay:.06s}
+.row .tm{align-self:start;padding:19px 0;font-size:16px;font-weight:400;font-variant-numeric:tabular-nums;line-height:1.35}
 .row .tm small{display:block;font-weight:400;font-size:14px;color:var(--grey)}
 .row .what{padding:16px 0 17px;min-width:0}
 .row h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.2}
-.row .caps{color:var(--grey);margin-top:5px;display:block}
+.row .caps{color:var(--grey);margin-top:3px;display:block;font-size:16px;font-weight:400;letter-spacing:0;text-transform:none}
 .row .soon{font-family:var(--display);font-style:italic;font-size:18px;color:var(--taupe-ink);margin-top:4px;display:block;font-variant-numeric:lining-nums}
 .chev{width:9px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;color:var(--grey);justify-self:end}
 .row.past h3,.row.past .tm{color:#5E6166}
-.more{display:flex;justify-content:space-between;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:0 10px;min-height:60px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);color:var(--ink);transition:background .25s}
-.more:active{background:var(--mist)}
+.more{display:flex;justify-content:space-between;align-items:center;width:calc(100% - 48px);margin:0 24px;padding:0;min-height:60px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);color:var(--ink);transition:background .25s}
 .more b{font-family:var(--display);font-weight:400;font-size:28px;line-height:1;transition:transform .5s var(--ease)}
 .more[aria-expanded="true"] b{transform:rotate(45deg)}
 .earlier{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease)}
@@ -253,7 +269,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .band img{height:36px;margin:0 auto 16px}
 .band h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08}
 .band p{font-size:17px;max-width:28ch;margin:12px auto 26px}
-.btn{display:block;width:100%;min-height:58px;padding:19px 16px 18px;background:var(--navy);color:#fff;text-align:center;font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;transition:transform .5s var(--bounce),opacity .2s}
+.btn{display:block;width:100%;min-height:58px;padding:19px 16px 18px;background:var(--navy);color:#fff;text-align:center;font-size:13.5px;font-weight:400;letter-spacing:.13em;text-transform:uppercase;transition:transform .5s var(--bounce),opacity .2s}
 .btn+.btn{margin-top:12px}
 .btn:active{transform:scale(.97);opacity:.9;transition-duration:.1s}
 .btn small{display:block;font-size:13.5px;font-weight:400;letter-spacing:0;text-transform:none;margin-top:4px;opacity:.9}
@@ -266,7 +282,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 .shipbox p{font-family:var(--display);font-size:20px;line-height:1.35;color:var(--ink);margin:6px 0 10px;text-wrap:balance}
 .shipbox .docknote{font-family:var(--sans);font-size:15px;line-height:1.5;color:var(--ink);background:var(--butter);padding:10px 14px;margin:4px 0 12px}
 .shipgo{display:flex;flex-wrap:wrap;gap:6px 26px}
-.shipgo a{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--navy);text-decoration:none;font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;border-bottom:1px solid transparent}
+.shipgo a{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--navy);text-decoration:none;font-family:var(--sans);font-size:12.5px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;border-bottom:1px solid transparent}
 .shipgo a span{border-bottom:1px solid var(--taupe-ink);padding-bottom:2px}
 .shipgo a:hover span,.shipgo a:focus-visible span{border-bottom-color:var(--navy)}
 .shipgo svg{width:14px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
@@ -275,19 +291,38 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 #glance .shipbox{margin-bottom:30px}
 .offday .shipbox{margin:30px 0 0;text-align:left}
 .offday .shipbox p{font-style:normal}
-/* Sign in: the name and the stateroom number */
-.signpg{max-width:480px;margin:0 auto;padding:54px 24px 40px;min-height:calc(100dvh - 260px)}
-.signpg>img{height:44px;margin:0 auto 22px}
-.signpg h1{margin-top:0;text-align:center}
-.signpg .lead{font-size:18px;line-height:1.5;margin:16px auto 34px;text-align:center;max-width:30ch;text-wrap:balance}
-.signpg .hint{text-align:center}
-.signpg .field{margin-bottom:24px}
-.signpg .field input{font-size:21px}
-.signpg .err{text-align:left;margin:0 0 16px;min-height:0}
-.signpg .err:empty{display:none}
-.signpg .hint{margin-top:18px}
-.signpg .latecall{margin-top:40px;padding-top:28px;border-top:1px solid var(--line);text-align:center}
-.signpg .latecall p{font-size:17px;margin-bottom:14px}
+/* The moments that carry the ship's name: signing in, the welcome before a cruise, the thank you after it. They stand on the
+   brand's water, like "Happening now". Phone: the greeting above, the form below. Laptop: side by side. */
+html.closed #p-program{flex:1 0 auto;display:flex;flex-direction:column}
+.hero,.closedpg,.done{background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.84)),var(--navy) url(img/water.jpg) center/cover;color:#fff}
+.hero h1,.closedpg h1,.done h2{color:#fff}
+.hero h1 em,.closedpg h1 em,.done h2 em{color:var(--butter)}
+.closedpg .btn,.done .btn{background:var(--butter);color:var(--navy)}
+.closedpg .btn.out{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
+.hero :focus-visible,.closedpg :focus-visible,.done :focus-visible{outline-color:#fff}
+.closedpg img,.done img{filter:brightness(0) invert(1)}
+.signpg{flex:1 0 auto}
+.hero{padding:42px 24px 36px}
+.hero h1{margin:0;font-size:clamp(42px,12.3vw,54px);line-height:1.04}
+h1 .tm{font-family:var(--sans);font-size:.5em;vertical-align:.55em;line-height:0;margin-left:2px}
+.hero .lead{font-size:18px;line-height:1.5;margin-top:14px;max-width:34ch;color:rgba(255,255,255,.92);text-wrap:pretty}
+.signform{padding:34px 24px 34px}
+.signform .field{margin-bottom:24px}
+.signform .field input{font-size:21px}
+.signform .err{text-align:left;margin:0 0 16px;min-height:0}
+.signform .err:empty{display:none}
+.signform .hint{margin-top:16px;text-wrap:pretty}
+.signform .latecall{margin-top:36px;padding-top:28px;border-top:1px solid var(--line)}
+.signform .latecall p{font-size:17px;margin-bottom:14px}
+.hero+.signform:has(.pickme){padding-top:10px}
+@media (max-width:360px),(max-height:620px){.hero{padding-top:28px;padding-bottom:26px}.signform{padding-top:26px}}
+@media (min-width:1000px){
+  .signpg{display:grid;grid-template-columns:1fr 1fr}
+  .hero{display:flex;flex-direction:column;justify-content:center;padding:60px 64px 60px max(40px,calc((100vw - var(--wide))/2 + 40px))}
+  .hero h1{font-size:72px}
+  .hero .lead{font-size:20px;margin-top:20px}
+  .signform{align-self:center;width:100%;max-width:560px;padding:60px 40px 60px 80px}
+}
 html[data-crew] #askBtn{display:none}
 .pickme{display:grid;gap:12px;margin:26px 0 12px}.pickme .btn+.btn{margin-top:0}
 .closedpg .btn.out{margin-top:26px}
@@ -295,7 +330,7 @@ html[data-crew] #askBtn{display:none}
 .beforepg .photo{aspect-ratio:758/520}
 .beforepg .hello{font-size:18px;line-height:1.5;margin:0;max-width:34ch}
 .beforepg .opens{font-family:var(--display);font-style:italic;font-size:20px;line-height:1.4;color:var(--taupe-ink);padding:26px 24px 34px}
-@media (min-width:1000px){.dayGrid .shipbox{margin-left:0;margin-right:0}.beforepg{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;max-width:1200px;margin:0 auto;padding:60px 40px 70px;align-items:start}.beforepg .photo{grid-area:auto}.beforepg>div:last-child{grid-area:auto}.beforepg .title{padding-top:0}.beforepg .title,.beforepg .pad,.beforepg .opens{padding-left:0;padding-right:0}.beforepg .shipbox{margin-left:0;margin-right:0}.beforepg h1{font-size:60px}}
+@media (min-width:1000px){.dayGrid .shipbox{margin-left:0;margin-right:0}.beforepg{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;max-width:var(--wide);margin:0 auto;padding:60px 40px 70px;align-items:start}.beforepg .photo{grid-area:auto}.beforepg>div:last-child{grid-area:auto}.beforepg .title{padding-top:0}.beforepg .title,.beforepg .pad,.beforepg .opens{padding-left:0;padding-right:0}.beforepg .shipbox{margin-left:0;margin-right:0}.beforepg h1{font-size:60px}}
 /* The survey: one question on the screen at a time */
 .form.wizard{padding-top:18px;gap:24px;min-height:calc(100dvh - 240px)}
 .sv-top{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--grey)}
@@ -307,11 +342,12 @@ html[data-crew] #askBtn{display:none}
 .sv-bar i{display:block;height:100%;background:var(--navy);transition:width .5s var(--spring)}
 .sv-cheer{font-family:var(--display);font-style:italic;font-size:17px;line-height:1.4;color:var(--taupe-ink);margin:-10px 0 -6px;min-height:24px}
 html.svlock .tabs,html.svlock #askBtn{display:none}
-.sv-q h1{font-size:clamp(33px,9.200vw,42px);line-height:1.12;margin-top:14px;outline:none}
+.sv-q h1{font-size:clamp(28px,8.6vw,42px);line-height:1.12;margin-top:14px;outline:none}
 .sv-q .hint{font-size:17px;margin-top:12px}
 .wizard .stars{margin-top:0}
 .wizard .field textarea.tall{min-height:150px}
 .wizard .field[hidden]{display:none}
+.wizard #svNext.out{box-shadow:none;letter-spacing:0;text-transform:none;font-size:17px;font-weight:400;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
 .wizard .err.in{margin:0}.wizard .err.in:empty{display:none}
 .form .nps button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
 .who{display:grid;gap:18px;margin-top:20px}
@@ -320,7 +356,7 @@ html.svlock .tabs,html.svlock #askBtn{display:none}
 .sh .quick .opts button{min-height:54px;padding:10px 10px;font-size:15.5px}
 .sh .quick .opts button:last-child{grid-column:1/-1}
 .sh .quick .toSv{display:grid;gap:22px;text-align:center}.sh .quick .toSv .caps{color:var(--grey)}
-.sh .quick .word{margin-top:2px;min-height:30px}
+.sh .quick .word{margin-top:0;min-height:34px}
 .tabs.off .ind{opacity:0}
 .form{padding:0 24px 44px;display:flex;flex-direction:column;gap:28px}
 .foot{padding:30px 24px 34px;text-align:center;color:var(--grey);font-size:14px}
@@ -329,7 +365,7 @@ html.svlock .tabs,html.svlock #askBtn{display:none}
 /* Privacy and terms: a quiet line at the bottom of every page, and two plain pages behind it. */
 .hello1 span{display:inline-block}
 .hello1{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.3;color:var(--taupe-ink);margin:0 0 8px}
-.legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:2px 12px 26px}
+.legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:14px 12px 20px;margin-top:auto}
 .legal button{min-height:44px;padding:0 9px;color:#6B6E73;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
 .legaldoc h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.2;margin-bottom:8px}
 .legaldoc p,.legaldoc li{font-size:16.5px;line-height:1.5;color:var(--grey)}
@@ -338,28 +374,33 @@ html.svlock .tabs,html.svlock #askBtn{display:none}
 .legaldoc li{padding:9px 0 9px 20px;position:relative}
 .legaldoc li::before{content:"";position:absolute;left:2px;top:19px;width:6px;height:6px;background:var(--butter);outline:1px solid var(--taupe-ink);outline-offset:-1px;transform:rotate(45deg)}
 .legaldoc .when{font-size:14px}
-.legaldoc mark{background:#FFE08A;color:var(--navy);padding:1px 5px;font-weight:600}
+.legaldoc mark{background:#FFE08A;color:var(--navy);padding:1px 5px;font-weight:400}
 
 /* Itinerary */
-.stop{display:grid;grid-template-columns:92px minmax(0,1fr) 14px;gap:16px;align-items:center;width:calc(100% - 28px);margin:0 14px;padding:16px 10px;border-top:1px solid var(--line);transition:background .25s,transform .5s var(--bounce)}
-.stop:active{background:var(--mist);transform:scale(.985);transition-duration:.12s;transition-delay:.06s}
+.stop{display:grid;grid-template-columns:92px minmax(0,1fr) 14px;gap:16px;align-items:center;width:calc(100% - 48px);margin:0 24px;padding:16px 0;border-top:1px solid var(--line);transition:background .25s,transform .5s var(--bounce)}
+.stop:active{transform:scale(.985);transition-duration:.12s;transition-delay:.06s}
 li:last-child>.stop{border-bottom:1px solid var(--line)}
 .stop .pic{display:block;width:92px;aspect-ratio:1;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
 .stop .pic img{width:100%;height:100%;object-fit:cover}
+.stop .pic:empty{display:grid;place-items:center;background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),var(--navy) url(img/water.jpg) center/cover}
+.stop .pic:empty::after{content:"";width:36%;aspect-ratio:1;background:#fff;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.92}
 .stop .caps{color:var(--grey);display:block;font-size:12px}
-.stop .caps b{font-weight:600;color:var(--ink);background:var(--butter);padding:2px 7px 1px;margin-left:8px}
-.stop h2{font-family:var(--display);font-weight:400;font-size:29px;line-height:1.15;margin:3px 0 2px}
+.stop .caps b{font-weight:400;color:var(--ink);background:var(--butter);padding:2px 7px 1px;margin-left:8px;white-space:nowrap}
+.stop h2{font-family:var(--display);font-weight:400;font-size:clamp(25px,7.2vw,29px);line-height:1.15;margin:3px 0 2px}
 .stop p{font-size:15px;color:var(--grey);font-variant-numeric:tabular-nums;line-height:1.35}
-.stop.gone img{filter:grayscale(1);opacity:.7}
-@media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h2{font-size:25px}}
+.stop.gone img{filter:saturate(.45);opacity:.72}
+.pick1{text-wrap:balance;font-size:17px;line-height:1.45;color:var(--grey);margin-top:10px}
+html[data-big] .stop{grid-template-columns:76px minmax(0,1fr) 14px;gap:14px}html[data-big] .stop .pic{width:76px}html[data-big] .stop h2{font-size:24px}html[data-big] .stop .caps{letter-spacing:.06em}
+@media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h2{font-size:25px}
+  html[data-big] .stop{grid-template-columns:60px minmax(0,1fr) 12px;gap:10px}html[data-big] .stop .pic{width:60px}html[data-big] .stop h2{font-size:22px}}
 .empty{padding:6px 24px 30px}
 .empty p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:24px}
 /* A day outside the sailing */
 /* No cruise is running: one calm page, nothing of any cruise on it */
-.closedpg{min-height:calc(100dvh - 260px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 28px 64px}
+.closedpg{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 28px 64px}
 .closedpg img{height:44px;margin-bottom:26px}
 .closedpg h1{margin-top:0}
-.thankspg .btn{margin-top:30px;width:100%;max-width:340px}
+.thankspg .btn{margin-top:30px;width:100%;max-width:340px}.thankspg .btn+.btn.out{margin-top:12px}
 .latepg{padding-bottom:40px}
 .closedpg p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-top:18px;max-width:17em;text-wrap:balance;font-variant-numeric:lining-nums}
 html.closed .tabs,html.closed:not(.before) .install{display:none}
@@ -370,7 +411,7 @@ html.before .install{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bot
 
 /* Tabs: words, not icons. One line slides to the active tab */
 .tabs{position:fixed;z-index:8;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,480px);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tab{height:64px;display:grid;place-items:center;color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;transition:color .35s var(--soft),background .2s,opacity .5s var(--soft),transform .5s var(--bounce)}
+.tab{height:64px;display:grid;place-items:center;color:var(--grey);font-size:12px;font-weight:400;letter-spacing:.09em;text-transform:uppercase;transition:color .35s var(--soft),background .2s,opacity .5s var(--soft),transform .5s var(--bounce)}
 .tab:active{background:var(--mist);transform:scale(.94);transition-duration:.1s}
 .tab[aria-current="page"]{color:var(--navy)}
 .tabs .ind{top:-1px;bottom:auto}
@@ -380,7 +421,7 @@ html.before .install{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bot
 dialog{border:0;padding:0;margin:auto auto 0;width:min(100%,480px);max-width:100%;max-height:94dvh;background:#fff;color:var(--ink);overflow:auto;overscroll-behavior:contain}
 dialog[open]{animation:up .55s var(--ease)}
 dialog.closing{animation:down .3s cubic-bezier(.4,0,1,1) forwards}
-dialog::backdrop{background:rgba(0,23,61,.55);animation:fade .4s var(--soft);transition:opacity .28s var(--soft)}
+dialog::backdrop{background:rgba(8,26,61,.55);animation:fade .4s var(--soft);transition:opacity .28s var(--soft)}
 dialog.closing::backdrop{opacity:0}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes down{from{transform:translateY(var(--dy,0px))}to{transform:translateY(100%)}}
@@ -388,22 +429,23 @@ dialog.closing::backdrop{opacity:0}
 @keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 @keyframes out{to{opacity:0;transform:translateY(10px)}}
 .sh-top{position:sticky;top:0;z-index:2;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 24px;height:60px;touch-action:none;cursor:grab}
-.sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(0,23,61,.28)}
+.sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(8,26,61,.28)}
 #dlg.fixed .sh-top{cursor:default}
 #dlg.fixed .sh-top::before{display:none}
 .sh-top button{height:48px;padding:0 12px;display:flex;align-items:center;gap:9px;transition:transform .5s var(--bounce)}
 .sh-top button:active{transform:scale(.94);transition-duration:.1s}
 .sh-top button svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;fill:none}
 .sh{padding:30px 24px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:26px}
-.sh h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08}
+.sh h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08;text-wrap:balance}
+.sh .caps+h2{margin-top:5px}
 .sh .lede{font-size:17px;color:var(--grey);margin-top:8px}
 /* The mid-cruise question: five faces, one tap. Drawn in the brand's own line, no colours that judge. */
 .faces{display:flex;gap:6px}
-.faces button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 1px 11px;min-height:112px;box-shadow:inset 0 0 0 1px var(--line);transition:background .2s,transform .5s var(--bounce)}
+.faces button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 5px 11px;min-height:112px;box-shadow:inset 0 0 0 1px var(--line);transition:background .2s,transform .5s var(--bounce)}
 .faces button:active,.faces button.on{background:var(--butter);transform:scale(.96);transition-duration:.1s}
 .faces svg{width:44px;height:44px;flex:none;fill:none;stroke:var(--navy);stroke-width:1.4;stroke-linecap:round}
 .faces svg .eye{fill:var(--navy);stroke:none}
-.faces span{font-size:15px;line-height:1.2;font-weight:500;text-align:center}
+.faces span{font-size:15px;line-height:1.2;font-weight:400;text-align:center}
 #dlgTitle:focus{outline:none}
 @media (max-width:359px){.faces{flex-direction:column-reverse}.faces button{flex:none;flex-direction:row;justify-content:flex-start;min-height:60px;padding:8px 16px;gap:16px}.faces span{font-size:17px}}
 html[data-big] .faces{flex-direction:column-reverse}
@@ -414,23 +456,23 @@ html[data-big] .faces span{font-size:17px}
 .field input,.field select,.field textarea{border:0;border-bottom:1.5px solid var(--ink);padding:10px 0 11px;background:none;width:100%;font-size:19px;min-height:50px;-webkit-appearance:none;appearance:none;transition:border-color .2s}
 .field input::placeholder,.field textarea::placeholder{color:#74777C}
 .field input:focus,.field select:focus,.field textarea:focus{outline:0;border-bottom-width:3px;padding-bottom:9.5px}
-.field textarea{min-height:84px;resize:vertical}
+.field textarea{min-height:84px;resize:none;field-sizing:content;max-height:50vh}
 .stars{display:flex;justify-content:space-between;margin-top:10px}
 .stars button{flex:1;height:64px;display:grid;place-items:center}
 .stars svg{width:min(52px,92%);height:auto;aspect-ratio:1;fill:#fff;stroke:var(--navy);stroke-width:1.15;stroke-linejoin:round;transition:fill .28s var(--soft),transform .5s var(--bounce)}
 .stars button.on svg{fill:var(--navy)}
 .stars button:active svg{transform:scale(.84);transition-duration:.1s}
 .ends2{display:flex;justify-content:space-between;font-size:15px;color:var(--grey);margin-top:6px;padding:0 4px}
-.word{font-family:var(--display);font-style:italic;font-size:22px;text-align:center;min-height:34px;margin-top:6px;color:var(--taupe-ink)}
+.word{font-family:var(--display);font-style:italic;font-size:22px;line-height:34px;text-align:center;min-height:34px;margin-top:6px;color:var(--taupe-ink)}
 .word span{display:inline-block;animation:rise .5s var(--spring)}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
-.opts button{min-height:60px;padding:14px 12px;font-size:16px;font-weight:500;line-height:1.3;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .3s var(--soft),color .3s var(--soft),box-shadow .3s,transform .5s var(--bounce)}
+.opts button{min-height:60px;padding:14px 12px;font-size:16px;font-weight:400;line-height:1.3;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .3s var(--soft),color .3s var(--soft),box-shadow .3s,transform .5s var(--bounce)}
 .opts button:active{transform:scale(.96);transition-duration:.1s}
 .opts button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
-.err{color:#8C2417;font-size:16px;font-weight:600;min-height:1.4em;text-align:center;margin:-8px 0}
+.err{color:#8C2417;font-size:16px;font-weight:400;min-height:1.4em;text-align:center;margin:-8px 0}
 .count{font-size:15px;line-height:1.4;color:var(--grey);margin:8px 0 0;text-align:left}
 .count:empty{display:none}
-.count.over{color:#8C2417;font-weight:600;font-size:16px}
+.count.over{color:#8C2417;font-weight:400;font-size:16px}
 .err.in{min-height:0;margin:10px 0 0;text-align:left;scroll-margin:120px}
 .kv{border-top:1px solid var(--line)}
 .kv div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:15px 0;border-bottom:1px solid var(--line)}
@@ -443,7 +485,7 @@ html[data-big] .faces span{font-size:17px}
 .yhc .lead{font-size:19px;line-height:1.5}
 .yhc .h2s{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;margin-top:12px}
 .yhc .h2s em{color:var(--taupe-ink)}
-.aschip{position:fixed;z-index:9;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px 6px;white-space:nowrap;cursor:pointer}
+.aschip{position:fixed;z-index:9;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;font-size:11.5px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px 6px;white-space:nowrap;cursor:pointer}
 body.crewmode .aschip{display:none}
 @media (min-width:1000px){.aschip{bottom:18px}}
 .cityimg{margin:-30px -24px 0;aspect-ratio:16/10;overflow:hidden;background:var(--navy) url(img/water.jpg) center/cover}
@@ -453,14 +495,14 @@ body.crewmode .aschip{display:none}
 .gal-track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .gal-track::-webkit-scrollbar{display:none}
 .cityimg figure{flex:0 0 100%;height:100%;margin:0;position:relative;scroll-snap-align:center;scroll-snap-stop:always}
-.cityimg figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font-size:11.5px;line-height:1.3;color:#fff;background:linear-gradient(rgba(0,23,61,0),rgba(0,23,61,.62));opacity:0}
+.cityimg figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font-size:11.5px;line-height:1.3;color:#fff;background:linear-gradient(rgba(8,26,61,0),rgba(8,26,61,.62));opacity:0}
 .cityimg figure.in figcaption{opacity:1}
 .gal-b{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;background:rgba(255,255,255,.92);transition:transform .5s var(--bounce)}
 .gal-b .chev{color:var(--navy);justify-self:center}
 .gal-b.prev{left:10px}.gal-b.next{right:10px}
 .gal-b.prev .chev{transform:scaleX(-1)}
 .gal-b:active{transform:scale(.92);transition-duration:.1s}
-.gal-n{position:absolute;top:10px;right:10px;background:rgba(0,23,61,.72);color:#fff;font-size:12.5px;font-weight:600;line-height:1;padding:6px 9px 5px;font-variant-numeric:tabular-nums}
+.gal-n{position:absolute;top:10px;right:10px;background:rgba(8,26,61,.72);color:#fff;font-size:12.5px;font-weight:400;line-height:1;padding:6px 9px 5px;font-variant-numeric:tabular-nums}
 .facts.in{margin:0}
 .h3s{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.15;margin-bottom:14px}
 .h3s em{font-style:italic;color:var(--taupe-ink)}
@@ -479,8 +521,8 @@ a.btn{text-decoration:none}
 /* One more question after a rating: would you recommend us */
 .reco{margin:0 auto 34px;max-width:420px;text-align:left;border-top:1px solid var(--line);padding-top:26px}
 .done .reco p,#dlg .reco p{font-family:var(--sans);font-style:normal;font-size:18px;line-height:1.4;color:var(--ink);margin:8px 0 14px}
-.nps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.nps button{display:grid;place-items:center;min-height:54px;font-size:19px;font-weight:500;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .25s var(--soft),color .25s var(--soft),transform .5s var(--bounce)}
+.nps{display:flex;flex-wrap:wrap;gap:8px}
+.nps button{flex:1 0 calc((100% - 41px)/6);display:grid;place-items:center;min-height:54px;font-size:19px;font-weight:400;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .25s var(--soft),color .25s var(--soft),transform .5s var(--bounce)}
 .nps button:active{background:var(--navy);color:#fff;transform:scale(.92);transition-duration:.1s}
 /* Add to home screen. Slides up from behind the tab bar, on phones only. */
 .install{position:fixed;z-index:7;left:50%;bottom:calc(var(--tabs-h,62px) - 1px);width:min(100%,480px);transform:translate(-50%,115%);background:var(--navy);color:#fff;display:grid;grid-template-columns:52px 1fr;gap:2px 16px;padding:18px 20px 16px;transition:transform .65s var(--spring)}
@@ -492,7 +534,7 @@ a.btn{text-decoration:none}
 .install h2{font-family:var(--display);font-weight:400;font-size:23px;line-height:1.15}
 .install p{font-size:15.5px;line-height:1.4;color:rgba(255,255,255,.88)}
 .install .irow{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px;align-items:center}
-.install .go{min-height:52px;text-align:center;padding:0 14px;background:var(--butter);color:var(--navy);font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase}
+.install .go{min-height:52px;text-align:center;padding:0 14px;background:var(--butter);color:var(--navy);font-size:13.5px;font-weight:400;letter-spacing:.13em;text-transform:uppercase}
 .install .no{min-height:52px;padding:0 14px;color:#fff;font-size:15.5px;text-decoration:underline;text-underline-offset:4px}
 body.inst #view{padding-bottom:170px}
 .hint{font-size:15px;line-height:1.4;color:var(--grey);margin-top:6px}.hint.c{text-align:center;margin:0}
@@ -503,17 +545,114 @@ body.inst #view{padding-bottom:170px}
 .howto li::before{content:counter(s);font-family:var(--display);font-size:30px;color:var(--taupe-ink)}
 .howto svg{width:22px;height:22px;vertical-align:-4px;margin:0 3px;fill:none;stroke:var(--navy);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 @media (min-width:1000px){.install{display:none}.feat.one{display:block;border-top:1px solid var(--line)}.feat.one li{border-top:0;border-bottom:1px solid var(--line)}}
-.done{text-align:center;padding:70px 24px 60px}
+.done{text-align:center;padding:70px 24px 60px;min-height:calc(100dvh - 210px);display:flex;flex-direction:column;justify-content:center;align-items:center}
+.done .btn{max-width:340px}
 .done img{height:58px;margin:0 auto 22px;animation:bloom .9s var(--bounce)}
 @keyframes bloom{from{opacity:0;transform:scale(.6) rotate(-40deg)}to{opacity:1;transform:none}}
 .done h2{font-family:var(--display);font-weight:400;font-size:46px;line-height:1.08}
-.done p{font-family:var(--display);font-style:italic;font-size:22px;margin:10px 0 34px;color:var(--taupe-ink)}
+.done p{font-family:var(--display);font-style:italic;font-size:22px;margin:10px 0 34px;color:rgba(255,255,255,.92);max-width:20em;text-wrap:balance}
+
+/* ---------- Phone: what matters now comes first ----------
+   Port and times, then what is happening now, then the way back to the ship, the weather and the note of the day, then the
+   program. The pieces stay where they are in the page (a laptop shows them in two columns); only their order on screen changes. */
+@media (max-width:639px){
+  #p-program .dayGrid{display:flex;flex-direction:column}
+  #glance,#dayBody{display:contents}
+  #p-program .dayGrid>.photo{aspect-ratio:14/9}
+  #dayTitle{order:1}
+  #dayTitle .title{padding-top:24px;padding-bottom:22px}
+  #glance>.facts{order:2}
+  #dayBody>*{order:8}
+  #dayBody>.ticker{order:3}
+  #dayBody>.nowband{order:4}
+  #glance>.shipbox{order:5}
+  #glance>.wx{order:6}
+  #glance:has(>.shipbox)>.wx{border-top:1px solid var(--line)}
+  #glance>.note{order:7}
+  #glance.out-l>*,#dayBody.out-l>*{animation:outL .12s var(--soft) both}
+  #glance.out-r>*,#dayBody.out-r>*{animation:outR .12s var(--soft) both}
+}
+@media (max-width:359px){
+  .bar{padding:0 16px}.bar button{letter-spacing:.04em}
+  .day .caps{font-size:11.5px;letter-spacing:.06em}.day .p{font-size:13.5px;padding:0 3px}
+  .photo .cap{letter-spacing:.05em}
+}
+@media (max-width:419px){html[data-big] .bar button{letter-spacing:.03em}html[data-big] .day .caps{letter-spacing:.05em;font-size:11.5px}html[data-big] .day .p{font-size:13px;padding:0 2px}html[data-big] .photo .cap{letter-spacing:.06em;font-size:11.5px}}
+
+/* ---------- Tablet, and a phone on its side: the page uses the whole width, in two columns, with the tabs under the thumb ---------- */
+@media (min-width:640px) and (max-width:999px){
+  body{background:#fff}
+  .app{max-width:none}
+  .bar{padding:0 32px}
+  .tabs{width:100%}
+  .tabs .ind::after{inset:0 34%}
+  .track{max-width:760px;margin:0 auto}
+  #p-program .dayGrid{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);column-gap:36px;grid-template-rows:auto auto 1fr;grid-template-areas:"t t" "p b" "g b";padding:30px 32px 0;align-items:start}
+  #dayTitle{grid-area:t} #p-program .dayGrid>.photo{grid-area:p} #glance{grid-area:g} #dayBody{grid-area:b}
+  #p-program .dayGrid .pad{padding-left:0;padding-right:0}
+  #p-program .dayGrid .title{padding:0 0 26px}
+  #p-program .dayGrid h1{font-size:50px}
+  #p-program .dayGrid .facts,#p-program .dayGrid .wx{margin:0}
+  #glance>.facts:first-child{border-top:0}
+  /* arrive, all aboard and depart: one line each, the column is narrow here */
+  #glance>.facts:has(>div:nth-child(3)){grid-auto-flow:row}
+  #glance>.facts:has(>div:nth-child(3)) div{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0}
+  #glance>.facts:has(>div:nth-child(3)) div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+  #glance>.facts:has(>div:nth-child(3)) dd{margin:0}
+  #p-program .dayGrid .shipbox{margin-left:0;margin-right:0}
+  #p-program .dayGrid .offday{padding:0 0 50px}
+  #dayBody .h2{padding:36px 0 14px}
+  #dayBody>.h2:first-child{padding-top:0}
+  .row,.more{width:100%;margin:0}
+  .now{padding-left:22px;padding-right:22px}.nowband>.caps{padding-left:22px;padding-right:22px}
+  .band .btn,.done .btn{width:360px;margin-left:auto;margin-right:auto}
+  .routewrap{padding:0 32px}
+  .routewrap .title{padding-left:0;padding-right:0}
+  .stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 24px;padding-bottom:40px}
+  .stop,html[data-big] .stop{display:block;width:100%;margin:0;padding:0;border:0}
+  li:last-child>.stop{border:0}
+  .stop .pic,html[data-big] .stop .pic{width:100%;margin-bottom:13px}
+  .stop .chev{display:none}
+  .stop:active{background:none;box-shadow:none}
+  #p-health .title,.yhc{max-width:700px;margin-left:auto;margin-right:auto}
+  .yhc .btn{width:380px}
+  .form.wizard{width:100%;max-width:608px;margin:0 auto}
+  .signform{width:100%;max-width:528px;margin-left:auto;margin-right:auto}
+  .hero{padding-left:calc((100% - 528px)/2);padding-right:calc((100% - 528px)/2)}
+  .hero .lead{max-width:none}
+  .photo .cap{left:18px;right:18px;letter-spacing:.07em}
+  .signform{padding-left:0;padding-right:0}
+  .beforepg{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);column-gap:36px;padding:32px;align-items:start}
+  .beforepg .photo{grid-area:auto}.beforepg .title{padding-top:0}.beforepg .title,.beforepg .pad,.beforepg .opens{padding-left:0;padding-right:0}.beforepg .shipbox{margin-left:0;margin-right:0}
+  dialog{width:min(100%,560px)}
+}
+/* a folding phone, opened: the same two columns, a little closer together */
+@media (min-width:640px) and (max-width:759px){
+  .bar{padding:0 28px}
+  #p-program .dayGrid{column-gap:28px;padding-left:28px;padding-right:28px;grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}
+  #p-program .dayGrid h1{font-size:44px}
+  #view .wx .facts dt{font-size:10.5px;letter-spacing:.02em;white-space:nowrap}.wx .facts div+div{padding-left:10px}.wx .facts dd{font-size:21px}
+  .row{grid-template-columns:84px 1fr 12px;column-gap:10px}.row .tm{font-size:15.5px}.row .tm small{font-size:13.5px}
+  .routewrap{padding:0 28px}.stops{gap:30px 20px}
+  .now .ends{font-size:14px}
+  .photo .cap{left:14px;right:14px;font-size:11.5px;letter-spacing:.03em}
+}
+/* between a phone and a tablet: one column, and never a grey strip beside it */
+@media (min-width:481px) and (max-width:639px){body{background:#fff}.app{max-width:none}.tabs{width:100%}#p-program .dayGrid>.photo{aspect-ratio:16/8}}
+/* a phone on its side has little height: the bars give some back */
+@media (min-width:640px) and (max-width:999px) and (max-height:500px){
+  html{--top:52px;--bot:calc(48px + env(safe-area-inset-bottom))}
+  .bar{height:52px}.tab{height:46px}
+  .day{padding:8px 0 9px;min-height:0}
+  #p-program .dayGrid{padding-top:20px}
+}
 
 /* ---------- Desktop: a real two-column page ---------- */
 @media (min-width:1000px){
+  html{--top:76px;--bot:0px}
   body{background:#fff}
-  .app{max-width:none;padding-bottom:0}
-  .bar{height:76px;padding:0 max(40px,calc((100vw - 1200px)/2 + 40px))}
+  .app{max-width:none}
+  .bar{height:76px;padding:0 max(40px,calc((100vw - var(--wide))/2 + 40px))}
   .bar img{height:34px}
   .bar button{font-size:12px}
   .bar-r{gap:26px}
@@ -522,9 +661,9 @@ body.inst #view{padding-bottom:170px}
   .form.wizard{padding-top:56px;min-height:560px}
   .wizard .stars{margin-left:-14px}
   #p-feedback .sv-q h1,.latepg .sv-q h1{font-size:46px}
-  .wizard .btn{width:360px}
+  .wizard .btn{width:360px}.wizard #svNext.out{width:auto;align-self:flex-start;padding-left:0;padding-right:0}
   .latepg .form{max-width:640px;margin:0 auto}
-  .form .nps{grid-template-columns:repeat(11,1fr)}
+  .form .nps{flex-wrap:nowrap}.form .nps button{flex:1 1 0}
   .form .nps+.ends2{max-width:none}
   .tabs{top:0;bottom:auto;width:430px;height:76px;background:none;border:0;padding:0}
   .tab{height:76px;font-size:13px;letter-spacing:.13em}
@@ -538,7 +677,7 @@ body.inst #view{padding-bottom:170px}
   .day:hover{color:var(--navy)}
   .day .n{font-size:34px}
   .day .p{display:block;font-size:14px;margin-top:2px;max-width:100%;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .dayGrid{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;grid-template-rows:auto auto 1fr;grid-template-areas:"t t" "p b" "g b";max-width:1200px;margin:0 auto;padding:52px 40px 0;align-items:start}
+  .dayGrid{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);column-gap:80px;grid-template-rows:auto auto 1fr;grid-template-areas:"t t" "p b" "g b";max-width:var(--wide);margin:0 auto;padding:52px 40px 0;align-items:start}
   #dayTitle{grid-area:t} .photo{grid-area:p} #glance{grid-area:g} #dayBody{grid-area:b}
   .dayGrid .pad{padding-left:0;padding-right:0}
   .dayGrid .title{padding:0 0 40px}
@@ -554,9 +693,9 @@ body.inst #view{padding-bottom:170px}
   #dayBody .nowband+.h2,#dayBody .ticker+.h2{padding-top:44px}
   .now{padding:20px 28px 26px}
   .nowband>.caps{padding:28px 28px 0}
-  .row,.more{width:100%;margin:0;padding:0 14px}
+  .row,.more{width:100%;margin:0}
   .row{grid-template-columns:120px 1fr 14px}
-  .row:hover,.more:hover,.stop:hover{background:var(--mist)}
+  .row:hover,.more:hover{background:var(--mist);box-shadow:-14px 0 var(--mist),14px 0 var(--mist)}
   .now:hover{background:rgba(255,255,255,.08)}
   .band{margin-top:90px;padding:76px 24px 72px}
   .band h2{font-size:46px}
@@ -566,21 +705,23 @@ body.inst #view{padding-bottom:170px}
   .foot{padding:36px 24px 40px;display:flex;justify-content:center;gap:28px;align-items:baseline}
   .foot .caps{display:inline;margin:0}
   .crewlink{display:inline;color:#6B6E73;font-size:13px;text-decoration:underline;text-underline-offset:4px}
-  .routewrap{max-width:1200px;margin:0 auto;padding:40px 40px 0}
-  .routewrap .title{padding:24px 0 40px;text-align:center}
-  .routewrap h1{font-size:60px}
+  .routewrap{max-width:var(--wide);margin:0 auto;padding:52px 40px 40px}
+  .routewrap .title{padding:0 0 40px}
+  .routewrap h1,#p-health h1{font-size:68px;margin-top:12px}
+  #p-health .title{padding-top:52px}
   .stops{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:48px 32px}
-  .stop{display:block;width:100%;margin:0;padding:0 0 18px;border:0}
+  .stop,html[data-big] .stop{display:block;width:100%;margin:0;padding:0;border:0}
   li:last-child>.stop{border:0}
-  .stop .pic{width:100%;margin-bottom:16px}
+  .stop .pic,html[data-big] .stop .pic{width:100%;margin-bottom:16px}
   .stop .chev{display:none}
   .stop h2{font-size:32px}
   .stop:hover{background:none}
-  .stop:active{background:none;transform:scale(.98)}
+  .stop:active{background:none;box-shadow:none;transform:scale(.98)}
   .stop .pic img{transition:transform .9s var(--spring)}
   .stop:hover .pic img{transform:scale(1.045)}
   .stop:hover h2{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
   #p-feedback>*{max-width:640px;margin-left:auto;margin-right:auto}
+  #p-feedback>.done{max-width:none;min-height:calc(100dvh - 160px)}
   #p-feedback .title{padding-top:64px}
   #p-feedback h1{font-size:60px}
   #p-feedback .form{padding-bottom:90px}
@@ -596,12 +737,18 @@ body.inst #view{padding-bottom:170px}
   .sh{padding:36px 36px 40px}
   .cityimg{margin:-36px -36px 0}
 }
+@media (min-width:1700px){
+  :root{--wide:1480px}
+  .dayGrid{grid-template-columns:minmax(0,640px) minmax(0,1fr);column-gap:110px}
+  .track{max-width:1400px}
+  .beforepg{grid-template-columns:minmax(0,640px) minmax(0,1fr);column-gap:110px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#00173D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#FAE9AC" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#FAE9AC"/></svg><span>Feedback</span></button></div></header>
+  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#081A3D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#F8E092" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#F8E092"/></svg><span>Feedback</span></button></div></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
     <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
@@ -950,8 +1097,8 @@ function entrance(wait){
   if (ph && !still && ph.animate && onScreen(ph)) try { ph.animate([{transform:"scale(1.06)"}, {transform:"none"}], {duration:1100, easing:SPRING}); } catch(e){}
 }
 /* The fonts of the first screen, and the one more that the feedback page and the workspace use. */
-const FONTS = ["400 1em 'Playfair Display'", "italic 400 1em 'Playfair Display'", "400 1em Montserrat", "600 1em Montserrat"], LATER = ["500 1em Montserrat"];
-const fontsOf = l => document.fonts && document.fonts.load ? Promise.all(l.map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve();
+const FONTS = ["1em 'TC Serif'", "italic 1em 'TC Serif'", "1em 'TC Sans'", "1em 'TC Figures'", "italic 1em 'TC Figures'"], LATER = [];
+const fontsOf = l => document.fonts && document.fonts.load ? Promise.all(l.map(f => document.fonts.load(f, "Aa0").catch(() => {}))) : Promise.resolve();
 /* Photos are fetched and unpacked before they are shown, so a picture never appears half way. */
 const PICS = new Map();
 const pic = key => { let p = PICS.get(key); if (!p){ const im = new Image(), loaded = new Promise(r => { im.onload = im.onerror = r; }); if (isUrl(key)) im.referrerPolicy = "no-referrer"; im.src = srcOf(key);
@@ -1388,7 +1535,7 @@ function healthView(){
     ["Emergency SOS","Helps you quickly access important emergency resources when urgent situations arise."],
     ["Call Your Doctor Now","Access your physician's contact information and start a call directly from the app."],
     ["Share with Healthcare Providers","Share relevant personal medical information with healthcare professionals when you need medical attention away from home."]];
-  return `<div class="title pad"><span class="caps">Complimentary for Transcend guests</span><h1>Your Health <em>Companion</em>&trade;</h1></div>
+  return `<div class="title pad"><span class="caps">Complimentary for Transcend guests</span><h1>Your Health <em>Companion</em><span class="tm">&trade;</span></h1></div>
     <div class="yhc"><img class="yl" src="img/yhc.png" width="720" height="204" fetchpriority="low" alt="Your Health Companion. Personalized healthcare in your pocket.">
       <p class="lead">Seven days of complimentary access to a personal health app. Essential medical information, health resources and AI-powered symptom guidance, on your phone 24 hours a day, wherever you have internet.</p>
       <a class="btn" href="${YHC_URL}" target="_blank" rel="noopener" data-act="yhc">Open Your Health Companion</a>
@@ -1403,11 +1550,10 @@ const recoAsked = () => { try { return !!localStorage.getItem(recoKey()); } catc
 /* One answer per phone and cruise. A phone that is asked again in the survey sends the same random number, and the newer answer replaces the older one. */
 const recoId = sid => { const k = sid ? KEY + "-reco-" + sid : recoKey(); let v = ""; try { v = localStorage.getItem(k) || ""; } catch(e){} if (v.length < 8){ v = newId(); try { localStorage.setItem(k, v); } catch(e){} } return v; };
 function routeView(){
-  const days = program.days;
-  return `<div class="routewrap"><div class="title pad"><span class="caps">${days.length} days, ${esc(days[0].port)} to ${esc(days[days.length - 1].port)}</span><h1>Your <em>itinerary</em></h1></div>
+  const days = program.days, land = days.every(d => d.country && d.country === days[0].country) ? days[0].country : "";      /* one country all the way: it is named once, above the list */
+  return `<div class="routewrap"><div class="title pad"><span class="caps">${esc(days[0].port)} to ${esc(days[days.length - 1].port)}</span><h1>Your <em>itinerary</em></h1><p class="pick1">${days.length} days${land ? " in " + esc(land) : ""}. Choose a port to read about it.</p></div>
     <ol class="stops" style="--cols:${days.length <= 5 ? days.length : days.length <= 8 ? 4 : 5}">${days.map((d,i) => { const tm = d.arrive && d.depart ? `${fmt(d.arrive)} to ${fmt(d.depart)}` : d.arrive ? `Arrive ${fmt(d.arrive)}` : d.depart ? `Depart ${fmt(d.depart)}` : "", k = imgOf(d), wx = wxOf(i);
-      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="city" data-i="${i}"><span class="pic">${k ? (isUrl(k) ? `<img src="${esc(thumbOf(k))}" alt="" referrerpolicy="no-referrer" decoding="async" fetchpriority="low">` : `<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:1000px) 220px, 92px" alt="" decoding="sync" fetchpriority="low">`) : ""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h2>${esc(d.port)}</h2><p>${esc(d.country)}${tm?"<br>"+tm:""}${wx?`<span class="wxl">${degF(wx.hi)}&deg;F / ${degC(wx.hi)}&deg;C, ${esc(wx.say.toLowerCase())}</span>`:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>
-    <div class="foot"><span>Choose a port to read about it.</span></div>`;
+      return `<li><button class="stop ${T>=0&&i<T?"gone":""}" data-act="city" data-i="${i}"><span class="pic">${k ? (isUrl(k) ? `<img src="${esc(thumbOf(k))}" alt="" referrerpolicy="no-referrer" decoding="async" fetchpriority="low">` : `<img src="img/${k}-s.jpg" srcset="img/${k}-s.jpg 220w, img/${k}.jpg 718w" sizes="(min-width:640px) 300px, 92px" alt="" decoding="sync" fetchpriority="low">`) : ""}</span><span><span class="caps">${dstr(i,{weekday:"short",month:"short",day:"numeric"})}${i===T?"<b>Today</b>":""}</span><h2>${esc(d.port)}</h2><p>${[land ? "" : esc(d.country), tm].filter(Boolean).join("<br>")}${wx?`<span class="wxl">${degF(wx.hi)}&deg;F / ${degC(wx.hi)}&deg;C, ${esc(wx.say.toLowerCase())}</span>`:""}</p></span>${CHEV}</button></li>`; }).join("")}</ol></div>`;
 }
 /* The city page of a port: what it is, what is good to know, what is worth seeing. The texts live in ports.js,
    which is fetched right after the first screen and kept on the phone for bad Wi-Fi. */
@@ -1444,7 +1590,7 @@ function citySheet(i){
   const k0 = imgOf(d), under = k0 && !isUrl(k0) && shots.some(s => /^https:/.test(s.src)) ? ` style="background-image:url(img/${esc(k0)}.jpg)"` : "";
   const gal = shots.length ? `<div class="cityimg${many ? " gal" : ""}"${under}><div class="gal-track" id="galTrack">${shots.map((s, n) => `<figure><img src="${esc(s.src)}" alt="${esc(d.port)}${many ? ", photo " + (n + 1) + " of " + shots.length : ""}" referrerpolicy="no-referrer"${n ? ' loading="lazy"' : ""}>${s.by || s.lic ? `<figcaption>Photo: ${esc([s.by, s.lic].filter(Boolean).join(", "))}</figcaption>` : ""}</figure>`).join("")}</div>${many ? `<button class="gal-b prev" data-act="gal" data-d="-1" aria-label="Previous photo">${CHEV}</button><button class="gal-b next" data-act="gal" data-d="1" aria-label="Next photo">${CHEV}</button><span class="gal-n" id="galN">1 / ${shots.length}</span>` : ""}</div>` : "";
   open(dstr(i,{weekday:"long",month:"long",day:"numeric"}), `${gal}
-    <div><span class="caps">${esc(d.country)}${relDay(i) ? " &middot; " + relDay(i) : ""}</span><h2 id="dlgTitle">${esc(d.port)}</h2>${c ? `<p class="lede">${esc(c.lead)}</p>` : ""}</div>
+    <div><span class="caps">${esc(d.country)}${relDay(i) ? ", " + relDay(i).toLowerCase() : ""}</span><h2 id="dlgTitle">${esc(d.port)}</h2>${c ? `<p class="lede">${esc(c.lead)}</p>` : ""}</div>
     ${times.length ? `<dl class="facts in">${times.map(f => `<div><dt class="caps">${f[0]}</dt><dd>${fmt(f[1])}</dd></div>`).join("")}</dl>` : ""}${wxHTML(i, true)}
     ${c && c.know && c.know.length ? `<div><h3 class="h3s">Good to <em>know</em></h3><ul class="know">${c.know.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
     ${c && c.see && c.see.length ? `<div><h3 class="h3s">Worth <em>seeing</em></h3><ul class="feat one">${c.see.map(x => `<li><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p><a class="btn out go" href="${esc(mapLink(d, x))}" target="_blank" rel="noopener noreferrer" data-act="map" data-n="${esc(x[0])}" data-p="${esc(d.port)}" aria-label="${esc(x[0])}: open in Google Maps">${PIN}Open in Google Maps</a></li>`).join("")}</ul></div>` : ""}
@@ -1475,7 +1621,7 @@ const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more
 function thanksHTML(m){
   if (lateOn && !m.late && shipText() <= plusH(m.b, LATE_HOURS)) return `<div class="latepg">${feedbackView(true)}</div>`;
   lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
-  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would be delighted to hear about your journey.</p><button class="btn" data-act="latefb">Share your experience</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">Joining another cruise? Sign in</button>` : ""}</div>`;
+  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would be delighted to hear about your journey.</p><button class="btn" data-act="latefb">Share your experience</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">Joining another cruise?</button>` : ""}</div>`;
 }
 /* A phone that showed the cruise that just ended, and has not left its review: the sign in page of the next cruise still offers
    the review of that cruise, for 48 hours. The phone cannot know whether its owner sailed on it or only had a look, so it asks. */
@@ -1483,11 +1629,11 @@ function lateLine(){ const m = tied(); if (!m || !thanksOn() || m.late || shipTe
   return `<div class="latecall"><p>Did your journey with us end ${esc(dstrAt(m.b))}? We would be grateful to hear about it.</p><button class="btn out" data-act="latefb">Share your experience</button></div>`; }
 const dstrAt = t => { const [y, mo, d] = String(t).slice(0, 10).split("-").map(Number), x = new Date(y, mo - 1, d), s = ship(); return x.getFullYear() === s.y && x.getMonth() + 1 === s.mo && x.getDate() === s.d ? "today" : "on " + x.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}); };
 function signHTML(){
-  if (signPick) return `<div class="signpg"><img src="img/mark.png" alt=""><h1>Please select <em>your name</em></h1><p class="lead">We found more than one guest in this stateroom.</p><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div>`;
-  return `<div class="signpg" data-keep><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p class="lead">Your daily program, itinerary and journey details, all in one place. Simply enter your stateroom number and name.</p>
+  if (signPick) return `<div class="signpg"><div class="hero"><h1>Please select <em>your name</em></h1><p class="lead">We found more than one guest in this stateroom.</p></div><div class="signform"><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div></div>`;
+  return `<div class="signpg" data-keep><div class="hero"><h1>Welcome <em>on board</em></h1><p class="lead">Your daily program, itinerary and journey details, all in one place. Simply enter your stateroom number and name.</p></div><div class="signform">
     <div class="field"><label class="caps" for="siRoom">Stateroom number</label><input id="siRoom" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="204"></div>
     <div class="field"><label class="caps" for="siName">Your name</label><input id="siName" maxlength="120" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First or last name"></div>
-    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Continue</button><p class="hint">You will only be asked once. Your program then stays on this phone for the rest of your journey.</p>${lateLine()}</div>
+    <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Continue</button><p class="hint">You will only be asked once. Your program then stays on this phone for the rest of your journey.</p>${lateLine()}</div></div>
     <div class="foot"><span class="caps">Transcend Connect</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 async function guestSign(pick){
@@ -1697,7 +1843,7 @@ document.addEventListener("click", ev => {
     const di = nearDay();
     sendFeedback({topic:pick.topic, rating:pick.rating, text:$("#fbText").value.trim(), port:program.days[di].port, day:di+1, ts:Date.now()});
     pick = {topic:null, rating:0}; quickText = ""; quickOn = false; buzz([14,50,22]);
-    open("Thank you", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p></div>${inEnd() ? "" : recoHTML("reco")}<button class="btn out" data-act="close">Close</button>`);
+    open("Quick feedback", `<div><h2 id="dlgTitle">Thank <em>you</em></h2><p class="lede" id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p></div>${inEnd() ? "" : recoHTML("reco")}<button class="btn out" data-act="close">Close</button>`);
   }
   else if (a==="reco"){ const di = nearDay(); sendFeedback({kind:"recommend", cid:recoId(), rating:+b.dataset.v, topic:"", text:"", port:program.days[di].port, day:di+1, ts:Date.now()}); buzz(12); const box = b.closest(".reco"); box.innerHTML = `<span class="caps lg">Thank you</span><p>Noted: ${+b.dataset.v} out of 10.</p>`; pop(box, .96); const other = $("#reco"); if (other && other !== box) other.remove(); }
   else if (a==="pulse") pulseTap(b);
@@ -1721,7 +1867,7 @@ dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName
    when the phone is online again, and the next time the app is opened. Each rating carries a random number, so the server
    stores it once even if it arrives twice. */
 const LIVE = location.protocol === "https:" && !/claude|anthropic/.test(location.hostname);
-const OUT = KEY + "-outbox", HELD = "Safely saved on your phone. It will be sent as soon as the connection returns.", SENT = "Thank you. Your words are now with our team on board.";
+const OUT = KEY + "-outbox", HELD = "Safely saved on your phone. It will be sent as soon as the connection returns.", SENT = "Your words are now with our team on board.";
 let outbox = []; try { const o = JSON.parse(localStorage.getItem(OUT)); if (Array.isArray(o)) outbox = o.filter(f => f && f.cid && Date.now() - (+f.ts || 0) < 14 * 864e5).slice(-50); } catch(e){}
 const saveOut = () => { try { localStorage.setItem(OUT, JSON.stringify(outbox)); } catch(e){} };
 const newId = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch(e){} return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12); };
