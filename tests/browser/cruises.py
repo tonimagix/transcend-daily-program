@@ -40,7 +40,7 @@ with sync_playwright() as p:
 
     # ---------- one cruise: the way the site runs today ----------
     a = api("program"); ok("one cruise: guests get the cruise that came with the app, straight from their phone", a["sid"] == MAGIC and a["program"] is None and a["ver"] == 0, a)
-    ok("one cruise: the workspace names the open cruise and says guests see it", "christmas spectacular" in low("#cwCruise") and "guests see this cruise now" in low("#cwCruise") and pg.locator("#cwCruise select").count() == 0, txt("#cwCruise"))
+    ok("one cruise: the workspace names the open cruise and says guests see it", "christmas spectacular" in low("#cwCruise") and "guests see this cruise now" in low("#cwCruise") and pg.locator("#cwCruise [data-c2=cruise]").count() == 0, txt("#cwCruise"))
     nav("settings")
     ok("one cruise: the list has one line, running, seen by guests", pg.locator(".mx.cruises tbody tr").count() == 1 and "running, guests see it now" in low(".mx.cruises tbody"), txt(".mx.cruises tbody"))
     ok("the cruise guests see cannot be taken off the list", pg.locator("[data-c=rmcruise]").count() == 0)
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     ok("a new cruise comes with the standard swap: it starts at 12:00 PM and ends at 12:00 PM", pg.input_value("#sfFrom") == "12:00" and pg.input_value("#sfUntil") == "12:00", [pg.input_value("#sfFrom"), pg.input_value("#sfUntil")])
     two("[data-c=loadsample]"); nav("settings")
     pg.fill("#sfTitle", "Rhine in Spring"); pg.fill("#sfName", "Spring FAM, travel agents"); pg.fill("#sfStart", "2026-12-13"); pg.fill("#sfGuests", "60"); pg.fill("#sfFrom", "14:00"); pg.fill("#sfUntil", "10:00"); pg.wait_for_timeout(1900)
-    opts = pg.locator("#cwCruise select option").all_inner_texts()
+    opts = pg.locator("#cwCruise [data-c2=cruise] option").all_inner_texts()
     ok("the new cruise reads by its internal name and its times, right away", len(opts) == 2 and "Spring FAM, travel agents, Dec 13, 2026, 2:00 PM to Dec 20, 2026, 10:00 AM, not published yet" in opts[1], opts)
     ok("the running cruise stands first, the new one after it", "Christmas Spectacular" in opts[0] and "guests see it now" in opts[0], opts)
     w = api("workspace"); new = [x for x in w["cruises"] if x["sid"] != MAGIC][0]; NEW = new["sid"]
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     ok("discard: the cruise is back to what was published", (w["draft"] or {}).get("draft") is None and pg.input_value("#sfStart") == "2026-12-13" and pg.input_value("#sfFrom") == "14:00", [w["draft"], pg.input_value("#sfStart"), pg.input_value("#sfFrom")])
 
     # and the other way round: dates that take the running cruise away from guests
-    pg.select_option("#cwCruise select", MAGIC); pg.wait_for_timeout(1200); nav("settings")
+    pg.select_option("#cwCruise [data-c2=cruise]", MAGIC); pg.wait_for_timeout(1200); nav("settings")
     pg.fill("#sfStart", "2026-12-21"); pg.wait_for_timeout(1900); pg.click("#cwPublish"); pg.wait_for_timeout(800)
     ok("dates that move the running cruise away: the sheet says guests no longer see it and get the welcome page", "with these dates guests no longer see this cruise. they see the welcome page instead" in low("#dlg"), low("#dlg")[:400])
     pg.click("#dlg [data-act=close] >> nth=-1"); pg.wait_for_timeout(600); two("#cwDiscard"); nav("settings")
@@ -106,11 +106,11 @@ with sync_playwright() as p:
     ok("a click on the other cruise opens it, with its own numbers: none yet", "4.0" not in txt("#cwMain h1") and "coming" in low("#cwCruise .cs"), [txt("#cwMain h1"), txt("#cwCruise .cs")])
     nav("insights"); until(pg, "!!document.querySelector('#cwMain h1')")
     ok("coming cruise: no guest activity", "no guest activity" in low("#cwMain h1"), txt("#cwMain h1"))
-    pg.select_option("#cwCruise select", MAGIC); until(pg, "/opened/.test((document.querySelector('#cwMain h1') || {}).textContent || '')")
+    pg.select_option("#cwCruise [data-c2=cruise]", MAGIC); until(pg, "/opened/.test((document.querySelector('#cwMain h1') || {}).textContent || '')")
     ok("back on the running cruise: its own activity, six opens", "6 times" in txt("#cwMain h1").replace("\n", " "), txt("#cwMain h1"))
-    pg.select_option("#cwCruise select", NEW); until(pg, "/No guest/.test((document.querySelector('#cwMain h1') || {}).textContent || '')")
+    pg.select_option("#cwCruise [data-c2=cruise]", NEW); until(pg, "/No guest/.test((document.querySelector('#cwMain h1') || {}).textContent || '')")
     ok("and the numbers of one cruise never stand under the name of another", "no guest activity" in low("#cwMain h1"), txt("#cwMain h1"))
-    pg.select_option("#cwCruise select", MAGIC); pg.wait_for_timeout(1200)
+    pg.select_option("#cwCruise [data-c2=cruise]", MAGIC); pg.wait_for_timeout(1200)
 
     # ---------- the official report ----------
     nav("feedback"); until(pg, "!!document.querySelector('[data-c=repmake]')")
@@ -144,7 +144,7 @@ with sync_playwright() as p:
     ep.request.post(B + "/api/login", headers=H, data=json.dumps({"email": "kim@transcend.test", "password": code})); ep.request.post(B + "/api/password", headers=H, data=json.dumps({"current": code, "next": "kim-exec-pass-2026"}))
     ep.goto(B + "/#crew"); ep.wait_for_selector("body.crewmode", timeout=9000); until(ep, "!!document.querySelector('.mx.sail')")
     et = lambda sel: ep.inner_text(sel)
-    ok("executive: sees both cruises and can choose", ep.locator("#cwCruise select option").count() == 2 and "KPI" in et("#cwNav").upper() and "KPIS" not in et("#cwNav").upper() and "CRUISES" not in et("#cwNav").upper(), et("#cwNav"))
+    ok("executive: sees both cruises and can choose", ep.locator("#cwCruise [data-c2=cruise] option").count() == 2 and "KPI" in et("#cwNav").upper() and "KPIS" not in et("#cwNav").upper() and "CRUISES" not in et("#cwNav").upper(), et("#cwNav"))
     ok("executive: the comparison and the register are there", ep.locator(".mx.sail tbody tr").count() == 2 and "TC-2026-0001" in et(".mx.reg"))
     ok("executive on a phone: nothing runs off the side", ep.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0)
     ok("executive: no button that adds, changes or removes a cruise", ep.locator("[data-c=addcruise], [data-c=rmcruise], #sfTitle").count() == 0 and ep.locator("#cwPublish:visible").count() == 0)
@@ -161,12 +161,12 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width": 1366, "height": 900})
 
     # ---------- taking a cruise off the list ----------
-    pg.select_option("#cwCruise select", NEW); pg.wait_for_timeout(1200); nav("settings"); sent.clear()
+    pg.select_option("#cwCruise [data-c2=cruise]", NEW); pg.wait_for_timeout(1200); nav("settings"); sent.clear()
     pg.click("[data-c=rmcruise]"); pg.wait_for_timeout(300)
     ok("take a cruise off the list: the first click only asks", "click again to take it off the list" in low("[data-c=rmcruise]") and not sent, [low("[data-c=rmcruise]"), sent])
     pg.click("[data-c=rmcruise]"); pg.wait_for_timeout(1500)
     w = api("workspace")
-    ok("take a cruise off the list: it is gone, the running cruise is open again", [x["sid"] for x in w["cruises"]] == [MAGIC] and pg.locator(".mx.cruises tbody tr").count() == 1 and pg.locator("#cwCruise select").count() == 0, [x["sid"] for x in w["cruises"]])
+    ok("take a cruise off the list: it is gone, the running cruise is open again", [x["sid"] for x in w["cruises"]] == [MAGIC] and pg.locator(".mx.cruises tbody tr").count() == 1 and pg.locator("#cwCruise [data-c2=cruise]").count() == 0, [x["sid"] for x in w["cruises"]])
     ok("guests never noticed any of it", api("program") == a, api("program"))
     ok("the reports of the running cruise are still in the register", len(api("reports?sid=" + MAGIC)["reports"]) == 3)
     ok("no errors on the page", not errs, errs[:3])

@@ -59,7 +59,7 @@ http.createServer(async (rq, rs) => {
     // Only on this local server, for the tests: what the stand-in for the weather service does (on, down, none).
     if (url.pathname === "/__wx") { const mode = url.searchParams.get("mode"); if (["on", "down", "none"].includes(mode)) wxMode = mode; rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ mode: wxMode })); return; }
     if (url.pathname === "/__clock") { const at = url.searchParams.get("at"); if (at && Number.isFinite(Date.parse(at))) setClock(at); rs.writeHead(200, { "content-type": "application/json" }); rs.end(JSON.stringify({ now: shipNow() })); return; }
-    if (url.pathname.startsWith("/api/")) {
+    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/brand/")) {
       const chunks = []; for await (const c of rq) chunks.push(c);
       const res = await api(new Request(url, { method: rq.method, headers: rq.headers, body: ["GET", "HEAD"].includes(rq.method) ? undefined : Buffer.concat(chunks) }), { ip: rq.socket.remoteAddress });
       const headers = {}; res.headers.forEach((v, k) => { headers[k] = v; });

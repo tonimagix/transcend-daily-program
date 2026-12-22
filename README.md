@@ -1,6 +1,6 @@
 # Transcend Connect Daily Program
 
-The guest daily program for Transcend Connect, the team workspace behind it, and the server that connects them.
+The guest daily program for the Transcend ships, the team workspace behind it, and the server that connects them.
 Everything runs on GitHub and Netlify. Nothing else.
 
 ## What is in here
@@ -10,6 +10,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `site/` | The app guests and the team open. Plain files, no build step. |
 | `site/index.html` | Guest app: program, itinerary, quick feedback, survey, add to home screen. Phone first, with its own laptop layout. |
 | `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPI, team, share. Loaded only after sign in. |
+| `site/brand.js` | From the logo of a client to colors that can be read. Used by the workspace and by the server. |
 | `site/eo.js` | Reads an Event Order (Excel) in the browser: the Itinerary tab and the Day tabs. Loaded only when the team chooses a file. |
 | `site/program.js` | The cruise that ships with the app. Guests see it until the team publishes from the workspace. |
 | `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
@@ -33,7 +34,10 @@ Everything runs on GitHub and Netlify. Nothing else.
 | Official report: guest insights | No | No | Yes | Yes |
 | Add people and set their level | No | Yes | No | Yes |
 | Insights: what guests open and tap | No | No | View only | Yes |
+| Client brand of a cruise, the list of ships | No | No | No | Yes |
 | Give or remove admin access | No | No | No | Yes |
+
+Every person works on one ship, on several, or on all of them (see "Several ships"). The level says what a person can do, the ships say where.
 
 The server checks the level on every request. The browser is never trusted.
 
@@ -342,6 +346,37 @@ At the bottom of every guest page stand three quiet links: **Privacy**, **Terms 
 The guest app counts what is opened and tapped: sections, days, events, city pages, the install pop-up, the Health button, ratings sent.
 No name, no stateroom, no location. Each phone makes up a random number once, so it is counted once.
 Devices where the team has signed in are left out, and so are browsers that ask not to be tracked.
+
+## Several ships
+
+Transcend Connect was the first ship, and everything that was here before there were others belongs to it: no cruise, guest list,
+rating or link was changed or moved (`20261222230000_ships_and_brands.sql` only adds tables and columns).
+
+- The ship of a cruise, and its client brand, stand beside the program in the table `cruise_meta`. No line there means: Connect, in the
+  Transcend look. Publishing a program never touches it.
+- **Guests.** Every ship has its own address and QR code: the plain address is Connect, `/evolve` and `/create` are the others (a ship
+  added later gets `/?s=<id>`). The page for its code is Share, with that ship open. The phone keeps its ship for 30 days.
+- A phone that opens the plain address while several ships sail: if every running cruise has a guest list, the sign in finds the ship by
+  the name and the stateroom, and asks only when both fit on two ships. If one of them has no guest list, the phone asks for the ship, once.
+  A phone that already belonged to a running cruise is on Connect and is not asked.
+- While only Connect sails, the answers of the server are word for word what they were before (`shipBits` in `api.mjs`), and the phone sends the same requests.
+- **Team.** Someone with one ship sees that ship and nothing of the others: cruises, guests, ratings, reports, activity. Someone with several
+  chooses the ship at the top, before the cruise. The server checks it on every request (`mine` in `api.mjs`).
+- A cruise can move to another ship, with everything it has, but not while guests see it.
+- Every ship has its own crew code. The one of Connect kept its place on the shelf.
+
+## The client brand
+
+The admin can give one cruise the look of the client who chartered it: Cruises, Client brand.
+
+- The logo is made ready in the browser: a plain background comes off (also inside letters), the empty edge is cut, an SVG becomes a picture. The server takes only a PNG.
+- The colors come from the logo (`palettes` in `site/brand.js`). With the AI switched on it adds up to three more suggestions, at most 40 logos a day.
+- A brand has two colors, like our own: a dark one for text and buttons, a light one for the header and highlights. Whatever is chosen,
+  the server makes it readable: white on dark at least 7 to 1, dark on light at least 5.5 to 1.
+- The logo stands on the light color, on white or on the dark color, whichever shows all of it. The admin can change that.
+- Guests of that cruise see it everywhere: sign in, pages, header, app icon, browser bar. The letters stay ours, and so do the workspace, the reports and every other cruise.
+- "Only signed in guests" keeps the client private: before the sign in the page is ours, and the server does not send the name.
+- It counts as soon as it is saved, after a second click, without publishing the program. "Back to the Transcend look" takes it away again.
 
 ## Cruises by date
 

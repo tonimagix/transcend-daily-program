@@ -114,7 +114,7 @@ function closing(d, notes) {
   d.gap(5); d.para(`Report ${d.meta.number}, issued ${d.meta.issuedText} ship time by ${d.meta.by}.`, { size: 8.8, font: "m500" });
 }
 async function save(d, title) {
-  d.doc.setTitle(title); d.doc.setAuthor(d.meta.by); d.doc.setSubject(d.meta.cruise); d.doc.setCreator("Transcend Connect daily program"); d.doc.setProducer("Transcend Connect daily program");
+  d.doc.setTitle(title); d.doc.setAuthor(d.meta.by); d.doc.setSubject(d.meta.cruise); { const by = (d.meta.ship || "Transcend Connect") + " daily program"; d.doc.setCreator(by); d.doc.setProducer(by); }
   d.doc.setCreationDate(new Date(d.meta.issuedAt)); d.doc.setModificationDate(new Date(d.meta.issuedAt));
   return d.doc.save();
 }
