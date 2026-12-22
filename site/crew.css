@@ -7,13 +7,13 @@
 .cw-head{position:sticky;top:0;z-index:12}
 /* stays perfectly still while the page below it dissolves from one section to the next */
 .cw-head{view-transition-name:cwhead}
-.cw-strip{background:var(--navy);color:#fff;height:34px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 max(20px,calc((100vw - 1200px)/2 + 40px));font-size:11px;font-weight:400;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.cw-strip{background:var(--navy);color:#fff;height:34px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 max(20px,calc((100vw - var(--wide))/2 + 40px));font-size:11px;font-weight:400;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .cw-strip b{font-weight:400;color:var(--butter)}
 .cw-strip span{overflow:hidden;text-overflow:ellipsis}
 .cw-strip span:first-child{flex:none}
 .cw-strip .dim{opacity:.72;font-weight:400;letter-spacing:.06em;text-transform:none;font-size:12.5px}
 .cw-strip button{color:#fff;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;text-underline-offset:3px;flex:none}
-.cw-bar{background:var(--butter);height:76px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;padding:0 max(20px,calc((100vw - 1200px)/2 + 40px));box-shadow:0 1px 0 rgba(8,26,61,.14)}
+.cw-bar{background:var(--butter);height:76px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;padding:0 max(20px,calc((100vw - var(--wide))/2 + 40px));box-shadow:0 1px 0 rgba(8,26,61,.14)}
 .cw-bar{grid-template-columns:max-content 1fr auto;gap:18px}
 .cw-bar img{height:34px;width:auto;flex:none}
 .cw-tabs{display:grid;grid-auto-flow:column;grid-auto-flow:row;grid-template-columns:repeat(var(--n),minmax(0,98px));justify-content:start;justify-self:start;margin-left:10px;max-width:100%;position:relative;height:76px}
@@ -37,7 +37,7 @@
 .cw-link.sure{color:#8C2417;text-decoration-thickness:2px}
 .cw-btn.sure,.cw-btn.out.sure{background:#8C2417;color:#fff;box-shadow:none}
 .cw-addday.sure,.cw-addday.sure:hover{color:#8C2417}
-.cw-main{max-width:1200px;margin:0 auto;padding:0 40px}
+.cw-main{max-width:var(--wide);margin:0 auto;padding:0 40px}
 
 /* Text you can edit looks like text. A hairline appears on hover, butter when you are in it. */
 #crew [contenteditable]{outline:0;cursor:text;transition:background .2s,box-shadow .2s;min-width:1.5ch}
@@ -333,7 +333,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
   #crew.many .cw-tabs .ind{bottom:6px}
 }
 /* ---------- which cruise is open: a quiet line under the tabs ---------- */
-.cw-cruise{max-width:1200px;margin:0 auto;padding:14px 40px 0;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;font-size:14.5px;min-height:48px}
+.cw-cruise{max-width:var(--wide);margin:0 auto;padding:14px 40px 0;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;font-size:14.5px;min-height:48px}
 .cw-cruise[hidden]{display:none}
 .cw-cruise>.caps{color:var(--grey)}
 .cw-cruise b{font-weight:400}
@@ -789,7 +789,7 @@ body.crewmode #dlg .kv dd{min-width:0;overflow-wrap:anywhere;font-family:var(--s
 body.crewmode #dlg .kv dt{flex:none}
 body.crewmode #dlg .kv div{flex-wrap:wrap;gap:4px 16px}
 /* the bars and the page share one left edge */
-@media (min-width:1000px){.cw-strip,.cw-bar{padding-left:max(40px,calc((100vw - 1200px)/2 + 40px));padding-right:max(40px,calc((100vw - 1200px)/2 + 40px))}}
+@media (min-width:1000px){.cw-strip,.cw-bar{padding-left:max(40px,calc((100vw - var(--wide))/2 + 40px));padding-right:max(40px,calc((100vw - var(--wide))/2 + 40px))}}
 @media (min-width:701px) and (max-width:999px){.cw-cruise{padding-left:20px;padding-right:20px}.cw-key{flex-wrap:nowrap}.cw-addday{width:96px;text-align:center}}
 @media (max-width:700px){
   .bl{grid-template-columns:minmax(0,1fr) auto}
@@ -898,3 +898,15 @@ body.crewmode #dlg .kv div{flex-wrap:wrap;gap:4px 16px}
   #crew .er .side .cw-link{padding-left:9px;padding-right:9px}
 }
 @media (min-width:1000px) and (max-width:1199px){#crew .cw-grid{grid-template-columns:minmax(0,344px) minmax(0,1fr);column-gap:32px}#crew .cw-grid .facts dd input{font-size:17px;padding:8px 6px}}
+
+/* ---------- the workspace on a laptop and a monitor ----------
+   Every page uses the same width, so all titles, tables and forms end on one edge. Sentences stay short enough to read. */
+@media (min-width:1000px){
+  .pg,.gp{max-width:none}
+  .pg .rp-lede,.pg p.body,.rp-official .body{max-width:78ch;text-wrap:pretty}
+  .rp-lede{max-width:64ch;text-wrap:balance}
+  .rp h1{max-width:none}
+}
+@media (min-width:1700px){
+  #crew .cw-grid{grid-template-columns:minmax(0,480px) minmax(0,1fr);column-gap:80px}
+}

@@ -255,6 +255,9 @@ how many characters, and keeps every word in the box. In the official report a l
   on screen is set with `order` in the style sheet.
 - **Folding phone opened, tablet, phone on its side (640 to 999 px).** Two columns over the whole width, tabs at the bottom.
 - **Laptop (from 1000 px)**, and a wider page from 1700 px (`--wide`).
+  The photo takes the height that is left, so the times of the port are on the first screen, also at 1366 x 650. While the guest
+  reads down, the times, the weather and the note stay beside the program. Sign in: the water fills the left half. Health starts
+  on the same edge as the program. In the workspace every page has the same width and ends on the same edge.
 - **Sign in, welcome, thank you** stand on the brand's water (`.hero`, `.closedpg`, `.done`).
 - **Workspace on a phone.** With nothing to publish only the assistant is at the bottom. With a change, Publish takes the bottom and
   the assistant stands above it (the class `dirty` on `#crew`). The events come before the settings of the day.

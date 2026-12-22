@@ -41,6 +41,13 @@ with sync_playwright() as p:
                 if w < 640: ok(f"{lab}: what is happening now comes before the weather, and starts on the first screen of a normal phone", pg.evaluate("document.querySelector('#dayBody .nowband').getBoundingClientRect().top < document.querySelector('#glance .wx').getBoundingClientRect().top") and (h < 800 or pg.evaluate("document.querySelector('#dayBody .nowband').getBoundingClientRect().top < innerHeight - 70")))
                 if w in (344, 690): pg.screenshot(path=SHOTS + f"design_{w}.png")
             c.close()
+    # ---------- a laptop and a monitor, with the height a browser really leaves ----------
+    for w, h in ((1024, 700), (1366, 650), (1536, 730), (1440, 820), (1920, 970), (2560, 1300)):
+        c, pg = page(w, h); top = lambda q: pg.evaluate("q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; }", q)
+        f = top("#glance .facts"); ok(f"{w} x {h}: the times of the port are on the first screen", f[3] <= h, f)
+        pg.evaluate("scrollTo(0, document.querySelector('.band').getBoundingClientRect().top + scrollY - innerHeight)"); pg.wait_for_timeout(400); g, b = top("#glance"), top(".bar")
+        ok(f"{w} x {h}: the times stay in view below the header while the guest reads down", g[1] >= b[3] and g[1] < h / 2 and g[3] <= top(".band")[1], [g, b])
+        pg.evaluate("scrollTo(0, 0)"); left = top("#dayTitle h1")[0]; pg.locator("[data-act=tab][data-t=health]").first.click(); pg.wait_for_timeout(900); ok(f"{w} x {h}: Health starts on the same edge as the program", abs(top("#p-health h1")[0] - left) <= 1, [left, top("#p-health h1")]); c.close()
     # ---------- the workspace on a phone, with the assistant on ----------
     for w, h in ((344, 882), (390, 844), (690, 829)):
         c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", has_touch=True, is_mobile=True, storage_state=adm.storage_state()); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -56,6 +63,11 @@ with sync_playwright() as p:
     for k in ("program", "guests", "feedback", "settings", "team", "share", "insights"):
         pg.locator(f"[data-c=nav][data-s={k}]").first.click(); pg.wait_for_timeout(900); t = pg.evaluate(BOLD)
         if t: heavy[k] = t
+    edge = pg.evaluate("document.querySelector('.cw-cruise').getBoundingClientRect().right - parseFloat(getComputedStyle(document.querySelector('.cw-cruise')).paddingRight)"); off = {}
+    for k in ("guests", "settings", "team"):
+        pg.locator(f"[data-c=nav][data-s={k}]").first.click(); pg.wait_for_timeout(700); r = pg.evaluate("Math.max(...[...document.querySelectorAll('.pg, .pg table')].map(e => Math.round(e.getBoundingClientRect().right)))")
+        if abs(r - edge) > 2: off[k] = [r, edge]
+    ok("every page of the workspace ends on the same edge", off == {}, off)
     ok("nothing is bold in the workspace", heavy == {}, heavy); c.close()
     ok("no errors on any page", errs == [], errs[:5]); br.close()
 print("ALL PASSED" if ok_all else "SOMETHING FAILED"); sys.exit(0 if ok_all else 1)
