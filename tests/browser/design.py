@@ -28,6 +28,8 @@ with sync_playwright() as p:
     c, pg = page(390, 844); look = pg.evaluate("""(() => { const f = e => getComputedStyle(e), h = document.querySelector('#p-program h1'), top = document.querySelector('header'); return {title:f(h).fontFamily, text:f(document.body).fontFamily, ink:f(h).color, loaded:[...document.fonts].filter(x => x.status === 'loaded').map(x => x.family.replace(/"/g, '')), failed:[...document.fonts].filter(x => x.status === 'error').length}; })()""")
     ok("titles in Georgia, text in Calibri, in Midnight Blue", "TC Serif" in look["title"] and "TC Sans" in look["text"] and look["ink"] == "rgb(8, 26, 61)", look)
     ok("the letters load, none is missing", {"TC Serif", "TC Sans", "TC Figures"} <= set(look["loaded"]) and look["failed"] == 0, look)
+    BOLD = "[...new Set([...document.querySelectorAll('body *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && +getComputedStyle(e).fontWeight > 400).map(e => e.tagName + '.' + e.className))]"
+    ok("nothing is bold in the guest app", pg.evaluate(BOLD) == [], pg.evaluate(BOLD))
     edges = page(390, 844, True); left = edges[1].evaluate("[...new Set([...document.querySelectorAll('#p-program .facts dt')].map(e => Math.round(e.getBoundingClientRect().left)))]"); ok("larger text: every label starts on the same edge", len(left) == 1, left); edges[0].close(); c.close()
     for w, h, name in ((320, 568, "smallest phone"), (344, 882, "folding phone, closed"), (360, 740, "phone"), (390, 844, "phone"), (430, 932, "large phone"), (560, 900, "between"), (690, 829, "folding phone, open"), (829, 690, "folding phone, open, turned"), (844, 390, "phone on its side"), (768, 1024, "tablet"), (1024, 768, "tablet, turned"), (1440, 900, "laptop"), (2560, 1300, "wide monitor")):
         for big in (False, True):
@@ -50,5 +52,10 @@ with sync_playwright() as p:
         r = pg.evaluate("(() => { const a = document.getElementById('cwAi').getBoundingClientRect(), b = document.getElementById('cwPublish').getBoundingClientRect(), t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return [a.bottom <= b.top, !!t.closest('#cwPublish')]; })()"); ok(f"{w}: something to publish: Publish is there and nothing covers it", r == [True, True], r)
         pg.tap("#cwPublish"); pg.wait_for_timeout(800); ok(f"{w}: a tap on Publish opens the check before publishing", "Publish to guests?" in " ".join(pg.inner_text("#dlg").split())); pg.tap("#dlg [data-act=close]"); pg.wait_for_timeout(500)
         pg.click("#cwDiscard"); pg.wait_for_timeout(300); pg.click("#cwDiscard"); pg.wait_for_timeout(1500); c.close()
+    c = br.new_context(viewport={"width": 1440, "height": 900}, service_workers="block", storage_state=adm.storage_state()); pg = c.new_page(); pg.goto(B + "/#crew"); pg.wait_for_selector("body.crewmode", timeout=9000); pg.wait_for_timeout(1200); heavy = {}
+    for k in ("program", "guests", "feedback", "settings", "team", "share", "insights"):
+        pg.locator(f"[data-c=nav][data-s={k}]").first.click(); pg.wait_for_timeout(900); t = pg.evaluate(BOLD)
+        if t: heavy[k] = t
+    ok("nothing is bold in the workspace", heavy == {}, heavy); c.close()
     ok("no errors on any page", errs == [], errs[:5]); br.close()
 print("ALL PASSED" if ok_all else "SOMETHING FAILED"); sys.exit(0 if ok_all else 1)
