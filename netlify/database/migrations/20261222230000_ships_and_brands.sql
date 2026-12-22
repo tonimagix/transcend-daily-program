@@ -20,11 +20,12 @@ CREATE TABLE cruise_meta (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 3. Which ships a person works on. An empty list means every ship, also the ones added later. The admin always has every ship.
---    The ship team that is here today works on Connect.
+-- 3. The ship a person works on. The ship team has exactly one. Management, executives and the admin have the whole fleet, so nothing
+--    is written down for them. The ship team that is here today works on Connect.
 ALTER TABLE users ADD COLUMN ships TEXT[] NOT NULL DEFAULT '{}';
 UPDATE users SET ships = '{connect}' WHERE role = 'ship';
 
--- 4. The activity list says on which ship something happened. Empty: it concerns no ship (a new person, say).
+-- 4. The activity list says on which ship something happened. A ship team sees only what happened on its own ship.
+--    Empty: it concerns the office (a new manager, say). Everything so far happened on Connect.
 ALTER TABLE activity ADD COLUMN ship TEXT NOT NULL DEFAULT '';
-UPDATE activity SET ship = 'connect' WHERE kind NOT LIKE 'user_%' AND kind NOT IN ('setup', 'password_reset');
+UPDATE activity SET ship = 'connect';

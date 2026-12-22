@@ -62,13 +62,21 @@ test("the team of one ship sees and changes only that ship", async () => {
   assert.deepEqual((await onC("GET", "workspace")).body.ships.map(x => x.id), ["connect"], "a ship team without a choice stays on Connect"); assert.equal((await office("GET", "workspace")).body.ships.length, 3);
   assert.equal((await onE("GET", "workspace?ship=connect")).body.ship, "evolve"); assert.deepEqual((await onE("GET", "workspace?cruise=con-1")).body.cruises.map(c => c.sid), ["evo-1"], "asking for the cruise of another ship opens the own one");
   for (const [m, p, b] of [["PUT", "draft", { sid: "con-1", draft: prog("con-1", "Mine"), ver: 0 }], ["PUT", "program", { program: prog("con-1", "Mine"), base: 1, summary: "x" }], ["PUT", "guests?sid=con-1", { list: [] }], ["GET", "guests?sid=con-1"], ["GET", "feedback?sid=con-1"], ["PUT", "cruises/con-1/ship", { ship: "evolve" }]]) { const r = await onE(m, p, b); assert.equal(r.status, 403, m + " " + p + " " + r.status); }
-  assert.deepEqual((await onE("GET", "sailings?ship=all")).body.sailings.map(s => s.sid).filter(s => s === "con-1"), []);
+  assert.deepEqual((await onE("GET", "sailings?ship=all")).body.sailings.map(s => s.sid).filter(s => s !== "evo-1"), []);
+  // nothing at all about the other ship, in any answer an Evolve crew member can get
+  for (const p of ["workspace", "workspace?ship=connect", "workspace?cruise=con-1", "sailings", "sailings?ship=connect", "feedback", "feedback?sid=evo-1", "guests?sid=evo-1", "reports?sid=evo-1", "fraud", "word?s=connect", "word?c=con-1", "crewcode?ship=connect", "me"]) { const r = await onE("GET", p), t = JSON.stringify(r.body); assert.ok(!/con-1|Transcend Connect|Rhine|Carla/.test(t), p + " says something about Connect: " + (/.{40}(con-1|Transcend Connect|Rhine|Carla).{40}/.exec(t) || [])[0]); }
+  for (const p of ["users", "insights?sid=evo-1"]) assert.equal((await onE("GET", p)).status, 403, p);
   assert.equal((await guest("GET", "program?s=connect")).body.ver, 1, "Connect is untouched");
 });
-test("who works where: the admin decides, and it counts at once", async () => {
-  let r = await boss("PATCH", "users/" + idE, { ships: ["connect", "evolve"] }); assert.deepEqual(r.body.users.find(u => u.id === idE).ships, ["connect", "evolve"]); assert.deepEqual((await onE("GET", "workspace")).body.ships.map(x => x.id), ["connect", "evolve"]);
-  r = await boss("PATCH", "users/" + idE, { ships: ["evolve"] }); assert.deepEqual((await onE("GET", "workspace")).body.ships.map(x => x.id), ["evolve"]);
-  assert.equal((await onE("PATCH", "users/" + idE, { ships: ["*"] })).status, 403); assert.equal((await boss("PATCH", "users/" + idE, { ships: ["atlantis"] })).status, 400);
+test("one ship for each crew member, the whole fleet for the office, and a move counts at once", async () => {
+  const at = async () => (await onE("GET", "workspace")).body.ships.map(x => x.id), row = r => { const u = r.body.users.find(x => x.id === idE); return [u.role, u.ships]; };
+  for (const ships of [["connect", "evolve"], ["*"], ["atlantis"], []]) assert.equal((await boss("PATCH", "users/" + idE, { ships })).status, 400, "a crew member has exactly one ship: " + ships); assert.deepEqual(await at(), ["evolve"]);
+  assert.equal((await onE("PATCH", "users/" + idE, { ships: ["connect"] })).status, 403, "nobody of the crew moves himself"); assert.deepEqual(row(await office("PATCH", "users/" + idE, { ships: ["connect"] })), ["ship", ["connect"]], "management can"); assert.deepEqual(await at(), ["connect"]); assert.equal((await onE("GET", "feedback?sid=evo-1")).status, 403, "the old ship is closed from that moment");
+  assert.deepEqual(row(await office("PATCH", "users/" + idE, { ships: ["evolve"] })), ["ship", ["evolve"]]); assert.deepEqual(await at(), ["evolve"]);
+  assert.deepEqual(row(await boss("PATCH", "users/" + idE, { role: "management" })), ["management", []], "a manager has the whole fleet"); assert.equal((await at()).length, 3); assert.equal((await boss("PATCH", "users/" + idE, { ships: ["evolve"] })).status, 400, "and cannot be put on one ship");
+  assert.deepEqual(row(await boss("PATCH", "users/" + idE, { role: "ship", ships: ["evolve"] })), ["ship", ["evolve"]]); assert.deepEqual(await at(), ["evolve"]);
+  const acts = async w => JSON.stringify((await w("GET", "workspace")).body.activity); assert.ok(!/Carla|Olga, management/.test(await acts(onE)), "the activity of other ships and of the office stays there"); assert.ok(/Carla/.test(await acts(onC)) && !/on Transcend Evolve/.test(await acts(onC)));
+  await q(`UPDATE users SET ships = '{}' WHERE id = $1`, [idE]); assert.deepEqual(await at(), ["connect"], "a crew login without a ship gets the first ship, never all of them"); await q(`UPDATE users SET ships = '{evolve}' WHERE id = $1`, [idE]);
 });
 test("a guest is found on the right ship, and asked only when two fit", async () => {
   for (const [sid, list] of [["con-1", [{ name: "Ann Smith", room: "204" }, { name: "Paul West", room: "110" }]], ["evo-1", [{ name: "John Smith", room: "204" }, { name: "Rosa Lind", room: "311" }]]]) assert.equal((await boss("PUT", "guests?sid=" + sid, { list })).status, 200);

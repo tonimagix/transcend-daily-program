@@ -37,7 +37,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | Client brand of a cruise, the list of ships | No | No | No | Yes |
 | Give or remove admin access | No | No | No | Yes |
 
-Every person works on one ship, on several, or on all of them (see "Several ships"). The level says what a person can do, the ships say where.
+The ship team works on one ship and sees nothing of the others. Management, executives and the admin have the whole fleet (see "Several ships").
 
 The server checks the level on every request. The browser is never trusted.
 
@@ -360,8 +360,12 @@ rating or link was changed or moved (`20261222230000_ships_and_brands.sql` only 
   the name and the stateroom, and asks only when both fit on two ships. If one of them has no guest list, the phone asks for the ship, once.
   A phone that already belonged to a running cruise is on Connect and is not asked.
 - While only Connect sails, the answers of the server are word for word what they were before (`shipBits` in `api.mjs`), and the phone sends the same requests.
-- **Team.** Someone with one ship sees that ship and nothing of the others: cruises, guests, ratings, reports, activity. Someone with several
-  chooses the ship at the top, before the cruise. The server checks it on every request (`mine` in `api.mjs`).
+- **Ship team.** Every ship is a workspace of its own, with a crew of its own. A crew member has exactly one ship and gets nothing of any other,
+  not even its name: no cruise, guest, rating, report or activity. The server checks it on every request (`full`, `home` and `mine` in `api.mjs`),
+  and `ships.py` reads everything the server sends to a crew member. Everyone who was in the ship team before belongs to Connect.
+- **Office.** Management, executives and the admin have the whole fleet. They choose the ship at the top, before the cruise. On the Team page the people
+  stand under their ship, and a crew member moves to another ship with one choice and one question. It counts from the next click on the other side.
+- **KPI of the fleet.** KPI, Whole fleet: all ships together, ship by ship, and every cruise with its ship. Also as an Excel file.
 - A cruise can move to another ship, with everything it has, but not while guests see it.
 - Every ship has its own crew code. The one of Connect kept its place on the shelf.
 

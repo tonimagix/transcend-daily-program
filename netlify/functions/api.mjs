@@ -650,8 +650,10 @@ export default async (req, context) => {
     }
     if (me.mustChange) return fail(403, "Choose your own password first.", { mustChange: true });
     const can = (...roles) => roles.includes(me.role), editor = can("ship", "management", "admin"), isAdmin = me.role === "admin";
-    // The ships of this person. An empty list means every ship. The admin always has every ship.
-    const SH = await shipList(), full = isAdmin || !(me.ships || []).length, myShips = SH.filter(x => full || me.ships.includes(x.id)), sees = id => myShips.some(x => x.id === id);
+    // Each ship is a workspace of its own, with a crew of its own. Someone of the ship team works on exactly one ship and gets nothing
+    // of any other: no cruise, guest, rating, report or activity. Management, executives and the admin have the whole fleet.
+    // A ship team login without a ship (added by an older version of this app) belongs to the first ship, never to all of them.
+    const SH = await shipList(), full = me.role !== "ship", home = full ? "" : (SH.find(x => (me.ships || []).includes(x.id)) || { id: FIRST }).id, myShips = SH.filter(x => full || x.id === home), sees = id => myShips.some(x => x.id === id);
     const shipOfSid = async sid => ((await one(`SELECT ship FROM cruise_meta WHERE sid = $1`, [sid])) || { ship: FIRST }).ship, mine = async sid => full || sees(await shipOfSid(sid));
     const shipWordsOf = l => l.map(x => (SH.find(y => y.id === x) || { name: x }).name).join(", ");
     const NOTMINE = () => fail(403, "This cruise belongs to a ship you do not work on.");
@@ -706,7 +708,7 @@ export default async (req, context) => {
       const row = sel ? C.rows.find(r => r.sid === sel.sid) : null, base = row ? row.program : sel && sel.sid === bsid ? b : null, d = sel ? C.drafts.find(x => x.sid === sel.sid) : null;
       try { await G.sweep(bx, await plan(bx)); } catch (e) { console.error("sweep", e && e.message); }
       const word = await soft(async () => (C.live && (await G.gated(bx, C.live)) ? await G.openWord(bx, C.live) : ""), "");       // a team device opens the guest app without a sign in
-      const activity = await q(`SELECT at, actor, kind, detail, ship FROM activity WHERE kind NOT IN ('ai_assist', 'ai_step', 'ai_manifest', 'ai_brand') AND ($1 OR ship = '' OR ship = ANY($2)) ORDER BY id DESC LIMIT 40`, [full, myShips.map(x => x.id)]);     // questions to the assistant are only counted for the daily limit, not listed
+      const activity = await q(`SELECT at, actor, kind, detail, ship FROM activity WHERE kind NOT IN ('ai_assist', 'ai_step', 'ai_manifest', 'ai_brand') AND ($1 OR ship = ANY($2)) ORDER BY id DESC LIMIT 40`, [full, myShips.map(x => x.id)]);     // questions to the assistant are only counted for the daily limit, not listed
       // Low ratings that wait for follow up are counted for the cruise guests are on, whichever cruise is open in the workspace.
       const open = await one(`SELECT count(DISTINCT COALESCE(NULLIF(grp, ''), id::text))::int AS n FROM feedback WHERE kind IN ('rating', 'pulse', 'survey') AND rating <= 2 AND handled_at IS NULL AND sid = $1 AND created_at >= to_timestamp($2::float8 / 1000)`, [C.live || C.near, sinceBy(C.list)[C.live || C.near] || 0]);       // the cruise guests are on, or between cruises the nearest one
       const mark = await bx.get("stamp").catch(() => null);        // the workspace compares this with the pulse it asks for every 45 seconds
@@ -1129,18 +1131,18 @@ export default async (req, context) => {
       const h = String((await body(req)).hash || "").toLowerCase();
       if (!/^[0-9a-f]{64}$/.test(h)) return fail(400, "That is not a SHA-256 fingerprint.");
       const r = await one(`SELECT ${REP} FROM reports WHERE file_hash = $1`, [h]);
+      if (r && !full && !(await mine((await one(`SELECT sid FROM reports WHERE file_hash = $1`, [h])).sid))) return NOTMINE();
       return json({ match: r ? { number: r.number, kind: r.kind, cruise: r.cruise, by: r.by, at: new Date(r.at).getTime() } : null });
     }
 
     /* ---------- management and admin: the team ---------- */
     if (path === "users" || /^users\/\d{1,15}$/.test(path)) {
       if (!can("management", "admin")) return fail(403, "Only management can change the team.");
-      // The ships of a person. ["*"] is every ship, also the ones that come later: only someone who has every ship can give that.
-      const shipPick = (v, role) => { if (v === undefined) return role === "ship" ? shipPick([FIRST]) : shipPick(full ? ["*"] : me.ships);      // a workspace that was open before there were ships does not say it
-        const l = [...new Set((Array.isArray(v) ? v : []).map(x => String(x)))]; if (l.includes("*")) return full ? [] : null; const ok = l.filter(sees); return ok.length && ok.length === l.length ? ok : null; };
-      const shipWords = l => (l.length ? l.map(x => (SH.find(y => y.id === x) || { name: x }).name).join(", ") : "every ship");
-      const list = async () => (await q(`SELECT id, email, name, role, active, ships, must_change AS "mustChange", last_login AS "lastLogin" FROM users ORDER BY active DESC, role, name`))
-        .filter(u => full || String(u.id) === String(me.id) || (u.role !== "admin" && u.ships.length && u.ships.every(sees))).map(u => ({ ...u, id: String(u.id), lastLogin: u.lastLogin ? new Date(u.lastLogin).getTime() : null }));
+      // The ship of a person: exactly one for the ship team, none written down for everyone else, because they have the whole fleet.
+      // A workspace that was open before there were ships does not say it: then it is the first ship.
+      const shipPick = (role, v, was) => { if (role !== "ship") return []; const l = Array.isArray(v) ? v.map(String) : was && was.length ? was : [FIRST]; return l.length === 1 && SH.some(x => x.id === l[0]) ? l : null; };
+      const whereOf = p => (p.role === "ship" ? (p.ships || [])[0] || FIRST : ""), shipName = id => (SH.find(y => y.id === id) || { name: id }).name;       // the activity of a person belongs to the ship of that person
+      const list = async () => (await q(`SELECT id, email, name, role, active, ships, must_change AS "mustChange", last_login AS "lastLogin" FROM users ORDER BY active DESC, role, name`)).map(u => ({ ...u, ships: u.role === "ship" ? (u.ships.length ? u.ships.slice(0, 1) : [FIRST]) : [], id: String(u.id), lastLogin: u.lastLogin ? new Date(u.lastLogin).getTime() : null }));
       if (path === "users" && m === "GET") return json({ users: await list() });
       if (path === "users" && m === "POST") {
         const b = await body(req), email = str(b.email, 200).toLowerCase(), name = str(b.name, 80), role = ROLES.includes(b.role) ? b.role : "";
@@ -1148,16 +1150,15 @@ export default async (req, context) => {
         if (!EMAIL.test(email)) return fail(400, "Enter a valid email address.");
         if (!role) return fail(400, "Choose an access level.");
         if (role === "admin" && !isAdmin) return fail(403, "Only an admin can give admin access.");
-        const at = role === "admin" ? [] : shipPick(b.ships, role); if (at === null) return fail(400, full ? "Choose the ship this person works on." : "You can only add people to your own ships.");
+        const at = shipPick(role, b.ships); if (at === null) return fail(400, "Choose the one ship this person works on.");
         if (await one(`SELECT 1 AS x FROM users WHERE email = $1`, [email])) return fail(409, "That email already has a login.");
         const code = A.tempCode();
         await q(`INSERT INTO users (email, name, role, pass, ships) VALUES ($1, $2, $3, $4, $5)`, [email, name, role, await A.hashPassword(code), at]);
-        await log(me.name, "user_added", `${name}, ${role}${role === "admin" ? "" : ", " + shipWords(at)}`, at.length === 1 ? at[0] : "");
+        await log(me.name, "user_added", `${name}, ${role}${at.length ? ", " + shipName(at[0]) : ""}`, at[0] || "");
         return json({ users: await list(), code, email }, 201);
       }
       const id = path.split("/")[1], u = await one(`SELECT id, name, role, active, ships FROM users WHERE id = $1`, [id]);
       if (!u) return fail(404, "That person no longer exists.");
-      if (!full && String(u.id) !== String(me.id) && !(u.ships.length && u.ships.every(sees))) return fail(403, "This person works on a ship that is not yours.");
       if (m === "PATCH") {
         const b = await body(req), self = String(u.id) === String(me.id); let code = null;
         // Admin accounts can only be touched by an admin. Nobody can lock themselves out, and one admin must always remain.
@@ -1166,22 +1167,22 @@ export default async (req, context) => {
         if (loses && self) return fail(400, "You cannot lower or remove your own access.");
         if (u.role === "admin" && u.active && ((ROLES.includes(b.role) && b.role !== "admin") || b.active === false) && (await admins()) <= 1) return fail(400, "There must always be one admin.");
         if (loses && u.active && !top.includes(b.role || "") && (await managers()) <= 1) return fail(400, "There must always be one person with management access.");
-        if (ROLES.includes(b.role) && b.role !== u.role) { await q(`UPDATE users SET role = $1 WHERE id = $2`, [b.role, id]); await log(me.name, "user_changed", `${u.name}: ${u.role} to ${b.role}`); }
-        if (Array.isArray(b.ships)) {
-          if (self && !isAdmin) return fail(400, "You cannot change your own ships.");
-          const at = shipPick(b.ships); if (at === null) return fail(400, full ? "Choose at least one ship." : "You can only choose your own ships.");
-          await q(`UPDATE users SET ships = $1 WHERE id = $2`, [at, id]); await log(me.name, "user_changed", `${u.name}: ${shipWords(at)}`, at.length === 1 ? at[0] : "");
-        }
+        const role = ROLES.includes(b.role) ? b.role : u.role, at = shipPick(role, b.ships, u.role === "ship" ? u.ships : null), from = whereOf(u), to = whereOf({ role, ships: at || [] });
+        if (at === null) return fail(400, "Choose the one ship this person works on."); if (role !== "ship" && Array.isArray(b.ships) && b.ships.length) return fail(400, "This access level has the whole fleet. Only the ship team works on one ship.");
+        if (role !== u.role || JSON.stringify(at) !== JSON.stringify(u.ships)) await q(`UPDATE users SET role = $1, ships = $2 WHERE id = $3`, [role, at, id]);
+        if (role !== u.role) await log(me.name, "user_changed", `${u.name}: ${u.role} to ${role}${to ? ", " + shipName(to) : ""}`, to || from);
+        // A move is written down on both ships, so each crew sees who came and who left, and not where to.
+        else if (to !== from) { await log(me.name, "user_changed", `${u.name}: left this ship`, from); await log(me.name, "user_changed", `${u.name}: now on ${shipName(to)}`, to); }
         if (str(b.name, 80) && str(b.name, 80) !== u.name) await q(`UPDATE users SET name = $1 WHERE id = $2`, [str(b.name, 80), id]);
         if (typeof b.active === "boolean" && b.active !== u.active) {
           await q(`UPDATE users SET active = $1 WHERE id = $2`, [b.active, id]); if (!b.active) await q(`DELETE FROM sessions WHERE user_id = $1`, [id]);
-          await log(me.name, b.active ? "user_added" : "user_removed", `${u.name}${b.active ? ", access restored" : ""}`);
+          await log(me.name, b.active ? "user_added" : "user_removed", `${u.name}${b.active ? ", access restored" : ""}`, to);
         }
         if (b.reset === true) {
           code = A.tempCode();
           await q(`UPDATE users SET pass = $1, must_change = true WHERE id = $2`, [await A.hashPassword(code), id]); await q(`DELETE FROM sessions WHERE user_id = $1`, [id]);
           await q(`DELETE FROM login_attempts WHERE email = (SELECT email FROM users WHERE id = $1)`, [id]);
-          await log(me.name, "password_reset", u.name);
+          await log(me.name, "password_reset", u.name, to);
         }
         return json({ users: await list(), code });
       }
