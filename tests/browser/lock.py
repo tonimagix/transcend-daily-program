@@ -82,7 +82,7 @@ with sync_playwright() as p:
     f = pg.posts[0] if pg.posts else {}
     ok("Send: the review goes to the guest's own cruise, on its last day and port", len(pg.posts) == 1 and (f.get("sid"), f.get("day"), f.get("port"), f.get("rating"), f.get("kind"), f.get("text")) == (MAGIC, 8, "Nürnberg", 5, "survey", "A wonderful week. Thank you all."), pg.posts)
     ok("the team finds it under that cruise, and the next cruise has nothing", len(rows(MAGIC)) == before_magic + 1 and len(rows("c-next")) == before_next and rows(MAGIC)[0]["text"] == "A wonderful week. Thank you all.", [len(rows(MAGIC)), len(rows("c-next"))])
-    ok("after sending: thank you, the review is with the team, and no button any more", thanks(s) and s["acts"] == [] and s["line"] == "Thank you. Your words are now with our team on board." and s["mine"]["late"] == 1, s)
+    ok("after sending: thank you, the review is with the team, and no button any more", thanks(s) and s["acts"] == [] and s["line"] == "Your words are now with our team on board." and s["mine"]["late"] == 1, s)
     pg.close(); pg = open_(c, "2026-12-13T12:00:00+01:00"); s = pg.evaluate(STATE)
     ok("opened again: one review per phone, no button", thanks(s) and s["acts"] == [] and NOT_NEXT(s), s); c.close()
 

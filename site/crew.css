@@ -771,3 +771,122 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .fr-link.warn span{color:#8C2417;font-weight:600}
 .fr .fr-real{margin-top:14px;padding:12px 16px;box-shadow:inset 0 0 0 1.5px #2E6B4A;font-size:15.5px;line-height:1.5}
 .fr .fr-real b{display:block;font-size:11px;letter-spacing:.13em;text-transform:uppercase;margin-bottom:4px;color:#2E6B4A}
+
+/* ---------- small things put right ---------- */
+/* the unit under a number starts where the number starts */
+.rp .facts dd small,.rp-pulse .facts dd small,.rp-survey .facts dd small{margin-left:0}
+.rp>.acts{margin-top:26px}
+.rp-part .acts{margin-top:18px}
+.bl{grid-template-columns:minmax(0,1fr) 140px 124px}
+.fr .facts.rp-combined{margin-top:34px;border-top:1px solid var(--line)}
+.fr .facts.rp-combined+p{margin-top:18px}
+/* nothing to publish: the button rests, it does not look broken */
+.cw-pub .cw-btn:disabled{opacity:1;background:rgba(0,23,61,.1);color:rgba(0,23,61,.52)}
+#crew .cw-pub .cw-link:disabled{opacity:1;background:none;color:rgba(0,23,61,.5);box-shadow:inset 0 0 0 1px rgba(0,23,61,.18)}
+#crew .mx.people select:disabled{padding-left:0}
+/* a long email address stays inside the sheet */
+body.crewmode #dlg .kv dd{min-width:0;overflow-wrap:anywhere;font-family:var(--sans);font-size:16px;line-height:1.4}
+body.crewmode #dlg .kv dt{flex:none}
+body.crewmode #dlg .kv div{flex-wrap:wrap;gap:4px 16px}
+/* the bars and the page share one left edge */
+@media (min-width:1000px){.cw-strip,.cw-bar{padding-left:max(40px,calc((100vw - 1200px)/2 + 40px));padding-right:max(40px,calc((100vw - 1200px)/2 + 40px))}}
+@media (min-width:701px) and (max-width:999px){.cw-cruise{padding-left:20px;padding-right:20px}.cw-key{flex-wrap:nowrap}.cw-addday{width:96px;text-align:center}}
+@media (max-width:700px){
+  .bl{grid-template-columns:minmax(0,1fr) auto}
+  /* seven tabs do not fit a phone: the last one fades, so it is clear that the row goes on */
+  #crew.many .cw-tabs{grid-template-columns:repeat(var(--n),80px);padding-right:36px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  #crew.many .cw-tabs .ind{width:80px}
+  /* The assistant and Publish never cover each other. Nothing changed: only the assistant is there. As soon as there is something
+     to publish, Publish takes the bottom of the screen and the assistant stands right above it. */
+  #crew.aion:not(.view) .ai{bottom:calc(12px + env(safe-area-inset-bottom))}
+  #crew.aion:not(.view):not(.dirty) .cw-pub{display:none}
+  #crew.aion.dirty:not(.view) .ai{bottom:calc(72px + env(safe-area-inset-bottom))}
+  #crew.aion.dirty:not(.view) .cw{padding-bottom:180px}
+  #crew.aion .cw-toast{bottom:156px}
+}
+
+/* ---------- one event, one card ----------
+   The time stands on the left, everything else beside it, inside one frame. The cells are still shaded where you type and white
+   where you choose or click, but they share their lines, so a day reads as a list and not as a wall of boxes. */
+#crew .er{grid-template-columns:132px minmax(0,1fr);column-gap:0;padding:0;margin-bottom:12px;border:1px solid var(--edge);background:#fff;transition:border-color .18s}
+#crew .cw-rows li:last-child .er{padding:0;margin-bottom:0;border-bottom:1px solid var(--edge)}
+#crew .er:hover{border-color:var(--edge2);background:#fff}
+#crew .er:focus-within{border-color:var(--navy);background:#fff}
+#crew .er .tm{gap:0;grid-template-columns:minmax(0,1fr);min-width:0;align-content:start;background:var(--field);border-right:1px solid var(--edge);height:100%}
+#crew .er .tm label{border-top:1px solid var(--edge)}
+#crew .er .what{gap:0;align-content:start}
+#crew .er .in:not(:focus):not(:hover),#crew .er [contenteditable]:not(:focus):not(:hover),#crew .er .side .cw-link:not(.sure):not(:hover),#crew .er .side .cw-link.red:not(.sure):not(:hover){box-shadow:none}
+#crew .er h3{min-height:46px;padding-top:10px}
+#crew .er .tm input{min-height:46px}
+#crew .er .tm label input,#crew .er .ven,#crew .er .side select,#crew .er .side .cw-link{min-height:40px}
+#crew .er .ven,#crew .er .side,#crew .er .nt{border-top:1px solid var(--edge)}
+#crew .er .ven{border-right:1px solid var(--edge);padding-left:12px}
+#crew .er .side{gap:0}
+#crew .er .side select{width:146px}
+#crew .er .side .cw-link{border-left:1px solid var(--edge);align-self:stretch;letter-spacing:.05em}
+#crew .er .nt,#crew .er .nt:empty:not(:focus){outline:0;min-height:36px;padding-top:7px;padding-bottom:7px}
+#crew .er .nt:empty:not(:focus):not(:hover){background:#fff}
+@media (max-width:700px){
+  #crew .er{grid-template-columns:104px minmax(0,1fr);margin-bottom:14px}
+  #crew .er .what{grid-template-columns:minmax(0,1fr)}
+  #crew .er .ven{border-right:0;min-height:44px}
+  #crew .er .tm input,#crew .er .tm label input{min-height:46px}
+  #crew .er .side select,#crew .er .side .cw-link{min-height:44px}
+  #crew .er .side select{width:auto;flex:1}
+  #crew .er .nt,#crew .er .nt:empty:not(:focus){min-height:42px;padding-top:10px}
+}
+
+/* ---------- the top of the workspace on a phone: one navy line with the logo, one line of tabs, then the cruise ---------- */
+@media (max-width:700px){
+  .cw-head{top:-44px}
+  .cw-strip{gap:8px;letter-spacing:.05em}.cw-strip>span:first-child{width:84px;flex:none;color:transparent;user-select:none}.cw-strip>span:first-child b{color:transparent}
+  .cw-bar{position:relative;grid-template-rows:48px}
+  .cw-bar img{position:absolute;left:16px;top:-33px;height:22px;filter:brightness(0) invert(1)}
+  .cw-tabs{grid-row:1}
+  .cw-cruise{padding-top:12px;gap:2px 12px;min-height:0}
+  .cw-cruise>.caps,.cw-cruise .rg{display:none}
+  .cw-cruise b{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+  .cw-cruise .cs{flex:1 1 auto}
+  #crew .cw-cruise .cw-link{min-height:44px;padding:0;background:none;box-shadow:none;text-decoration:underline;text-underline-offset:4px;letter-spacing:.04em}
+  #crew .cw-cruise .cw-link:hover{background:none;color:var(--navy);box-shadow:none}
+  .rp-top>.caps:first-child{display:none}
+  .rp .facts.rp-combined{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .rp .facts.rp-combined div:nth-child(n+3){border-top:1px solid var(--line)}
+  .rp-pulse .facts,.rp-survey .facts{margin-top:14px}
+}
+@media (max-width:340px){.cw-strip>span:first-child{display:block}}
+.rp-lede+.fr-link{margin:18px 0 0}
+/* the name of the tab stands in the tab: the page starts with its title */
+.pg>.caps:first-child{display:none}
+.pg h1{margin-top:0}
+/* one column: the title, the times and the note, then the events. What is set once a day (country, photo, where the ship is, the
+   city page) comes after the events, so nobody scrolls past it to change a time. */
+@media (max-width:999px){
+  #crew .cw-grid{display:flex;flex-direction:column}
+  #crew .cw-grid>.g-g{display:contents}
+  #crew .cw-grid>*{order:1}
+  #crew .cw-grid>.g-g>*{order:6}
+  #crew .cw-grid>.g-g>.facts{order:2}
+  #crew .cw-grid>.g-g>.note{order:3}
+  #crew .cw-grid>.g-b{order:4;padding-top:34px}
+  #crew .cw-grid>.g-g>.cw-kv{margin-top:44px;padding-top:24px;border-top:1px solid var(--line)}
+  #crew .cw-grid>.g-g>.cw-rmday{order:9;align-self:flex-start}
+  .cw-grid .photo{aspect-ratio:2/1}
+}
+/* the headline of a report fits on one line on a laptop; on a phone it comes before the buttons */
+@media (min-width:1100px){.rp h1{max-width:none}.rp-lede{max-width:74ch}}
+@media (max-width:700px){
+  #crew .rp{display:flex;flex-direction:column}
+  #crew .rp>h1{order:-5;margin-top:0}
+  #crew .rp>.rp-lede{order:-4}
+  #crew .rp>.rp-top{order:-3;margin-top:22px}
+  #crew .rp>.rp-flag{order:-2}
+  #crew .rp>.rp-lede~.fr-link{order:-1}
+  #crew .fr>.fr-link:first-child{order:-6}
+}
+@media (max-width:760px){.cw-days .day .p{font-size:13px;padding:0 2px}}
+@media (max-width:374px){
+  .cw-strip{letter-spacing:.02em;font-size:10px}.cw-strip>span:first-child{width:72px}.cw-bar img{height:19px;top:-32px}
+  .cw-acct button{padding:0 7px}#cwBell b{margin-left:5px}
+  #crew .ai-bar textarea{font-size:15px;padding-left:10px;padding-right:6px}#crew .ai-bar .cw-link{padding-left:10px;padding-right:10px}#crew .ai-bar .cw-btn{padding:0 14px}
+}

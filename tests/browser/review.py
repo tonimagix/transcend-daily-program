@@ -6,7 +6,7 @@ os.makedirs(SHOTS, exist_ok=True)
 import sys, json
 from playwright.sync_api import sync_playwright
 B = "http://localhost:8765"; ok_all = True; EMAIL, PW = "probe@transcendcruises.com", "probe-pass-2026"; H = {"x-tc": "1", "origin": B, "content-type": "application/json"}
-OUTKEY = "tc-daily-program-v6-outbox"; HELD = "Safely saved on your phone. It will be sent as soon as the connection returns."; SENT = "Thank you. Your words are now with our team on board."
+OUTKEY = "tc-daily-program-v6-outbox"; HELD = "Safely saved on your phone. It will be sent as soon as the connection returns."; SENT = "Your words are now with our team on board."
 def ok(name, cond, extra=""):
     global ok_all; ok_all = ok_all and bool(cond); print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)[:300]) if (extra != "" and not cond) else ""))
 with sync_playwright() as p:
@@ -102,7 +102,7 @@ with sync_playwright() as p:
     pg.evaluate("navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)"); pg.wait_for_timeout(1500); load(pg)
     ok("offline helper: in charge of the page", pg.evaluate("!!navigator.serviceWorker.controller"))
     saved = pg.evaluate("caches.keys().then(async ks => { const c = await caches.open(ks[0]); return [ks.join(), (await c.keys()).length]; })")
-    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v21" and 14 <= saved[1] <= 40, saved)
+    ok("offline helper: first save is small, the core only", saved[0] == "tc-daily-v22" and 14 <= saved[1] <= 40, saved)
     pg.tap('#tabs [data-t="route"]'); pg.wait_for_timeout(1500); pg.tap('#tabs [data-t="program"]'); pg.wait_for_timeout(2500)
     c.set_offline(True); pg.reload(); 
     up = until(pg, "!document.documentElement.classList.contains('boot')", 9000)
