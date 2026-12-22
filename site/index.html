@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FAE9AC">
+<meta name="theme-color" content="#F8E092">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Your daily program on board Transcend Connect.">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,10 +15,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <title>Transcend Connect Daily Program</title>
-<link rel="preload" href="fonts/playfair-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/playfair-display-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/montserrat-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/montserrat-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/gelasio-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/carlito-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/logo.png" as="image">
 <link rel="preload" href="img/water.jpg" as="image">
 <script>
@@ -31,28 +29,33 @@
   setTimeout(function(){ d.classList.remove("boot", "boot-team"); }, 6000); })();
 </script>
 <style>
-/* Transcend's own brand, taken from transcendcruises.com: butter bar, navy ink, display serif with
-   italic accents, small spaced capitals, square photography, hairlines. No cards, no shadows, no radius.
+/* Transcend's brand guidelines: Midnight Blue and Butter Yellow on white, Georgia for titles with an italic accent, Calibri for the
+   rest, never bold. Small spaced capitals, square photography, hairlines. No cards, no shadows, no radius.
    Phone first for guests. From 1000px up it becomes a two-column desktop page, not a stretched phone.
    Built for older eyes: large type, strong contrast, one clear tap target per row. */
-@font-face{font-family:"Playfair Display";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/playfair-display-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Playfair Display";font-weight:400;font-style:italic;font-display:swap;src:url(fonts/playfair-display-latin-400-italic.woff2) format("woff2")}
-@font-face{font-family:"Playfair Display";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/playfair-display-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:400;font-display:swap;src:url(fonts/montserrat-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:500;font-display:swap;src:url(fonts/montserrat-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:600;font-display:swap;src:url(fonts/montserrat-latin-600-normal.woff2) format("woff2")}
+/* The brand's letters: Georgia for titles, Calibri for everything else, regular and italic only, never bold. A phone or a computer that
+   has them uses its own. Where they are missing (Android has neither) Gelasio and Carlito are sent along: open fonts with exactly
+   the same widths, so every line breaks in the same place. Each face stands for every weight, so nothing can turn bold.
+   Calibri is a small letter, so it is drawn a little larger. Georgia writes old-style figures that dance above and below the line;
+   the times of the day need calm ones, so the figures always come from Gelasio. */
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:normal;font-display:swap;src:url(fonts/figures.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:italic;font-display:swap;src:url(fonts/figures-italic.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:normal;font-display:swap;src:local("Georgia"),url(fonts/gelasio-400.woff2) format("woff2")}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:italic;font-display:swap;src:local("Georgia Italic"),local("Georgia-Italic"),url(fonts/gelasio-400-italic.woff2) format("woff2")}
+@font-face{font-family:"TC Sans";font-weight:100 900;font-style:normal;font-display:swap;size-adjust:112%;src:local("Calibri"),url(fonts/carlito-400.woff2) format("woff2")}
+@font-face{font-family:"TC Sans";font-weight:100 900;font-style:italic;font-display:swap;size-adjust:112%;src:local("Calibri Italic"),local("Calibri-Italic"),url(fonts/carlito-400-italic.woff2) format("woff2")}
 :root{
   color-scheme: light;
   --wide:1200px;       /* the page on a laptop; a wide monitor gets more */
-  --navy:#00173D;      /* brand navy: buttons, bands */
-  --ink:#16293E;       /* brand text navy */
-  --butter:#FAE9AC;    /* brand yellow */
+  --navy:#081A3D;      /* Midnight Blue, from the brand guidelines: text, titles, buttons, bands */
+  --ink:#081A3D;       /* the same blue for text */
+  --butter:#F8E092;    /* Butter Yellow, from the brand guidelines */
   --mist:#F1F2F2;      /* brand light grey */
   --taupe-ink:#75613F; /* brand taupe, darkened so it reads as text */
   --grey:#55585C;      /* secondary text */
   --line:#D5D8DC;
-  --display:"SaolDisplay-Regular","Saol Display","Playfair Display",Georgia,serif;
-  --sans:"Gotham","Gotham SSm A","Montserrat","Helvetica Neue",Arial,sans-serif;
+  --display:"TC Figures","TC Serif",Georgia,serif;
+  --sans:"TC Sans",Calibri,Carlito,"Helvetica Neue",Arial,sans-serif;
   --ease:cubic-bezier(.32,.72,0,1);
   --soft:cubic-bezier(.25,.1,.25,1);
   /* Motion. Two springs, the way phone apps move: one that settles without overshooting (things arriving),
@@ -94,7 +97,7 @@ body.crewmode #crew{display:block}
 html.boot #view,html.boot .tabs .tab,html.boot .tabs .ind,html.boot .bar button{opacity:0}
 html.boot-team .app,html.boot-team .tabs,html.boot-team .install{visibility:hidden}
 html.boot-team body::before{content:"";position:fixed;inset:0;z-index:40;background:#fff url(img/mark.png) center/56px auto no-repeat}
-html.boot-team body::after{content:"Opening the team workspace";position:fixed;left:0;right:0;top:calc(50% + 52px);z-index:40;text-align:center;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#00173D;opacity:.7}
+html.boot-team body::after{content:"Opening the team workspace";position:fixed;left:0;right:0;top:calc(50% + 52px);z-index:40;text-align:center;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#081A3D;opacity:.7}
 /* Moving between sections: the old page dissolves into the new one. The bar and the tabs stay perfectly still. */
 .bar{view-transition-name:bar}
 .tabs{view-transition-name:tabs}
@@ -108,7 +111,7 @@ html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-he
 
 /* Brand bar */
 .bar{position:sticky;top:0;z-index:6;height:60px;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 24px;transition:box-shadow .3s}
-.bar.scrolled{box-shadow:0 1px 0 rgba(0,23,61,.16)}
+.bar.scrolled{box-shadow:0 1px 0 rgba(8,26,61,.16)}
 .bar img{height:28px;width:auto}
 .bar button{height:48px;display:flex;align-items:center;gap:7px;font-size:11.5px;letter-spacing:.1em}
 .bar-r{display:flex;align-items:center;gap:4px}
@@ -139,17 +142,17 @@ html.closed .bar .ask{display:none}
 
 /* Photo: crossfades between ports, drifts slightly on scroll */
 .photo{position:relative;aspect-ratio:758/674;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
-.photo.none{background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.6)),url(img/water.jpg) center/cover}
+.photo.none{background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),url(img/water.jpg) center/cover}
 .photo.none::before{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:#fff;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.92;z-index:1}
 .photo.none .stack{display:none}
 .stack{position:absolute;inset:-6% 0;will-change:transform}
 .stack img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* a port without a photo gets the brand image, and it cross-fades like any photo */
-.stack .brand{position:absolute;inset:0;background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.6)),var(--navy) url(img/water.jpg) center/cover}
+.stack .brand{position:absolute;inset:0;background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),var(--navy) url(img/water.jpg) center/cover}
 .stack .brand::after{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:url(img/mark.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.92}
 .stack .new{animation:photoIn .9s var(--spring)}
 @keyframes photoIn{from{opacity:0;transform:scale(1.05)}to{opacity:1;transform:none}}
-.photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgba(0,23,61,0),rgba(0,23,61,.62));z-index:1}
+.photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgba(8,26,61,0),rgba(8,26,61,.62));z-index:1}
 .photo .credit{position:absolute;z-index:2;top:10px;right:12px;max-width:70%;text-align:right;color:#fff;font-size:10.5px;line-height:1.3;opacity:.85;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .photo .credit:empty{display:none}
 .photo .cap{position:absolute;z-index:2;left:24px;right:24px;bottom:16px;display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:12.5px}
@@ -169,7 +172,7 @@ html.closed .bar .ask{display:none}
 .pad{padding-left:24px;padding-right:24px}
 .title{padding-top:30px;padding-bottom:26px}
 .title .caps{color:var(--grey)}
-h1{font-family:var(--display);font-weight:400;font-size:clamp(35px,10vw,46px);line-height:1.08;color:var(--ink);margin-top:10px;text-wrap:balance;font-variant-numeric:lining-nums}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(31px,9.7vw,46px);line-height:1.1;color:var(--ink);margin-top:10px;text-wrap:balance;font-variant-numeric:lining-nums}
 h1 em,.h2 em{color:var(--taupe-ink)}
 .facts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 24px}
 .facts div{padding:15px 0 14px}
@@ -180,11 +183,11 @@ h1 em,.h2 em{color:var(--taupe-ink)}
 @media (max-width:639px){
   #view .facts:has(>div:nth-child(3)) div+div{padding-left:12px}
   #view .facts:has(>div:nth-child(3)) dt{font-size:clamp(10.5px,3vw,11.5px);letter-spacing:.05em;white-space:nowrap}
-  #view .facts dd{font-size:clamp(17px,5.4vw,23px)}
+  #view .facts dd{font-size:clamp(17px,5.2vw,22px)}
 }
-@media (max-width:339px){#view .facts:has(>div:nth-child(3)) dt{font-size:10.5px;letter-spacing:0}}
+@media (max-width:339px){#view .facts:has(>div:nth-child(3)) dt{font-size:10.5px;letter-spacing:0}#view .facts dd{font-size:15.5px}}
 html[data-big] .facts{grid-auto-flow:row}
-html[data-big] .facts div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}html[data-big] #view .facts dd{font-size:22px}
+html[data-big] .facts div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}html[data-big] #view .facts dd{font-size:22px}html[data-big] #view .facts:has(>div:nth-child(3)) div+div{padding-left:0}
 html[data-big] .facts div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
 .ticker{background:var(--butter);padding:15px 24px;font-family:var(--display);font-style:italic;font-size:21px;line-height:1.3;text-align:center;font-variant-numeric:lining-nums}
 /* The weather of the day. It uses the row of times above it, so it reads as one more row of facts: Fahrenheit first, Celsius
@@ -212,11 +215,11 @@ html[data-big] .facts dd small{display:inline;margin:0 0 0 9px}
 
 /* Happening now */
 .nowband{background:var(--navy) url(img/water.jpg) center/cover;position:relative;color:#fff}
-.nowband::before{content:"";position:absolute;inset:0;background:rgba(0,23,61,.78)}
+.nowband::before{content:"";position:absolute;inset:0;background:rgba(8,26,61,.78)}
 .nowband>*{position:relative}
 .nowband>.caps{display:flex;align-items:center;gap:10px;color:var(--butter);padding:26px 24px 0}
 .nowband>.caps i{width:8px;height:8px;border-radius:50%;background:var(--butter);animation:ping 2.2s cubic-bezier(.2,.6,.3,1) infinite}
-@keyframes ping{0%{box-shadow:0 0 0 0 rgba(250,233,172,.6)}70%,100%{box-shadow:0 0 0 10px rgba(250,233,172,0)}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(248,224,146,.6)}70%,100%{box-shadow:0 0 0 10px rgba(248,224,146,0)}}
 .now{display:grid;grid-template-columns:1fr 14px;column-gap:14px;align-items:center;width:100%;padding:18px 24px 24px;transition:background .25s}
 .now:active{background:rgba(255,255,255,.08);transition-delay:.06s}
 /* a row answers the finger: its arrow moves a little and springs back */
@@ -290,7 +293,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 /* The moments that carry the ship's name: signing in, the welcome before a cruise, the thank you after it. They stand on the
    brand's water, like "Happening now". Phone: the greeting above, the form below. Laptop: side by side. */
 html.closed #p-program{flex:1 0 auto;display:flex;flex-direction:column}
-.hero,.closedpg,.done{background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.84)),var(--navy) url(img/water.jpg) center/cover;color:#fff}
+.hero,.closedpg,.done{background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.84)),var(--navy) url(img/water.jpg) center/cover;color:#fff}
 .hero h1,.closedpg h1,.done h2{color:#fff}
 .hero h1 em,.closedpg h1 em,.done h2 em{color:var(--butter)}
 .closedpg .btn,.done .btn{background:var(--butter);color:var(--navy)}
@@ -300,6 +303,7 @@ html.closed #p-program{flex:1 0 auto;display:flex;flex-direction:column}
 .signpg{flex:1 0 auto}
 .hero{padding:42px 24px 36px}
 .hero h1{margin:0;font-size:clamp(42px,12.3vw,54px);line-height:1.04}
+h1 .tm{font-family:var(--sans);font-size:.5em;vertical-align:.55em;line-height:0;margin-left:2px}
 .hero .lead{font-size:18px;line-height:1.5;margin-top:14px;max-width:34ch;color:rgba(255,255,255,.92);text-wrap:pretty}
 .signform{padding:34px 24px 34px}
 .signform .field{margin-bottom:24px}
@@ -337,7 +341,7 @@ html[data-crew] #askBtn{display:none}
 .sv-bar i{display:block;height:100%;background:var(--navy);transition:width .5s var(--spring)}
 .sv-cheer{font-family:var(--display);font-style:italic;font-size:17px;line-height:1.4;color:var(--taupe-ink);margin:-10px 0 -6px;min-height:24px}
 html.svlock .tabs,html.svlock #askBtn{display:none}
-.sv-q h1{font-size:clamp(33px,9.200vw,42px);line-height:1.12;margin-top:14px;outline:none}
+.sv-q h1{font-size:clamp(28px,8.6vw,42px);line-height:1.12;margin-top:14px;outline:none}
 .sv-q .hint{font-size:17px;margin-top:12px}
 .wizard .stars{margin-top:0}
 .wizard .field textarea.tall{min-height:150px}
@@ -377,16 +381,17 @@ html.svlock .tabs,html.svlock #askBtn{display:none}
 li:last-child>.stop{border-bottom:1px solid var(--line)}
 .stop .pic{display:block;width:92px;aspect-ratio:1;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
 .stop .pic img{width:100%;height:100%;object-fit:cover}
-.stop .pic:empty{display:grid;place-items:center;background:linear-gradient(rgba(0,23,61,.6),rgba(0,23,61,.6)),var(--navy) url(img/water.jpg) center/cover}
+.stop .pic:empty{display:grid;place-items:center;background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),var(--navy) url(img/water.jpg) center/cover}
 .stop .pic:empty::after{content:"";width:36%;aspect-ratio:1;background:#fff;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.92}
 .stop .caps{color:var(--grey);display:block;font-size:12px}
 .stop .caps b{font-weight:600;color:var(--ink);background:var(--butter);padding:2px 7px 1px;margin-left:8px;white-space:nowrap}
 .stop h2{font-family:var(--display);font-weight:400;font-size:clamp(25px,7.2vw,29px);line-height:1.15;margin:3px 0 2px}
 .stop p{font-size:15px;color:var(--grey);font-variant-numeric:tabular-nums;line-height:1.35}
 .stop.gone img{filter:saturate(.45);opacity:.72}
-.pick1{font-size:17px;line-height:1.45;color:var(--grey);margin-top:10px}
+.pick1{text-wrap:balance;font-size:17px;line-height:1.45;color:var(--grey);margin-top:10px}
 html[data-big] .stop{grid-template-columns:76px minmax(0,1fr) 14px;gap:14px}html[data-big] .stop .pic{width:76px}html[data-big] .stop h2{font-size:24px}html[data-big] .stop .caps{letter-spacing:.06em}
-@media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h2{font-size:25px}}
+@media (max-width:359px){.stop{grid-template-columns:72px minmax(0,1fr) 14px;gap:12px}.stop .pic{width:72px}.stop h2{font-size:25px}
+  html[data-big] .stop{grid-template-columns:60px minmax(0,1fr) 12px;gap:10px}html[data-big] .stop .pic{width:60px}html[data-big] .stop h2{font-size:22px}}
 .empty{padding:6px 24px 30px}
 .empty p{font-family:var(--display);font-style:italic;font-size:22px;line-height:1.4;margin-bottom:24px}
 /* A day outside the sailing */
@@ -415,7 +420,7 @@ html.before .install{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bot
 dialog{border:0;padding:0;margin:auto auto 0;width:min(100%,480px);max-width:100%;max-height:94dvh;background:#fff;color:var(--ink);overflow:auto;overscroll-behavior:contain}
 dialog[open]{animation:up .55s var(--ease)}
 dialog.closing{animation:down .3s cubic-bezier(.4,0,1,1) forwards}
-dialog::backdrop{background:rgba(0,23,61,.55);animation:fade .4s var(--soft);transition:opacity .28s var(--soft)}
+dialog::backdrop{background:rgba(8,26,61,.55);animation:fade .4s var(--soft);transition:opacity .28s var(--soft)}
 dialog.closing::backdrop{opacity:0}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes down{from{transform:translateY(var(--dy,0px))}to{transform:translateY(100%)}}
@@ -423,7 +428,7 @@ dialog.closing::backdrop{opacity:0}
 @keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 @keyframes out{to{opacity:0;transform:translateY(10px)}}
 .sh-top{position:sticky;top:0;z-index:2;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 24px;height:60px;touch-action:none;cursor:grab}
-.sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(0,23,61,.28)}
+.sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(8,26,61,.28)}
 #dlg.fixed .sh-top{cursor:default}
 #dlg.fixed .sh-top::before{display:none}
 .sh-top button{height:48px;padding:0 12px;display:flex;align-items:center;gap:9px;transition:transform .5s var(--bounce)}
@@ -431,10 +436,11 @@ dialog.closing::backdrop{opacity:0}
 .sh-top button svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;fill:none}
 .sh{padding:30px 24px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:26px}
 .sh h2{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.08;text-wrap:balance}
+.sh .caps+h2{margin-top:5px}
 .sh .lede{font-size:17px;color:var(--grey);margin-top:8px}
 /* The mid-cruise question: five faces, one tap. Drawn in the brand's own line, no colours that judge. */
 .faces{display:flex;gap:6px}
-.faces button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 1px 11px;min-height:112px;box-shadow:inset 0 0 0 1px var(--line);transition:background .2s,transform .5s var(--bounce)}
+.faces button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 5px 11px;min-height:112px;box-shadow:inset 0 0 0 1px var(--line);transition:background .2s,transform .5s var(--bounce)}
 .faces button:active,.faces button.on{background:var(--butter);transform:scale(.96);transition-duration:.1s}
 .faces svg{width:44px;height:44px;flex:none;fill:none;stroke:var(--navy);stroke-width:1.4;stroke-linecap:round}
 .faces svg .eye{fill:var(--navy);stroke:none}
@@ -488,14 +494,14 @@ body.crewmode .aschip{display:none}
 .gal-track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .gal-track::-webkit-scrollbar{display:none}
 .cityimg figure{flex:0 0 100%;height:100%;margin:0;position:relative;scroll-snap-align:center;scroll-snap-stop:always}
-.cityimg figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font-size:11.5px;line-height:1.3;color:#fff;background:linear-gradient(rgba(0,23,61,0),rgba(0,23,61,.62));opacity:0}
+.cityimg figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font-size:11.5px;line-height:1.3;color:#fff;background:linear-gradient(rgba(8,26,61,0),rgba(8,26,61,.62));opacity:0}
 .cityimg figure.in figcaption{opacity:1}
 .gal-b{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;background:rgba(255,255,255,.92);transition:transform .5s var(--bounce)}
 .gal-b .chev{color:var(--navy);justify-self:center}
 .gal-b.prev{left:10px}.gal-b.next{right:10px}
 .gal-b.prev .chev{transform:scaleX(-1)}
 .gal-b:active{transform:scale(.92);transition-duration:.1s}
-.gal-n{position:absolute;top:10px;right:10px;background:rgba(0,23,61,.72);color:#fff;font-size:12.5px;font-weight:600;line-height:1;padding:6px 9px 5px;font-variant-numeric:tabular-nums}
+.gal-n{position:absolute;top:10px;right:10px;background:rgba(8,26,61,.72);color:#fff;font-size:12.5px;font-weight:600;line-height:1;padding:6px 9px 5px;font-variant-numeric:tabular-nums}
 .facts.in{margin:0}
 .h3s{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.15;margin-bottom:14px}
 .h3s em{font-style:italic;color:var(--taupe-ink)}
@@ -741,7 +747,7 @@ body.inst #view{padding-bottom:170px}
 </head>
 <body>
 <div class="app" id="app">
-  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#00173D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#FAE9AC" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#FAE9AC"/></svg><span>Feedback</span></button></div></header>
+  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#081A3D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#F8E092" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#F8E092"/></svg><span>Feedback</span></button></div></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
     <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
@@ -1090,8 +1096,8 @@ function entrance(wait){
   if (ph && !still && ph.animate && onScreen(ph)) try { ph.animate([{transform:"scale(1.06)"}, {transform:"none"}], {duration:1100, easing:SPRING}); } catch(e){}
 }
 /* The fonts of the first screen, and the one more that the feedback page and the workspace use. */
-const FONTS = ["400 1em 'Playfair Display'", "italic 400 1em 'Playfair Display'", "400 1em Montserrat", "600 1em Montserrat"], LATER = ["500 1em Montserrat"];
-const fontsOf = l => document.fonts && document.fonts.load ? Promise.all(l.map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve();
+const FONTS = ["1em 'TC Serif'", "italic 1em 'TC Serif'", "1em 'TC Sans'", "1em 'TC Figures'", "italic 1em 'TC Figures'"], LATER = [];
+const fontsOf = l => document.fonts && document.fonts.load ? Promise.all(l.map(f => document.fonts.load(f, "Aa0").catch(() => {}))) : Promise.resolve();
 /* Photos are fetched and unpacked before they are shown, so a picture never appears half way. */
 const PICS = new Map();
 const pic = key => { let p = PICS.get(key); if (!p){ const im = new Image(), loaded = new Promise(r => { im.onload = im.onerror = r; }); if (isUrl(key)) im.referrerPolicy = "no-referrer"; im.src = srcOf(key);
@@ -1528,7 +1534,7 @@ function healthView(){
     ["Emergency SOS","Helps you quickly access important emergency resources when urgent situations arise."],
     ["Call Your Doctor Now","Access your physician's contact information and start a call directly from the app."],
     ["Share with Healthcare Providers","Share relevant personal medical information with healthcare professionals when you need medical attention away from home."]];
-  return `<div class="title pad"><span class="caps">Complimentary for Transcend guests</span><h1>Your Health <em>Companion</em>&trade;</h1></div>
+  return `<div class="title pad"><span class="caps">Complimentary for Transcend guests</span><h1>Your Health <em>Companion</em><span class="tm">&trade;</span></h1></div>
     <div class="yhc"><img class="yl" src="img/yhc.png" width="720" height="204" fetchpriority="low" alt="Your Health Companion. Personalized healthcare in your pocket.">
       <p class="lead">Seven days of complimentary access to a personal health app. Essential medical information, health resources and AI-powered symptom guidance, on your phone 24 hours a day, wherever you have internet.</p>
       <a class="btn" href="${YHC_URL}" target="_blank" rel="noopener" data-act="yhc">Open Your Health Companion</a>

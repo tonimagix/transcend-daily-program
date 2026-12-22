@@ -24,6 +24,11 @@ with sync_playwright() as p:
         c = br.new_context(viewport={"width": w, "height": h}, service_workers="block", has_touch=True, is_mobile=w < 1000, timezone_id="Europe/Berlin"); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         if big: c.add_init_script("try { localStorage.setItem('tc-daily-program-v6-big', '1') } catch(e){}")
         pg.clock.install(time=AT); pg.goto(B + "/"); pg.wait_for_timeout(1500); return c, pg
+    # the brand's letters and colors, from the guidelines: Georgia and Calibri (or their open twins), Midnight Blue and Butter Yellow
+    c, pg = page(390, 844); look = pg.evaluate("""(() => { const f = e => getComputedStyle(e), h = document.querySelector('#p-program h1'), top = document.querySelector('header'); return {title:f(h).fontFamily, text:f(document.body).fontFamily, ink:f(h).color, loaded:[...document.fonts].filter(x => x.status === 'loaded').map(x => x.family.replace(/"/g, '')), failed:[...document.fonts].filter(x => x.status === 'error').length}; })()""")
+    ok("titles in Georgia, text in Calibri, in Midnight Blue", "TC Serif" in look["title"] and "TC Sans" in look["text"] and look["ink"] == "rgb(8, 26, 61)", look)
+    ok("the letters load, none is missing", {"TC Serif", "TC Sans", "TC Figures"} <= set(look["loaded"]) and look["failed"] == 0, look)
+    edges = page(390, 844, True); left = edges[1].evaluate("[...new Set([...document.querySelectorAll('#p-program .facts dt')].map(e => Math.round(e.getBoundingClientRect().left)))]"); ok("larger text: every label starts on the same edge", len(left) == 1, left); edges[0].close(); c.close()
     for w, h, name in ((320, 568, "smallest phone"), (344, 882, "folding phone, closed"), (360, 740, "phone"), (390, 844, "phone"), (430, 932, "large phone"), (560, 900, "between"), (690, 829, "folding phone, open"), (829, 690, "folding phone, open, turned"), (844, 390, "phone on its side"), (768, 1024, "tablet"), (1024, 768, "tablet, turned"), (1440, 900, "laptop"), (2560, 1300, "wide monitor")):
         for big in (False, True):
             c, pg = page(w, h, big); t = pg.evaluate(ROOM); lab = f"{w} {name}{', larger text' if big else ''}"

@@ -260,6 +260,17 @@ how many characters, and keeps every word in the box. In the official report a l
   the assistant stands above it (the class `dirty` on `#crew`). The events come before the settings of the day.
 - `tests/browser/design.py` measures all of this, with the widest times there are, on 13 screen sizes.
 
+### Letters and colors
+
+The brand guidelines, chosen by Antonio on December 22, 2026: Georgia for titles, Calibri for the rest, regular and italic only,
+Midnight Blue `#081A3D`, Butter Yellow `#F8E092`, white.
+
+- `TC Serif` and `TC Sans` use Georgia and Calibri where the device has them. Everywhere else the open twins with the same widths
+  load from `site/fonts/`: Gelasio and Carlito, both free to use (SIL Open Font License). Calibri is a small typeface, so it is drawn at 112 percent.
+- `TC Figures` gives titles numbers of one height, because the numbers of Georgia hang below the line.
+- The PDF reports carry the twins inside (`server/report-assets.mjs`), the Excel files name Georgia and Calibri.
+- After a change to a font file, raise the cache name in `site/sw.js`.
+
 ### What guests can send
 
 There is no Feedback button in the menu. Guests send feedback in three ways, and all of it lands on the KPI page.

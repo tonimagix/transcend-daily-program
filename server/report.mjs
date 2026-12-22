@@ -1,5 +1,5 @@
-// Official reports as PDF, in the look of the site: navy, butter and taupe, Playfair Display with an italic accent,
-// Montserrat for everything else, hairlines instead of boxes.
+// Official reports as PDF, in the look of the site and the brand: Midnight Blue and Butter Yellow, Georgia for titles with an italic
+// accent, Calibri for everything else, never bold, hairlines instead of boxes. The files carry the open twins of both, Gelasio and Carlito.
 //
 // A report is made by the server from what is in the database at that moment. It carries a number, who issued it and
 // when, and the fingerprint (SHA-256) of the data it was made from. The fingerprint of the finished file is taken by
@@ -8,8 +8,8 @@ import { PDFDocument, rgb, setCharacterSpacing } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import * as assets from "./report-assets.mjs";
 
-const NAVY = rgb(0, 23 / 255, 61 / 255), INK = rgb(22 / 255, 34 / 255, 54 / 255), GREY = rgb(95 / 255, 99 / 255, 104 / 255), TAUPE = rgb(119 / 255, 94 / 255, 57 / 255),
-  BUTTER = rgb(250 / 255, 233 / 255, 172 / 255), LINE = rgb(216 / 255, 218 / 255, 222 / 255), TRACK = rgb(228 / 255, 230 / 255, 233 / 255), RED = rgb(140 / 255, 36 / 255, 23 / 255), GREEN = rgb(37 / 255, 107 / 255, 76 / 255);
+const NAVY = rgb(8 / 255, 26 / 255, 61 / 255), INK = NAVY, GREY = rgb(95 / 255, 99 / 255, 104 / 255), TAUPE = rgb(119 / 255, 94 / 255, 57 / 255),
+  BUTTER = rgb(248 / 255, 224 / 255, 146 / 255), LINE = rgb(216 / 255, 218 / 255, 222 / 255), TRACK = rgb(228 / 255, 230 / 255, 233 / 255), RED = rgb(140 / 255, 36 / 255, 23 / 255), GREEN = rgb(37 / 255, 107 / 255, 76 / 255);
 const W = 595.28, H = 841.89, M = 46, CW = W - 2 * M, FOOT = 58;
 const STAR = "M5 0 L6.47 3.35 L10 3.82 L7.35 6.3 L8.09 9.9 L5 8.1 L1.91 9.9 L2.65 6.3 L0 3.82 L3.53 3.35 Z";
 const bytes = b64 => Uint8Array.from(Buffer.from(b64, "base64"));
@@ -21,17 +21,21 @@ const signed = v => (v > 0 ? "+" : "") + v;
 // One document being written: a cursor that moves down the page, and a new page when the next piece does not fit.
 async function open(meta) {
   const doc = await PDFDocument.create(); doc.registerFontkit(fontkit);
-  const F = {}; for (const k of ["m400", "m500", "m600", "p400", "p400i"]) F[k] = await doc.embedFont(bytes(assets[k]), { subset: true });
+  const F = {}; for (const k of ["m400", "m400i", "p400", "p400i"]) F[k] = await doc.embedFont(bytes(assets[k]), { subset: true });
+  F.m500 = F.m600 = F.m400;      // the brand has no bold: every weight is the regular letter
   const logo = await doc.embedPng(bytes(assets.logo));
   const sets = {}; const has = (f, cp) => (sets[f] ||= new Set(F[f].getCharacterSet())).has(cp);
   // Guests write the comments. A character the typeface does not have (an emoji, say) is left out, so the file can always be made.
   const clean = (f, t) => { let o = ""; for (const ch of String(t ?? "").replace(/\s+/g, " ")) o += has(f, ch.codePointAt(0)) ? ch : ""; return o.replace(/ {2,}/g, " ").trim(); };
   const d = { doc, F, logo, clean, pages: [], page: null, y: 0, meta };
-  d.width = (t, f, size, sp = 0) => F[f].widthOfTextAtSize(t, size) + sp * Math.max(0, [...t].length - 1);
+  const Z = f => (f[0] === "m" ? 1.1 : 1);      // Calibri is a small letter, so it is set a little larger
+  d.width = (t, f, size, sp = 0) => F[f].widthOfTextAtSize(t, size * Z(f)) + sp * Math.max(0, [...t].length - 1);
   d.newPage = () => { d.page = doc.addPage([W, H]); d.pages.push(d.page); d.y = H - M; };
   d.need = h => { if (d.y - h < FOOT) { d.newPage(); d.y = H - M - 6; return true; } return false; };
-  d.put = (t, x, y, f, size, color = INK, sp = 0) => { if (!t) return; if (sp) d.page.pushOperators(setCharacterSpacing(sp)); d.page.drawText(t, { x, y, size, font: F[f], color }); if (sp) d.page.pushOperators(setCharacterSpacing(0)); };
+  d.put = (t, x, y, f, size, color = INK, sp = 0) => { if (!t) return; if (sp) d.page.pushOperators(setCharacterSpacing(sp)); d.page.drawText(t, { x, y, size: size * Z(f), font: F[f], color }); if (sp) d.page.pushOperators(setCharacterSpacing(0)); };
   d.right = (t, xr, y, f, size, color = INK, sp = 0) => d.put(t, xr - d.width(t, f, size, sp), y, f, size, color, sp);
+  // What a guest wrote stands in the italic of the titles, and in Calibri's italic when it has letters the first one lacks (Greek, Cyrillic).
+  d.hand = t => (clean("p400i", t).length < clean("m400i", t).length ? "m400i" : "p400i");
   // Words are broken into lines that fit. A single word that is too long is cut.
   d.wrap = (t, f, size, max) => { const out = []; let line = "";
     for (let w of clean(f, t).split(" ")) { while (d.width(w, f, size) > max) { let k = w.length; while (k > 1 && d.width(w.slice(0, k), f, size) > max) k--; if (line) { out.push(line); line = ""; } out.push(w.slice(0, k)); w = w.slice(k); }
@@ -163,12 +167,12 @@ export async function feedbackReport(meta, c, rows, all, part = null) {
     d.gap(4); const dist = [5, 4, 3, 2, 1].map(r => [r, pul.filter(f => f.rating === r).length]), mx = Math.max(1, ...dist.map(x => x[1])); dist.forEach(([r, k]) => d.bar(words[r], k, mx, String(k), Math.round(k / pn * 100) + "%"));
   }
   const at = ts => whenText(meta.local(ts));
-  const item = (f, follow) => { const text = d.wrap(f.text || "", "p400i", 10.8, CW), note = follow ? (f.handledAt ? `Handled by ${f.handledBy || "the team"}, ${at(f.handledAt)}${f.handledNote ? ". " + f.handledNote : ""}` : "Not handled when this report was issued.") : "", nl = note ? d.wrap(note, "m400", 8.2, CW) : [];
+  const item = (f, follow) => { const hf = d.hand(f.text || ""), text = d.wrap(f.text || "", hf, 10.8, CW), note = follow ? (f.handledAt ? `Handled by ${f.handledBy || "the team"}, ${at(f.handledAt)}${f.handledNote ? ". " + f.handledNote : ""}` : "Not handled when this report was issued.") : "", nl = note ? d.wrap(note, "m400", 8.2, CW) : [];
     /* a long comment runs on to the next page */ d.need(20 + Math.min(text.length, 8) * 15 + nl.length * 12 + 8); const y = d.y - 15, pulse = f.kind === "pulse", set = f.kind === "set", mark = set ? "Survey" : `${Math.round(f.rating)} of 5`;
     // a star rating shows its stars. An answer to the mid-cruise question is not a star rating: it shows its number and its word.
     const x = pulse || set ? (d.caps(mark, M, y + 1, NAVY, 6.8), M + d.width(d.clean("m600", mark).toUpperCase(), "m600", 6.8, 0.9) + 8) : d.stars(Math.round(f.rating), M, y);
     d.caps(pulse ? `Mid-cruise question, ${WORDS[Math.round(f.rating)] || ""}` : set ? f.low.map(x => `${x.topic === "The whole cruise" ? "Overall" : x.topic} ${x.rating}`).join(", ") + " of 5" : f.set ? "End of cruise survey" : f.topic || "No department", x + 2, y + 1, INK, 6.8); d.right(d.clean("m400", `Day ${f.day || "?"}${f.port ? ", " + f.port : ""}, ${at(f.ts)}`), W - M, y + 1, "m400", 7.3, GREY); d.y -= 22;
-    text.forEach((ln, i) => { if (i >= 8) d.need(15 + (i === text.length - 1 ? nl.length * 12 + 8 : 0)); d.put(ln, M, d.y - 10.8, "p400i", 10.8, INK); d.y -= 15; });
+    text.forEach((ln, i) => { if (i >= 8) d.need(15 + (i === text.length - 1 ? nl.length * 12 + 8 : 0)); d.put(ln, M, d.y - 10.8, hf, 10.8, INK); d.y -= 15; });
     nl.forEach((ln, i) => { d.put(ln, M, d.y - 9, "m400", 8.2, f.handledAt ? GREEN : RED); d.y -= 12; });
     d.y -= 6; d.rule(d.y); };
   const follow = [...lows, ...pul.filter(f => f.rating <= 2)];       // a low answer to the mid-cruise question is followed up like a low rating

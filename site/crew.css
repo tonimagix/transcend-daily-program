@@ -13,7 +13,7 @@
 .cw-strip span:first-child{flex:none}
 .cw-strip .dim{opacity:.72;font-weight:500;letter-spacing:.06em;text-transform:none;font-size:12.5px}
 .cw-strip button{color:#fff;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;text-underline-offset:3px;flex:none}
-.cw-bar{background:var(--butter);height:76px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;padding:0 max(20px,calc((100vw - 1200px)/2 + 40px));box-shadow:0 1px 0 rgba(0,23,61,.14)}
+.cw-bar{background:var(--butter);height:76px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;padding:0 max(20px,calc((100vw - 1200px)/2 + 40px));box-shadow:0 1px 0 rgba(8,26,61,.14)}
 .cw-bar{grid-template-columns:max-content 1fr auto;gap:18px}
 .cw-bar img{height:34px;width:auto;flex:none}
 .cw-tabs{display:grid;grid-auto-flow:column;grid-auto-flow:row;grid-template-columns:repeat(var(--n),minmax(0,98px));justify-content:start;justify-self:start;margin-left:10px;max-width:100%;position:relative;height:76px}
@@ -50,7 +50,7 @@
 .in::placeholder{color:#8A8D92;font-style:italic;text-transform:none;letter-spacing:0;font-weight:400}
 #crew input[type="time"]::-webkit-calendar-picker-indicator{display:none}
 #crew input[type="time"]:invalid,#crew .miss{color:#8C2417}
-#crew select.in{-webkit-appearance:none;appearance:none;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2316293E' stroke-width='1.4'/%3E%3C/svg%3E") right 2px center no-repeat;padding-right:18px}
+#crew select.in{-webkit-appearance:none;appearance:none;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23081A3D' stroke-width='1.4'/%3E%3C/svg%3E") right 2px center no-repeat;padding-right:18px}
 
 /* Program: the guest page, live for editing */
 .cw-days{display:flex;border-bottom:1px solid var(--line);margin:0 -40px;padding:0 40px}
@@ -133,7 +133,7 @@
 .rp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:80px}
 .rp .h2{padding:60px 0 14px;font-size:36px}
 /* The mid-cruise question on the KPIs page: its own block between the five numbers and the star ratings. */
-#sfPulse{cursor:pointer;padding-right:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2316293E' stroke-width='1.4'/%3E%3C/svg%3E") right 4px center no-repeat}
+#sfPulse{cursor:pointer;padding-right:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23081A3D' stroke-width='1.4'/%3E%3C/svg%3E") right 4px center no-repeat}
 /* Star ratings, the mid-cruise question and the two combined: one row under the five headline numbers. */
 .rp .facts.rp-combined{margin-top:0;border-top:0;grid-template-columns:repeat(4,1fr)}
 .q .who{display:block;font-size:14.5px;color:var(--grey);margin-top:6px}
@@ -173,7 +173,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 
 /* The assistant: one bar that is always there. It opens upward when you talk to it. */
 .ai{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(680px,calc(100% - 32px));z-index:15}
-.ai-bar,.ai-panel{background:#fff;box-shadow:0 0 0 1.5px var(--navy),0 22px 60px -18px rgba(0,23,61,.45)}
+.ai-bar,.ai-panel{background:#fff;box-shadow:0 0 0 1.5px var(--navy),0 22px 60px -18px rgba(8,26,61,.45)}
 .ai-bar{display:flex;align-items:flex-end;gap:6px;padding:8px 8px 8px 20px;position:relative}
 .ai-bar textarea{flex:1;border:0;outline:0;resize:none;font:inherit;font-size:16.5px;line-height:1.4;padding:12px 0;max-height:150px;background:none;color:var(--ink);min-width:0}
 .ai-bar textarea::placeholder{color:#74777C}
@@ -213,7 +213,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .msg.wait{color:var(--grey);display:flex;align-items:center;gap:10px;white-space:normal}
 .msg.wait i{width:8px;height:8px;border-radius:50%;background:var(--navy);animation:blink 1.2s ease-in-out infinite}
 .msg.wait .cw-link{margin:0 0 0 auto}
-.cw-drop{position:fixed;inset:0;z-index:40;background:rgba(250,233,172,.94);display:grid;place-items:center;font-family:var(--display);font-style:italic;font-size:44px;color:var(--navy);pointer-events:none}
+.cw-drop{position:fixed;inset:0;z-index:40;background:rgba(248,224,146,.94);display:grid;place-items:center;font-family:var(--display);font-style:italic;font-size:44px;color:var(--navy);pointer-events:none}
 .cw-toast{position:fixed;left:50%;top:128px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:14px 24px;font-size:15px;z-index:30;animation:rise .35s var(--ease);max-width:calc(100% - 32px)}
 
 @media (max-width:1100px){
@@ -389,7 +389,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
   .cw-tabs .ind{left:6px;width:min(98px,max(68px,calc((100% - 12px)/var(--n))));bottom:5px}
   /* publish and discard: a bar at the bottom of the screen */
   #crew.view .cw-pub{display:none}
-  .cw-pub{position:fixed;left:0;right:0;bottom:0;z-index:12;grid-column:auto;grid-row:auto;justify-self:auto;justify-content:space-between;gap:14px;background:var(--butter);padding:9px 16px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 rgba(0,23,61,.14)}
+  .cw-pub{position:fixed;left:0;right:0;bottom:0;z-index:12;grid-column:auto;grid-row:auto;justify-self:auto;justify-content:space-between;gap:14px;background:var(--butter);padding:9px 16px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 rgba(8,26,61,.14)}
   .cw-pub .st{flex:none}
   .cw-pub .cw-link{flex:1 1 auto;min-width:0;min-height:44px;text-align:left;white-space:nowrap}
   .cw-pub .cw-btn{flex:none;min-height:44px;padding:0 18px}
@@ -557,7 +557,7 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 #crew .field input:hover,#crew .field select:hover,body.crewmode #dlg .field input:hover,body.crewmode #dlg .field textarea:hover{box-shadow:inset 0 0 0 1px var(--navy)}
 #crew .field input:focus,#crew .field select:focus,body.crewmode #dlg .field input:focus,body.crewmode #dlg .field textarea:focus{background-color:#FFF8DC;box-shadow:inset 0 0 0 2px var(--navy);padding:12px 14px}
 #crew #sfPulse,#crew .field select{padding-right:34px;background-position:right 14px center}
-#crew .field select:not(#sfPulse){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2316293E' stroke-width='1.4'/%3E%3C/svg%3E");background-repeat:no-repeat;cursor:pointer}
+#crew .field select:not(#sfPulse){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23081A3D' stroke-width='1.4'/%3E%3C/svg%3E");background-repeat:no-repeat;cursor:pointer}
 /* a link to copy is not a box to type in */
 #crew .field input[readonly]{background-color:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--grey)}
 
@@ -781,8 +781,8 @@ table.mx{width:100%;border-collapse:collapse;margin-top:40px}
 .fr .facts.rp-combined{margin-top:34px;border-top:1px solid var(--line)}
 .fr .facts.rp-combined+p{margin-top:18px}
 /* nothing to publish: the button rests, it does not look broken */
-.cw-pub .cw-btn:disabled{opacity:1;background:rgba(0,23,61,.1);color:rgba(0,23,61,.52)}
-#crew .cw-pub .cw-link:disabled{opacity:1;background:none;color:rgba(0,23,61,.5);box-shadow:inset 0 0 0 1px rgba(0,23,61,.18)}
+.cw-pub .cw-btn:disabled{opacity:1;background:rgba(8,26,61,.1);color:rgba(8,26,61,.52)}
+#crew .cw-pub .cw-link:disabled{opacity:1;background:none;color:rgba(8,26,61,.5);box-shadow:inset 0 0 0 1px rgba(8,26,61,.18)}
 #crew .mx.people select:disabled{padding-left:0}
 /* a long email address stays inside the sheet */
 body.crewmode #dlg .kv dd{min-width:0;overflow-wrap:anywhere;font-family:var(--sans);font-size:16px;line-height:1.4}
@@ -890,3 +890,11 @@ body.crewmode #dlg .kv div{flex-wrap:wrap;gap:4px 16px}
   .cw-acct button{padding:0 7px}#cwBell b{margin-left:5px}
   #crew .ai-bar textarea{font-size:15px;padding-left:10px;padding-right:6px}#crew .ai-bar .cw-link{padding-left:10px;padding-right:10px}#crew .ai-bar .cw-btn{padding:0 14px}
 }
+
+/* on a small laptop the venue keeps its whole name */
+@media (min-width:701px) and (max-width:1279px){
+  #crew .er{grid-template-columns:112px minmax(0,1fr)}
+  #crew .er .side select{width:112px}
+  #crew .er .side .cw-link{padding-left:9px;padding-right:9px}
+}
+@media (min-width:1000px) and (max-width:1199px){#crew .cw-grid{grid-template-columns:minmax(0,344px) minmax(0,1fr);column-gap:32px}#crew .cw-grid .facts dd input{font-size:17px;padding:8px 6px}}

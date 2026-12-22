@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#FAE9AC">
+<meta name="theme-color" content="#F8E092">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
@@ -13,20 +13,27 @@
 <script>location.replace("/" + location.hash);</script>
 <meta http-equiv="refresh" content="1;url=/">
 <style>
-@font-face{font-family:"Playfair Display";font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/playfair-display-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Playfair Display";font-weight:400;font-style:italic;font-display:swap;src:url(/fonts/playfair-display-latin-400-italic.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:400;font-display:swap;src:url(/fonts/montserrat-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Montserrat";font-weight:600;font-display:swap;src:url(/fonts/montserrat-latin-600-normal.woff2) format("woff2")}
+/* The brand's letters: Georgia for titles, Calibri for everything else, regular and italic only, never bold. A phone or a computer that
+   has them uses its own. Where they are missing (Android has neither) Gelasio and Carlito are sent along: open fonts with exactly
+   the same widths, so every line breaks in the same place. Each face stands for every weight, so nothing can turn bold.
+   Calibri is a small letter, so it is drawn a little larger. Georgia writes old-style figures that dance above and below the line;
+   the times of the day need calm ones, so the figures always come from Gelasio. */
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:normal;font-display:swap;src:url(/fonts/figures.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:italic;font-display:swap;src:url(/fonts/figures-italic.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:normal;font-display:swap;src:local("Georgia"),url(/fonts/gelasio-400.woff2) format("woff2")}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:italic;font-display:swap;src:local("Georgia Italic"),local("Georgia-Italic"),url(/fonts/gelasio-400-italic.woff2) format("woff2")}
+@font-face{font-family:"TC Sans";font-weight:100 900;font-style:normal;font-display:swap;size-adjust:112%;src:local("Calibri"),url(/fonts/carlito-400.woff2) format("woff2")}
+@font-face{font-family:"TC Sans";font-weight:100 900;font-style:italic;font-display:swap;size-adjust:112%;src:local("Calibri Italic"),local("Calibri-Italic"),url(/fonts/carlito-400-italic.woff2) format("woff2")}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:#fff;color:#16293E;font:400 17px/1.5 "Gotham","Montserrat","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-header{height:60px;background:#FAE9AC;display:flex;align-items:center;padding:0 20px}
+body{background:#fff;color:#081A3D;font:400 17px/1.5 "TC Sans",Calibri,Carlito,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+header{height:60px;background:#F8E092;display:flex;align-items:center;padding:0 20px}
 header img{height:28px;width:auto}
 main{max-width:520px;margin:0 auto;padding:56px 24px 40px}
-h1{margin:0;font-family:"SaolDisplay-Regular","Playfair Display",Georgia,serif;font-weight:400;font-size:36px;line-height:1.08}
+h1{margin:0;font-family:"TC Figures","TC Serif",Georgia,serif;font-weight:400;font-size:36px;line-height:1.08}
 h1 em{font-style:italic}
 p{margin:12px 0 0;color:#55585C}
-a.btn{display:block;margin-top:32px;min-height:58px;padding:19px 16px 18px;background:#00173D;color:#fff;text-align:center;text-decoration:none;font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase}
+a.btn{display:block;margin-top:32px;min-height:58px;padding:19px 16px 18px;background:#081A3D;color:#fff;text-align:center;text-decoration:none;font-size:13.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase}
 a.btn:focus-visible{outline:3px solid #75613F;outline-offset:3px}
 </style>
 </head>
