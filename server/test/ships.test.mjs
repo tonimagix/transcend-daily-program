@@ -120,6 +120,12 @@ test("the list of ships: added and renamed by the admin, printed codes stay vali
   assert.equal((await office("POST", "ships", { name: "Transcend Four" })).status, 403); const r = await boss("POST", "ships", { name: "Transcend Four" }); assert.deepEqual(r.body.ships.at(-1), { id: "four", name: "Transcend Four" }); assert.equal((await boss("POST", "ships", { name: "transcend four" })).status, 409);
   await boss("PATCH", "ships/evolve", { name: "Transcend Evolve II" }); const g = (await guest("GET", "program?s=evolve")).body; assert.deepEqual([g.ship, g.signin], [{ id: "evolve", name: "Transcend Evolve II" }, 1]);
 });
+test("only another ship sails: the plain address, printed on Connect, never shows that cruise unasked", async () => {
+  setClock("2026-12-12T12:30:00+01:00"); await boss("PUT", "program", { program: prog("evo-2", "Later", "2026-12-12"), base: 0, summary: "t" }).then(async r => { if (r.status !== 200) { await boss("PUT", "draft", { sid: "evo-2", ship: "evolve", draft: prog("evo-2", "Later", "2026-12-12"), ver: 0 }); } });
+  await q(`INSERT INTO cruise_meta (sid, ship) VALUES ('evo-2', 'evolve') ON CONFLICT (sid) DO UPDATE SET ship = 'evolve'`); await boss("GET", "workspace?ship=evolve");       // the shelf follows
+  const plain = (await guest("GET", "program")).body; assert.deepEqual([plain.sid, plain.program, plain.ships.map(x => x.id)], ["", null, ["connect", "evolve"]]); assert.equal((await guest("GET", "program?s=evolve")).body.sid, "evo-2"); assert.equal((await guest("GET", "program?s=connect")).body.sid, "");
+  setClock("2026-12-08T10:00:00+01:00");
+});
 test("after one ship is done, the late reviews of both ships still arrive", async () => {
   setClock("2026-12-14T11:59:00+01:00"); assert.ok((await guest("POST", "feedback", { sid: "evo-1", kind: "survey", rating: 5, answers: { Cleanliness: 5 }, recommend: 10, cid: "c-late-evolve-1" })).status < 300);
   setClock("2026-12-14T12:01:00+01:00"); assert.equal((await guest("POST", "feedback", { sid: "evo-1", kind: "survey", rating: 5, answers: { Cleanliness: 5 }, recommend: 10, cid: "c-late-evolve-2" })).status, 410);

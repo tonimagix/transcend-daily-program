@@ -18,7 +18,7 @@ def ok(name, cond, extra=""):
     global ok_all; ok_all = ok_all and bool(cond); print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)[:400]) if (extra != "" and not cond) else ""))
 with sync_playwright() as p:
     br = p.chromium.launch(); errs = []
-    c = br.new_context(viewport={"width": 1366, "height": 900}, service_workers="block", accept_downloads=True); pg = c.new_page()
+    c = br.new_context(viewport={"width": 1366, "height": 900}, service_workers="block", accept_downloads=True); pg = c.new_page(); pg.clock.set_system_time("2026-12-08T08:00:00Z")      # the day the local server lives on, so the dates of the test cruises do not grow old
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     sent = []; pg.on("request", lambda r: sent.append(r.method + " " + r.url.split("/api/")[1].split("?")[0]) if "/api/" in r.url and r.method != "GET" else None)
     if pg.request.get(B + "/api/setup").json().get("needed"): pg.request.post(B + "/api/setup", headers=H, data=json.dumps({"name": "Probe Admin", "email": EMAIL, "password": PW, "code": "LOCAL-SETUP"}))

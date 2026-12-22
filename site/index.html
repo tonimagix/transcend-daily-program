@@ -1323,7 +1323,8 @@ function linked(r, c){
 
 /* Until when this phone can leave the review of its cruise: 48 hours after the end, or as long as the survey link it came by is open. */
 const lateEnd = m => { const e = plusH(m.b, LATE_HOURS); return m.rv && m.rv > e ? m.rv : e; };
-const tied = () => { if (!mine || !guestPhone()) return null; if (shipText() >= plusH(mine.b, TIE_DAYS * 24) && !(mine.rv && shipText() <= mine.rv)){ mine = null; keepMine(); return null; } return mine; };
+const tied = () => { if (!mine || !guestPhone()) return null; if (!mine.late){ let did = false; try { did = localStorage.getItem(KEY + "-reviewed-" + mine.sid) === "1"; } catch(e){} if (did){ mine.late = 1; keepMine(); } }      /* the review was left on board: it is not asked for again, not on the thank you page and not by the survey link */
+  if (shipText() >= plusH(mine.b, TIE_DAYS * 24) && !(mine.rv && !mine.late && shipText() <= mine.rv)){ mine = null; keepMine(); return null; } return mine; };
 const mineOver = () => { const m = tied(); return !!m && shipText() >= m.b; };      /* from the minute it ends */
 const laterThanMine = p => { const m = tied(), s = span(p); return !!m && !!s.a && s.a.slice(0, 10) >= m.b.slice(0, 10); };
 /* This phone shows only the thank you page: its cruise is over, or a later cruise was offered to it. */

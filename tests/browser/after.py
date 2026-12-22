@@ -58,6 +58,7 @@ with sync_playwright() as p:
     ok("the guest is thanked", "Thank you for sailing with us" in app(g) and "now with our team" in app(g), app(g)[:200]); fb = rows(); ok("it counts in the KPI of the cruise: the overall rating, the six areas and the recommend answer", len(fb) - n0 == 8 and sum(1 for f in fb if f["kind"] == "recommend") == 1, len(fb) - n0)
     g.sent.clear(); g.reload(); g.wait_for_timeout(2500); ok("opened again: thanked, not asked again", "Thank you for sailing with us" in app(g) and not asks(g) and not any(x.get("kind") for x in g.sent), g.sent)
     old.goto(gu); old.wait_for_timeout(2800); ok("the phone that was on board gets the survey through the link too", "QUESTION 1 OF 10" in app(old).upper(), app(old)[:160])
+    DID = MINE + " try { localStorage.setItem(%s, '1'); } catch(e){}" % json.dumps(K + "-reviewed-" + MAGIC); x = page(script=DID, path=gu); ok("a guest who left the review on board is thanked, not asked a second time", not asks(x) and "Thank you for sailing with us" in app(x), app(x)[:160])
     n = page(path="/?c=" + MAGIC); ok("the plain link of the cruise opens no survey: only the survey link does", not asks(n) and n.locator("[data-act=latefb]:visible").count() == 0, app(n)[:160])
     for w, h in ((320, 568), (360, 740), (1440, 900)):
         x = page(w, h, path=gu); ok(f"{w}: the survey from the link fits the screen", "QUESTION 1 OF 10" in app(x).upper() and wide(x) <= 0)

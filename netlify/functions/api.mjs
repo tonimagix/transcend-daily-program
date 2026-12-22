@@ -38,7 +38,10 @@ const slug = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLow
 async function body(req, max = 600000) {
   const t = await req.text();
   if (t.length > max) throw Object.assign(new Error("too large"), { status: 413 });
-  try { const b = t ? JSON.parse(t) : {}; return b && typeof b === "object" && !Array.isArray(b) ? b : {}; } catch { return {}; }
+  // Two things no honest page sends are taken out as the request is read, so nothing further down can trip over them: a text with a
+  // zero byte (the database refuses it), and a field named like the built-in ways an object turns into text.
+  const clean = (k, v) => (k === "toString" || k === "valueOf" || k === "__proto__" ? undefined : typeof v === "string" && v.includes("\u0000") ? v.replaceAll("\u0000", "") : v);
+  try { const b = t ? JSON.parse(t, clean) : {}; return b && typeof b === "object" && !Array.isArray(b) ? b : {}; } catch { return {}; }
 }
 // A photo is named by a short key from the app's own list. Nothing else can be stored there.
 const imgKey = v => String(v ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
@@ -357,9 +360,11 @@ async function current(bx, want = "", ship = "") {
   }
   // opens: when the next cruise starts, as ship time. A phone on the welcome page shows it. A phone that shows a cruise
   // asks again at that minute, because a cruise that starts later takes over from the one that is running.
-  const known = shipsOf(pl).some(x => x.id === ship) ? ship : "", by = id => all.filter(x => shipIn(x) === id), sails = known ? [] : shipsOf(pl).filter(x => choose(by(x.id)));
-  const mine = known || (sails.length ? (sails.find(x => x.id === FIRST) || sails[0]).id : ""), list = mine ? by(mine) : all, pick = choose(list), opens = opensNext(list), more = sails.length > 1 ? { sails } : {};
-  if (!pick) return { ver: 0, sid: "", program: null, opens, ship: shipCard(pl, known || FIRST), brand: null };                 // no cruise is running: the phone shows the welcome page, and is told only when the next one starts
+  const known = shipsOf(pl).some(x => x.id === ship) ? ship : "", by = id => all.filter(x => shipIn(x) === id), sailing = known ? [] : shipsOf(pl).filter(x => choose(by(x.id)));
+  // The plain address is the one printed on the first ship. It never shows the cruise of another ship unasked: as soon as another ship sails, the phone asks, and the first ship is always among the choices.
+  const sails = sailing.some(x => x.id !== FIRST) ? [shipCard(pl, FIRST), ...sailing.filter(x => x.id !== FIRST)] : sailing;
+  const mine = known || (sails.length ? FIRST : ""), list = mine ? by(mine) : all, pick = choose(list), opens = opensNext(list), more = sails.length > 1 ? { sails } : {};
+  if (!pick) return { ver: 0, sid: "", program: null, opens, ship: shipCard(pl, known || FIRST), brand: null, ...more };                 // no cruise is running: the phone shows the welcome page, and is told only when the next one starts
   if (pick.builtin) return { ver: 0, sid: pick.sid, program: null, opens, ...look(pick), ...more };                     // the cruise that came with the app: every phone already has it
   const c = await copyOf(pick); if (!c) return { ver: 0, sid: "", program: null, opens, ship: shipCard(pl, shipIn(pick)), brand: null };
   const { p, ...out } = c; return { ...out, opens, ...look(pick), ...more };
@@ -968,6 +973,7 @@ export default async (req, context) => {
         if (JSON.stringify(await bx.get(key, { type: "json" })) !== JSON.stringify(val)) await bx.setJSON(key, val); } };
       const rows = async () => {
         const l = await q(`SELECT kind, token, until, questions, created_name AS by, created_at AS at FROM survey_links WHERE sid = $1`, [sid]); await onShelf(l).catch(e => console.error("shelf write", e && e.message));     // the shelf is put right whenever someone looks
+        if (reads) await moveClient(bx).catch(e => console.error("client answers", e && e.message));
         const card = x => x && { key: x.token, until: x.until.slice(0, 10), open: shipNow() <= x.until, by: x.by, at: new Date(x.at).getTime() }, g = l.find(x => x.kind === "guest"), k = reads ? l.find(x => x.kind === "client") : null;
         return { sid, guest: card(g) || null, ...(reads ? { client: k ? { ...card(k), questions: cleanQs(k.questions), answers: (await one(`SELECT count(*)::int AS n FROM client_answers WHERE sid = $1`, [sid])).n } : null } : {}),
           ...(office ? { standard: cleanQs(((await one(`SELECT questions FROM survey_links WHERE kind = 'client' ORDER BY created_at DESC LIMIT 1`)) || {}).questions) } : {}) };
@@ -1083,7 +1089,7 @@ export default async (req, context) => {
       const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 6000).map(r => (Array.isArray(r) ? r : []).slice(0, cols.length).map(v => (typeof v === "number" && Number.isFinite(v) ? v : String(v ?? "").replace(/[\r\n\t]+/g, " ").slice(0, 5000))));
       const { sheetFile } = await import("../../server/sheet.mjs");      // loaded only when someone downloads a spreadsheet
       const file = await sheetFile({ title: str(b.title, 80), sub: str(b.sub, 300), columns: cols, rows });
-      await log(me.name, "sheet", str(b.title, 80));
+      await log(me.name, "sheet", str(b.title, 80), home);
       return new Response(file, { status: 200, headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "cache-control": "no-store" } });
     }
 
@@ -1102,7 +1108,7 @@ export default async (req, context) => {
         if (str(b.act, 12) !== "real") return fail(403, "Only management, executives and the admin can decide this.");
         if (!c) return fail(404, "That case is not there any more.");
         await q(`UPDATE fraud_cases SET real_by = $2, real_at = now() WHERE id = $1`, [c.id, me.name]);
-        await log(me.name, "fraud", `says real guest: ${c.kind} from phone ${c.device.slice(0, 8)}`); await bump(bx);
+        await log(me.name, "fraud", `says real guest: ${c.kind} from phone ${c.device.slice(0, 8)}`, home); await bump(bx);
         return json({ ok: true });
       }
       if (m === "GET") {
@@ -1118,7 +1124,7 @@ export default async (req, context) => {
         return json({ ai: aiOn(), cases: rows.map(r => ({ ...r, id: String(r.id), fp: r.fp || {}, at: ms(r.at), decidedAt: ms(r.decidedAt), realAt: ms(r.realAt), firstSeen: ms(r.firstSeen), lastSeen: ms(r.lastSeen), crewAt: ms(r.crewAt), bannedAt: ms(r.bannedAt) })) });
       }
       if (m === "POST") {
-        const b = await body(req), act = str(b.act, 12), c = await one(`SELECT id, ref, device, kind FROM fraud_cases c WHERE ${OURS} AND id = $2`, [ids, /^\d{1,15}$/.test(String(b.id)) ? String(b.id) : "0"]);
+        const b = await body(req), act = str(b.act, 12), c = await one(`SELECT id, ref, device, kind, sid FROM fraud_cases c WHERE ${OURS} AND id = $2`, [ids, /^\d{1,15}$/.test(String(b.id)) ? String(b.id) : "0"]);
         if (!c) return fail(404, "That case is not there any more.");
         if (act === "approve") { await release(c.ref); await q(`UPDATE fraud_cases SET status = 'approved', decided_by = $2, decided_at = now() WHERE id = $1`, [c.id, me.name]); }
         else if (act === "discard") { await hold(c.ref); await q(`UPDATE fraud_cases SET status = 'discarded', decided_by = $2, decided_at = now() WHERE id = $1`, [c.id, me.name]); }
@@ -1126,7 +1132,7 @@ export default async (req, context) => {
           await q(`INSERT INTO devices (id, banned_at, banned_by) VALUES ($1, now(), $2) ON CONFLICT (id) DO UPDATE SET banned_at = now(), banned_by = $2`, [c.device, me.name]); }
         else if (act === "unban") { await bx.delete("fraud/ban/" + c.device); await q(`UPDATE devices SET banned_at = NULL, banned_by = '' WHERE id = $1`, [c.device]); }
         else return fail(400, "That is not something this page can do.");
-        await log(me.name, "fraud", `${act}: ${c.kind} from phone ${c.device.slice(0, 8)}`); await bump(bx);
+        await log(me.name, "fraud", `${act}: ${c.kind} from phone ${c.device.slice(0, 8)}`, await shipOfSid(c.sid)); await bump(bx);
         return json({ ok: true });
       }
     }
