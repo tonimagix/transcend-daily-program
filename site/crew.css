@@ -983,3 +983,33 @@ body.crewmode #dlg .field select{-webkit-appearance:none;appearance:none;padding
 #crew.nocruise .cw-pub{visibility:hidden}
 @media (max-width:1180px){.br{grid-template-columns:1fr;gap:34px}.br-r{position:static}}
 @media (max-width:640px){.bp{gap:14px}.bp figure{width:calc(50% - 7px)}.bp-s{height:430px}.bp-h{padding:18px 12px}.bp-s b{font-size:21px}.bp-f,.bp-t,.bp-b,.bp-s ul{padding-left:12px;padding-right:12px}.bp-bar{padding:0 12px}.bp-bar img{max-width:120px}.br-two{gap:14px}.br-pals{grid-template-columns:1fr 1fr}.cw-cruise .shipsel{margin-right:0}}
+
+/* ---------- after the cruise: the survey links on the Share page, and what the client answered on the KPI page ---------- */
+.share .lk-h{font-family:var(--display);font-weight:400;font-size:25px;line-height:1.2;margin-top:38px}
+.share .lk-h+.body{margin-top:8px}
+.share .lk-st{margin-top:16px;font-size:16.5px;display:flex;align-items:center;gap:10px}
+.share .lk-st::before{content:"";width:9px;height:9px;border-radius:50%;background:#2E7D5B;flex:none}
+.share .lk-st.shut::before{background:#8C2417}
+.share .lk-st+.field,.share .lk-day{margin-top:16px}
+.share .lk-day{max-width:300px}
+.share .field small{font-size:13.5px;color:var(--grey);margin-top:4px}
+.share .lk-q{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:16px;margin-top:16px}
+.share .lk-q .field{margin:0}
+.share .lk-more{gap:6px 22px;margin-top:10px}
+.share a.cw-btn{display:inline-flex;align-items:center;text-decoration:none}
+.share .lk-list{list-style:decimal;margin:14px 0 0;padding:0 0 0 22px;font-size:16.5px;max-width:62ch}
+.share .lk-list li{padding:5px 0}
+.share .lk-list small{display:block;font-size:13.5px;color:var(--grey)}
+.cs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 72px;margin-top:8px}
+.cs-q{padding:22px 0;border-top:1px solid var(--line);min-width:0}
+.cs-q h3{font-family:var(--display);font-weight:400;font-size:22px;line-height:1.25}
+.cs-n{font-family:var(--display);font-size:40px;line-height:1.1;margin-top:10px;font-variant-numeric:lining-nums}
+.cs-n small{font-family:var(--sans);font-size:14.5px;color:var(--grey);margin-left:12px}
+.cs-q ul{list-style:none;margin:10px 0 0;padding:0}
+.cs-q li{padding:8px 0;font-size:16px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.cs-q li b{font-weight:400}
+.cs-q li small{font-size:13.5px;color:var(--grey)}
+.cs-q .cs-w li{display:block;padding:10px 0}
+.cs-q q{font-family:var(--display);font-style:italic;font-size:19px;line-height:1.4;quotes:none;display:block}
+@media (max-width:900px){.cs-grid{grid-template-columns:1fr}}
+@media (max-width:700px){.share .lk-q{grid-template-columns:1fr;gap:10px;padding-bottom:10px}.share .lk-day{max-width:none}.share a.cw-btn{justify-content:center;white-space:normal;min-height:48px;padding:10px 18px;line-height:1.35}}

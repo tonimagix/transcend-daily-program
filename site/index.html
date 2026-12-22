@@ -1067,6 +1067,8 @@ async function pull(){
     if (!!r.past !== pastOn){ pastOn = !!r.past; if (closed) refresh(); }
     /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
     if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
+    /* A guest who tapped the survey link wants the survey: it opens by itself, once, when the cruise is over and the review is still to be left. */
+    if (rvCame === 1){ const m = tied(); if (m && m.sid === LINK && m.rv){ rvCame = 2; if (thanksOn() && !m.late && !lateOn && !document.body.classList.contains("crewmode")){ lateOn = true; P.feedback.innerHTML = ""; P.program.innerHTML = ""; P.program._h = null; refresh(); scrollTo(0,0); } } }
     if (!opened && !closed){ opened = true; track("open"); }
     drain(); pullWx();
   } catch(e){ if (store.api !== true) store.api = false; }   /* not reached this time. The app asks again: every 90 seconds, when it comes back to the front, when the phone is online again */
@@ -1280,6 +1282,11 @@ const nextStart = list => { const now = shipText(); return known(list).map(x => 
    The phone then always asks the server for that cruise by name. The general address without ?c= works as before. ---------- */
 const LINK = (() => { try { const c = new URLSearchParams(location.search).get("c") || ""; return /^[a-z0-9-]{1,80}$/.test(c) ? c : ""; } catch(e){ return ""; } })();
 let linkOn = LINK;      /* emptied when the server does not know the cruise of the link */
+/* The survey link of a cruise, sent to its guests after the cruise (the office makes it on the Share page). It is the link of the cruise
+   with a key. The phone keeps the key, and while the office keeps the link open, the review can be left after the 48 hours too. */
+let RV = null, rvCame = 0;
+try { const k = new URLSearchParams(location.search).get("r") || ""; if (LINK && /^[a-f0-9]{24}$/.test(k)){ RV = {sid:LINK, key:k}; rvCame = 1; localStorage.setItem(KEY + "-rv", JSON.stringify(RV)); } else { const v = JSON.parse(localStorage.getItem(KEY + "-rv") || "null"); if (v && typeof v.sid === "string" && /^[a-f0-9]{24}$/.test(v.key || "")) RV = v; } } catch(e){}
+const rvKey = sid => (RV && RV.sid === sid ? RV.key : "");
 const LATE_HOURS = 48, TIE_DAYS = 30, MINE = KEY + "-mine";
 const plusH = (s, h) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16)) + h * 3600e3).toISOString().slice(0, 16);
 let mine = null, barred = false, lateOn = false;
@@ -1298,23 +1305,25 @@ function outMark(){ const f = document.querySelector("footer.legal"); if (!f) re
 const teamWord = () => { try { return teamDevice() ? localStorage.getItem("tc-word") || "" : ""; } catch(e){ return ""; } };
 const guestPhone = () => !AS && (!teamDevice() || !!LINK);      /* a team member who opens the link of a cruise sees what its guests see */
 const askFor = () => { if (AS) return ""; if (linkOn) return linkOn; if (pass) return pass.sid; const m = tied(); return m && m.link ? m.sid : ""; };
-const askQ = () => { const c = askFor(), k = pass && pass.sid === c ? pass.k : teamWord(), p = [], sh = AS || c ? "" : shipId(); if (c) p.push("c=" + c); if (sh) p.push("s=" + sh); if (k && !AS) p.push("k=" + k); return p.length ? "?" + p.join("&") : ""; };
+const askQ = () => { const c = askFor(), k = pass && pass.sid === c ? pass.k : teamWord(), p = [], sh = AS || c ? "" : shipId(); if (c) p.push("c=" + c); if (sh) p.push("s=" + sh); if (k && !AS) p.push("k=" + k); if (c && rvKey(c)) p.push("r=" + rvKey(c)); return p.length ? "?" + p.join("&") : ""; };
 const waiting = () => !!linkOn && !(mine && mine.sid === linkOn);        /* the link was opened a moment ago and the server has not answered yet */
 const soon = () => { const m = tied(); return !!m && !!m.link && shipText() < m.a ? m : null; };
 /* The icon on the home screen has to open the same cruise. On an iPhone it starts with an empty memory, so its address carries the cruise. */
 function iconLink(){ const c = mine && mine.link && guestPhone() ? mine.sid : "", el = document.querySelector('link[rel="manifest"]'), to = c ? "/api/manifest?c=" + c : SHIPQ && !AS ? "/api/manifest?s=" + SHIPQ : "manifest.json"; if (el && CAN_API && el.getAttribute("href") !== to) el.setAttribute("href", to); }
 /* The answer about the cruise this phone asked for by name. True: the rest of the answer is for this phone. */
 function linked(r, c){
-  const f = r.facts && typeof r.facts === "object" && r.facts.sid === c && WHEN.test(r.facts.a || "") && WHEN.test(r.facts.b || "") ? r.facts : null, own = mine && mine.sid === c;
+  const f = r.facts && typeof r.facts === "object" && r.facts.sid === c && WHEN.test(r.facts.a || "") && WHEN.test(r.facts.b || "") ? r.facts : null, own = mine && mine.sid === c, rv = WHEN.test(r.rv || "") && shipText() <= r.rv ? r.rv : "";      /* rv: the survey link is open until then */
   if (f && r.c === "signin" && !(own && mine.link)){ mine = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:0, link:1}; keepMine(); iconLink(); return true; }
-  if (!f || (r.c === "over" && !own && shipText() > plusH(f.b, LATE_HOURS))){ if (c === linkOn) linkOn = ""; else if (own){ mine = null; keepMine(); } iconLink(); return false; }
-  const next = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:own ? mine.late || 0 : 0, link:1, ...(r.before ? {before:r.before} : own && mine.before ? {before:mine.before} : {})};
+  if (!f || (r.c === "over" && !own && !rv && shipText() > plusH(f.b, LATE_HOURS))){ if (c === linkOn) linkOn = ""; else if (own){ mine = null; keepMine(); } iconLink(); return false; }
+  const next = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:own ? mine.late || 0 : 0, link:1, ...(rv ? {rv} : {}), ...(r.before ? {before:r.before} : own && mine.before ? {before:mine.before} : {})};
   const changed = JSON.stringify(next) !== JSON.stringify(mine); mine = next; if (changed) keepMine(); iconLink();
   if (changed && closed) refresh();
   return true;
 }
 
-const tied = () => { if (!mine || !guestPhone()) return null; if (shipText() >= plusH(mine.b, TIE_DAYS * 24)){ mine = null; keepMine(); return null; } return mine; };
+/* Until when this phone can leave the review of its cruise: 48 hours after the end, or as long as the survey link it came by is open. */
+const lateEnd = m => { const e = plusH(m.b, LATE_HOURS); return m.rv && m.rv > e ? m.rv : e; };
+const tied = () => { if (!mine || !guestPhone()) return null; if (shipText() >= plusH(mine.b, TIE_DAYS * 24) && !(mine.rv && shipText() <= mine.rv)){ mine = null; keepMine(); return null; } return mine; };
 const mineOver = () => { const m = tied(); return !!m && shipText() >= m.b; };      /* from the minute it ends */
 const laterThanMine = p => { const m = tied(), s = span(p); return !!m && !!s.a && s.a.slice(0, 10) >= m.b.slice(0, 10); };
 /* This phone shows only the thank you page: its cruise is over, or a later cruise was offered to it. */
@@ -1610,7 +1619,7 @@ function sendSurvey(){
   if (sv.named === null) return fail("Please let us know whether to include your name.", "e-sv");
   if (sv.named && !svPass() && !sv.name) return fail("Please type your name, or choose Anonymous.", "e-sv");
   const m = lateOn ? tied() : null, di = m ? 0 : nearDay();
-  if (lateOn && (!m || m.late || shipText() > plusH(m.b, LATE_HOURS))){ lateOn = false; refresh(); return; }
+  if (lateOn && (!m || m.late || shipText() > lateEnd(m))){ lateOn = false; refresh(); return; }
   const id = sv.reco === null ? null : recoId(m && m.sid), {[WHOLE]:all, ...areas} = sv.a;
   sendFeedback({kind:"survey", sid:m ? m.sid : sidOf(program), rating:all, answers:areas, notes:{...sv.notes}, recommend:sv.reco, rid:id || "", text:sv.text, named:sv.named, name:sv.named && !svPass() ? sv.name : "", room:sv.named && !svPass() ? sv.room : "", port:m ? m.port : program.days[di].port, day:m ? m.n : di + 1, ts:Date.now()});
   try { localStorage.removeItem(svKey()); } catch(e){} sv = freshSurvey(); svFor = ""; buzz([14,50,22]);
@@ -1730,13 +1739,13 @@ function dress(){
   if (ICON0 === null) ICON0 = ic ? ic.getAttribute("href") : ""; document.title = who + " Daily Program"; if (t) t.content = head || "#F8E092"; if (ic) ic.setAttribute("href", b && b.icon ? "/brand/" + b.icon + ".png" : ICON0); if (ti) ti.content = b && b.name ? b.name.slice(0, 14).trim() : "Transcend";
 }
 function thanksHTML(m){
-  if (lateOn && !m.late && shipText() <= plusH(m.b, LATE_HOURS)) return `<div class="latepg">${feedbackView(true)}</div>`;
-  lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
+  if (lateOn && !m.late && shipText() <= lateEnd(m)) return `<div class="latepg">${feedbackView(true)}</div>`;
+  lateOn = false; const canLate = !m.late && shipText() <= lateEnd(m);
   return `<div class="closedpg thankspg">${MK()}<h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would be delighted to hear about your journey.</p><button class="btn" data-act="latefb">Share your experience</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">Joining another cruise?</button>` : ""}</div>`;
 }
 /* A phone that showed the cruise that just ended, and has not left its review: the sign in page of the next cruise still offers
    the review of that cruise, for 48 hours. The phone cannot know whether its owner sailed on it or only had a look, so it asks. */
-function lateLine(){ const m = tied(); if (!m || !thanksOn() || m.late || shipText() > plusH(m.b, LATE_HOURS)) return "";
+function lateLine(){ const m = tied(); if (!m || !thanksOn() || m.late || shipText() > lateEnd(m)) return "";
   return `<div class="latecall"><p>Did your journey with us end ${esc(dstrAt(m.b))}? We would be grateful to hear about it.</p><button class="btn out" data-act="latefb">Share your experience</button></div>`; }
 const dstrAt = t => { const [y, mo, d] = String(t).slice(0, 10).split("-").map(Number), x = new Date(y, mo - 1, d), s = ship(); return x.getFullYear() === s.y && x.getMonth() + 1 === s.mo && x.getDate() === s.d ? "today" : "on " + x.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}); };
 const lookKey = () => (signLook ? JSON.stringify([signLook.name, signLook.hello, signLook.logo]) : "") + shipName();      /* the sign in page is written again only when its words change, never while a guest types because of anything else */
@@ -2007,7 +2016,7 @@ async function drain(){
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); f.dev = deviceId; f.fp = printOf(); f.team = teamDevice(); f.page = String(tab || ""); if (pass && pass.sid === f.sid && (f.kind === "survey" || f.kind === "pulse")) f.pass = pass.pass; if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
+  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); f.dev = deviceId; f.fp = printOf(); f.team = teamDevice(); f.page = String(tab || ""); if (pass && pass.sid === f.sid && (f.kind === "survey" || f.kind === "pulse")) f.pass = pass.pass; if (f.kind === "survey" && rvKey(f.sid)) f.rv = rvKey(f.sid); if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -2192,6 +2201,7 @@ const teamBoot = document.documentElement.classList.contains("boot-team");   /* 
 if (!teamBoot) buildAll();
 if (CAN_API){ store.api = null; pulled = pull(); }
 if (location.hash === "#crew" || location.hash === "#setup"){ if (teamDevice()) loadCrew().catch(() => { crewLoad = null; }); pinSheet(); }
+if (location.hash === "#privacy" || location.hash === "#terms") legal().then(() => legalSheet(location.hash.slice(1))).catch(() => {});      /* the links at the bottom of the client survey (site/client.html) */
 /* Launch: the page waits for the fonts of its first screen and then appears in one move, so no text changes shape
    after it is shown. One second at most, even on the slowest connection. The first photo fades in if it is later than that.
    After that the remaining fonts and photos of the sailing are fetched quietly, so every page opens complete. */

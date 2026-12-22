@@ -11,6 +11,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 | `site/index.html` | Guest app: program, itinerary, quick feedback, survey, add to home screen. Phone first, with its own laptop layout. |
 | `site/crew.js`, `site/crew.css` | Team workspace: edit and publish, alerts, KPI, team, share. Loaded only after sign in. |
 | `site/brand.js` | From the logo of a client to colors that can be read. Used by the workspace and by the server. |
+| `site/client.html` | The survey of the client who chartered the ship. A page of its own, opened by its link. |
 | `site/eo.js` | Reads an Event Order (Excel) in the browser: the Itinerary tab and the Day tabs. Loaded only when the team chooses a file. |
 | `site/program.js` | The cruise that ships with the app. Guests see it until the team publishes from the workspace. |
 | `site/ports.js` | The city pages behind the itinerary: a short lead, facts and sights for each port. Loaded when the itinerary is built. |
@@ -34,6 +35,8 @@ Everything runs on GitHub and Netlify. Nothing else.
 | Official report: guest insights | No | No | Yes | Yes |
 | Add people and set their level | No | Yes | No | Yes |
 | Insights: what guests open and tap | No | No | View only | Yes |
+| After the cruise: make, change and close the two survey links | No | Yes | No | Yes |
+| Read what the client answered | No | Yes | Yes | Yes |
 | Client brand of a cruise, the list of ships | No | No | No | Yes |
 | Give or remove admin access | No | No | No | Yes |
 
@@ -381,6 +384,22 @@ The admin can give one cruise the look of the client who chartered it: Cruises, 
 - Guests of that cruise see it everywhere: sign in, pages, header, app icon, browser bar. The letters stay ours, and so do the workspace, the reports and every other cruise.
 - "Only signed in guests" keeps the client private: before the sign in the page is ours, and the server does not send the name.
 - It counts as soon as it is saved, after a second click, without publishing the program. "Back to the Transcend look" takes it away again.
+
+## After the cruise: two survey links
+
+On the Share page of a cruise the office makes two links, and chooses for each the last day it is open (to the end of that day, ship time).
+Nothing is made, changed or closed by one click.
+
+- **Guest survey.** The link of the cruise with a key (`/?c=<cruise>&r=<key>`), to send by email or WhatsApp. It opens the end of cruise survey
+  of the app by itself, also long after the 48 hours every phone has. The answers are ordinary survey answers: they count in the KPI of the
+  cruise. A phone without the key is told nothing and can send nothing after the 48 hours. A new last day keeps the link that was sent out.
+  The ship team sees this link on its Share page, to hand it on, and cannot change it.
+- **Client survey.** For the client who chartered the ship: `/client?k=<key>`, the page `site/client.html`. Four questions at most, written by
+  the office, each answered with stars, a number from 0 to 10, or a few words. The questions of the last client survey are offered as the
+  standard for the next cruise. The answers have a table of their own (`client_answers`) and a block of their own on the KPI page, for
+  management, executives and the admin. They are never mixed into the guest numbers. Every answer keeps the question it was given to.
+- Guests and clients never wake the database: the links live on the shelf (`rv/<cruise>`, `ask/<key>`), and an answer of a client waits there
+  (`in/cl/`) until the office looks. A closed link, or one of a cruise taken off the list, opens nothing from that moment.
 
 ## Cruises by date
 

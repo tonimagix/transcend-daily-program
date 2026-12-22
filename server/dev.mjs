@@ -65,7 +65,8 @@ http.createServer(async (rq, rs) => {
       const headers = {}; res.headers.forEach((v, k) => { headers[k] = v; });
       rs.writeHead(res.status, headers); rs.end(Buffer.from(await res.arrayBuffer())); return;
     }
-    const file = path.join(root, "site", path.normalize(decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname)));
+    // Like Netlify: /client is the page client.html.
+    const file = path.join(root, "site", path.normalize(decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname === "/client" ? "/client.html" : url.pathname)));
     if (!file.startsWith(path.join(root, "site"))) { rs.writeHead(403); rs.end(); return; }
     const data = await readFile(file), type = TYPES[path.extname(file)] || "application/octet-stream";
     /* Netlify sends text files compressed. The local server does the same, so loading times measured here are honest. */

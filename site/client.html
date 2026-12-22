@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F8E092">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<title>Client survey, Transcend Cruises</title>
+<!-- The survey of the client who chartered the ship. The office makes its link on the Share page of the cruise and writes its
+     questions, four at most. The link carries a key; this page asks the server for the questions with it (/api/client).
+     It stands on its own: nothing here touches the guest app. The look is the same: the brand's letters and colors. -->
+<style>
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:normal;font-display:swap;src:url(/fonts/figures.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Figures";font-weight:100 900;font-style:italic;font-display:swap;src:url(/fonts/figures-italic.woff2) format("woff2");unicode-range:U+30-39}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:normal;font-display:swap;src:local("Georgia"),url(/fonts/gelasio-400.woff2) format("woff2")}
+@font-face{font-family:"TC Serif";font-weight:100 900;font-style:italic;font-display:swap;src:local("Georgia Italic"),local("Georgia-Italic"),url(/fonts/gelasio-400-italic.woff2) format("woff2")}
+@font-face{font-family:"TC Sans";font-weight:100 900;font-style:normal;font-display:swap;size-adjust:112%;src:local("Calibri"),url(/fonts/carlito-400.woff2) format("woff2")}
+:root{color-scheme:light;--navy:#081A3D;--butter:#F8E092;--grey:#55585C;--line:#D5D8DC;--em:#75613F;--display:"TC Figures","TC Serif",Georgia,serif;--sans:"TC Sans",Calibri,Carlito,sans-serif;--wide:720px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:#fff;color:var(--navy);font-family:var(--sans);font-size:17px;line-height:1.5;font-weight:400;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+button,input,textarea{font:inherit;color:inherit;border-radius:0}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+h1,h2,p{margin:0;font-weight:400}
+em{font-style:italic}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.caps{font-size:12.5px;letter-spacing:.13em;text-transform:uppercase;line-height:1.4}
+.in{width:100%;max-width:var(--wide);margin:0 auto;padding-left:24px;padding-right:24px}
+.bar{background:var(--butter);height:60px;display:flex;align-items:center;flex:none}
+.bar img{height:28px;width:auto;display:block}
+.hero{background:linear-gradient(rgb(8 26 61/.6),rgb(8 26 61/.84)),var(--navy) url(/img/water.jpg) center/cover;color:#fff;padding:40px 0 36px;flex:none}
+.hero :focus-visible{outline-color:#fff}
+.hero .caps{color:var(--butter)}
+.hero h1{font-family:var(--display);font-size:clamp(34px,9.6vw,50px);line-height:1.08;margin-top:12px;text-wrap:balance;font-variant-numeric:lining-nums}
+.hero h1 em{color:var(--butter)}
+.hero p{font-size:18px;margin-top:14px;color:rgb(255 255 255/.92);font-variant-numeric:lining-nums}
+.hero.all{flex:1 0 auto;display:flex;align-items:center;padding:56px 0}
+form{padding:8px 0 48px}
+.q{padding:34px 0 30px;border-bottom:1px solid var(--line)}
+.q .caps{color:var(--grey)}
+.q h2{font-family:var(--display);font-size:clamp(24px,6.6vw,30px);line-height:1.2;margin-top:8px;text-wrap:balance}
+.stars{display:flex;justify-content:space-between;margin-top:18px;max-width:400px}
+.stars button{flex:1;height:64px;display:grid;place-items:center}
+.stars svg{width:min(52px,92%);height:auto;aspect-ratio:1;fill:#fff;stroke:var(--navy);stroke-width:1.15;stroke-linejoin:round;transition:fill .25s,transform .3s}
+.stars button.on svg{fill:var(--navy)}
+.stars button:active svg{transform:scale(.86)}
+.ends{display:flex;justify-content:space-between;font-size:15px;color:var(--grey);margin-top:6px;padding:0 4px;max-width:400px}
+.word{font-family:var(--display);font-style:italic;font-size:19px;color:var(--em);min-height:1.5em;margin-top:8px}
+.ten{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.ten button{flex:1 0 calc((100% - 41px)/6);display:grid;place-items:center;min-height:54px;font-size:19px;box-shadow:inset 0 0 0 1.5px #9EA2A8;transition:background .2s,color .2s}
+.ten button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:inset 0 0 0 1.5px var(--navy)}
+.ten+.ends{max-width:none}
+.field{display:flex;flex-direction:column;gap:6px;margin-top:18px}
+.field input,.field textarea{border:0;border-bottom:1.5px solid var(--navy);padding:10px 0 11px;background:none;width:100%;font-size:19px;min-height:50px;-webkit-appearance:none;appearance:none}
+.field textarea{min-height:110px;resize:vertical;line-height:1.45}
+.field input::placeholder,.field textarea::placeholder{color:#74777C}
+.field input:focus,.field textarea:focus{outline:0;border-bottom-width:3px;padding-bottom:9.5px}
+.who{padding-top:32px}
+.err{color:#8C2417;font-size:16px;margin:22px 0 0}
+.err:empty{display:none}
+.btn{display:block;width:100%;min-height:58px;padding:19px 16px 18px;margin-top:26px;background:var(--navy);color:#fff;text-align:center;font-size:13.5px;letter-spacing:.13em;text-transform:uppercase;transition:opacity .2s}
+.btn:disabled{opacity:.55;cursor:default}
+footer{margin-top:auto;padding:26px 0 calc(26px + env(safe-area-inset-bottom));text-align:center;color:var(--grey);flex:none}
+footer a{color:inherit;font-size:15px;margin:0 12px;text-underline-offset:3px}
+@media (min-width:800px){.ten{flex-wrap:nowrap}.ten button{flex:1 1 0}.hero{padding:64px 0 54px}.btn{width:auto;min-width:300px;padding-left:40px;padding-right:40px}.bar{height:76px}.bar img{height:34px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="in"><img src="/img/logo.png" alt="Transcend"></div></header>
+<main id="m" style="display:contents"></main>
+<footer><div class="in"><a href="/#privacy">Privacy</a><a href="/#terms">Terms of use</a></div></footer>
+<script>
+"use strict";
+(function(){
+const M = document.getElementById("m"), K = (() => { try { const k = new URLSearchParams(location.search).get("k") || ""; return /^[a-f0-9]{24}$/.test(k) ? k : ""; } catch(e){ return ""; } })();
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const WORDS = ["", "Poor", "Fair", "Good", "Very good", "Exceptional"];      /* the same words as in the guest app */
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
+const STORE = "tc-client-" + K, newId = () => "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+let Q = [], st = {a:[], name:"", cid:newId(), sent:false};
+try { const v = JSON.parse(localStorage.getItem(STORE) || "null"); if (v && Array.isArray(v.a) && typeof v.cid === "string") st = Object.assign(st, v); } catch(e){}
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch(e){} };
+/* December 5 to December 12, 2026 */
+const day = (s, year) => new Date(s.slice(0, 10) + "T12:00").toLocaleDateString("en-US", {month:"long", day:"numeric", ...(year ? {year:"numeric"} : {})});
+const when = d => (/^\d{4}-\d{2}-\d{2}/.test(d.a || "") && /^\d{4}-\d{2}-\d{2}/.test(d.b || "") ? `${day(d.a, d.a.slice(0, 4) !== d.b.slice(0, 4))} to ${day(d.b, true)}` : "");
+const page = (h1, p, caps) => { M.innerHTML = `<section class="hero all"><div class="in">${caps ? `<span class="caps">${esc(caps)}</span>` : ""}<h1 id="h" tabindex="-1">${h1}</h1>${p ? `<p>${esc(p)}</p>` : ""}</div></section>`; try { document.getElementById("h").focus({preventScroll:true}); } catch(e){} scrollTo(0, 0); };
+const thanks = () => page("Thank <em>you</em>", "Your answers are now with our team.");
+function ask(d){
+  const body = (x, i) => x.t === "stars"
+    ? `<div class="stars" role="group" aria-label="${esc(x.q)}, from 1 to 5 stars">${[1,2,3,4,5].map(v => `<button type="button" data-i="${i}" data-v="${v}" class="${v <= (st.a[i] || 0) ? "on" : ""}" aria-pressed="${st.a[i] === v}" aria-label="${v} of 5 stars, ${WORDS[v]}">${STAR}</button>`).join("")}</div><div class="ends"><span>Poor</span><span>Exceptional</span></div><p class="word" id="w${i}" aria-live="polite">${WORDS[st.a[i] || 0]}</p>`
+    : x.t === "ten" ? `<div class="ten" role="group" aria-label="${esc(x.q)}, from 0 to 10">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button type="button" data-i="${i}" data-v="${v}" aria-pressed="${st.a[i] === v}">${v}</button>`).join("")}</div><div class="ends"><span>0 is the lowest</span><span>10 is the highest</span></div>`
+    : `<div class="field"><label class="caps" for="t${i}">Your answer</label><textarea id="t${i}" data-i="${i}" maxlength="2000">${esc(typeof st.a[i] === "string" ? st.a[i] : "")}</textarea></div>`;
+  M.innerHTML = `<section class="hero"><div class="in"><span class="caps">Client survey</span><h1>${esc(d.title || "Your cruise")}</h1><p>${esc([d.ship, when(d)].filter(Boolean).join(", "))}</p></div></section>
+    <form class="in" id="f" novalidate>${Q.map((x, i) => `<section class="q"><span class="caps">Question ${i + 1} of ${Q.length}</span><h2 id="q${i}">${esc(x.q)}</h2>${body(x, i)}</section>`).join("")}
+      <div class="field who"><label class="caps" for="nm">Your name, if you wish</label><input id="nm" maxlength="80" autocomplete="name" value="${esc(st.name)}"></div>
+      <p class="err" id="e" role="alert"></p><button class="btn" id="go">Send your answers</button></form>`;
+}
+M.addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-i]"); if (!b) return; const i = +b.dataset.i, v = +b.dataset.v, box = b.parentElement, off = st.a[i] === v && Q[i].t === "ten";      /* a second tap on a number takes it back */
+  st.a[i] = off ? null : v; keep(); document.getElementById("e").textContent = "";
+  box.querySelectorAll("button").forEach(x => { const n = +x.dataset.v; if (Q[i].t === "stars") x.classList.toggle("on", n <= v); x.setAttribute("aria-pressed", !off && n === v); });
+  const w = document.getElementById("w" + i); if (w) w.textContent = WORDS[v];
+});
+M.addEventListener("input", ev => { const el = ev.target; if (el.id === "nm") st.name = el.value; else if (el.dataset.i !== undefined) st.a[+el.dataset.i] = el.value; keep(); });
+M.addEventListener("submit", async ev => {
+  ev.preventDefault(); const e = document.getElementById("e"), go = document.getElementById("go"); if (go.disabled) return;
+  const answers = Q.map((x, i) => (x.t === "words" ? String(st.a[i] || "").trim() : Number.isInteger(st.a[i]) ? st.a[i] : null));
+  if (!answers.some(v => v !== null && v !== "")){ e.textContent = "Please answer at least one question."; return; }
+  go.disabled = true; go.textContent = "Sending"; e.textContent = "";
+  try {
+    const r = await fetch("/api/client", {method:"POST", cache:"no-store", credentials:"omit", headers:{"content-type":"application/json", "x-tc":"1"}, body:JSON.stringify({k:K, answers, name:st.name.trim(), cid:st.cid})});
+    if (r.status === 410) return page("This survey is <em>closed</em>", "Thank you for your interest. Please contact us if you would still like to share your thoughts.");
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || "");
+    st = {a:[], name:"", cid:st.cid, sent:true}; keep(); thanks();
+  } catch(x){ go.disabled = false; go.textContent = "Send your answers"; e.textContent = (x && x.message && !/fetch|network|load/i.test(x.message) ? x.message : "This could not be sent. Please check your connection and try again."); }
+});
+(async function start(){
+  if (!K) return page("This link is <em>not complete</em>", "Please open the link exactly as you received it.");
+  if (st.sent) return thanks();
+  try {
+    const r = await fetch("/api/client?k=" + K, {cache:"no-store", credentials:"omit"}), d = await r.json().catch(() => ({}));
+    if (r.status === 404) return page("This link is <em>not known</em>", "Please ask us for a new one.");
+    if (!r.ok) throw 0;
+    if (!d.open || !Array.isArray(d.questions) || !d.questions.length) return page("This survey is <em>closed</em>", "Thank you for your interest. Please contact us if you would still like to share your thoughts.", d.title);
+    Q = d.questions.slice(0, 4); ask(d);
+  } catch(e){ M.innerHTML = `<section class="hero all"><div class="in"><h1>The survey could <em>not be loaded</em></h1><p>Please check your connection.</p><button class="btn" id="again" style="background:#fff;color:#081A3D">Try again</button></div></section>`; document.getElementById("again").onclick = start; }
+})();
+})();
+</script>
+</body>
+</html>

@@ -589,7 +589,7 @@ function kpiHTML(){
         <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
   if (LIVE() && me().edit) loadGuests();
   if (!st.n && !rl.length && !pl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${frLink()}${partHTML(isDemo)}${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
-    ${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
+    ${clientHTML()}${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
   return `<div class="rp">${top}
     <h1>${st.n ? `Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em>` : `Guests on <em>${scope}</em>`}</h1>
     <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${st.n ? Math.round(st.happy*100) + "% gave 4 or 5 stars." : ""}${trend} ${open.length ? open.length + " " + lowWord(open) + (open.length===1 ? " is" : " are") + " waiting for follow up." : lows.length ? (lows.some(f => f.kind === "pulse") ? "Every low rating and answer has been handled." : "Every low rating has been handled.") : "No low ratings."}</p>
@@ -610,7 +610,7 @@ function kpiHTML(){
       <section><h2 class="h2">Day by <em>day</em></h2>${dn.map((n, k) => { const v = st.byDay[n], d = days[n-1], dl = k ? dAvg(n) - dAvg(dn[k-1]) : 0; return bar(`Day ${n}${d ? ", " + d.port : ""}`, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${k && Math.abs(dl) >= .05 ? (dl > 0 ? "up " : "down ") + Math.abs(dl).toFixed(1) : v.n}</small>`, `Day ${n}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`); }).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
       <section><h2 class="h2">Follow <em>up</em></h2>${lows.length ? open.map(fu).join("") + handled.map(fu).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars${pl.length ? ", and no low answers to the mid-cruise question" : ""}.</p>`}</section></div>
     <section><h2 class="h2">Latest <em>comments</em></h2>${latest.length ? `<div class="rp-quotes"><div>${latest.slice(0,half).map(q).join("")}</div><div>${latest.slice(half).map(q).join("")}</div></div>` : `<p class="cw-hint">No written comments yet.</p>`}</section>
-    ${sail ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;
+    ${clientHTML()}${sail ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;
 }
 /* Cruise by cruise: every cruise on one line, in the order they sailed, each with its change against the cruise before.
    The open cruise is marked. A click on another line opens that cruise. */
@@ -1065,7 +1065,7 @@ async function cardGo(b){
 
 /* ---------- the live site: the server keeps the program, the shared draft, the team and the ratings ---------- */
 const LIVE = () => TC.store.api === true;
-const S = {ship:"", ships:[], fleet:false, cur:"", live:"", cruises:[], base:null, reports:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false, ai:false, pulse:null, loadedAt:0, cityBusy:"", cityFound:null, cityRev:0};
+const S = {ship:"", ships:[], fleet:false, cur:"", live:"", cruises:[], base:null, reports:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, links:null, cl:null, sailings:null, example:false, ins:null, insExample:false, ai:false, pulse:null, loadedAt:0, cityBusy:"", cityFound:null, cityRev:0};
 const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
@@ -1256,7 +1256,7 @@ async function timesGo(b){
 function newCruise(){
   const sid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   draft = {sid, title:"", name:"", start:null, from:SWAP, until:SWAP, guests:null, days:[blankDay()]};      /* the standard: cruises swap at noon on the day one ends and the next begins */
-  Object.assign(S, {cur:sid, base:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, fb:null, ins:null, reports:null});
+  Object.assign(S, {cur:sid, base:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, fb:null, ins:null, reports:null, links:null, cl:null});
   S.cruises = [...S.cruises, {sid, ship:S.ship, brand:null, name:"", title:"", start:null, from:SWAP, until:SWAP, guests:null, ports:[""], ver:0, kind:"draft", a:"", b:"9999", state:"coming", draft:true}];
   try { sessionStorage.setItem("tc-cruise", sid); } catch(e){}
   dsel = 0; history = []; section = "settings"; changed(true, "#sfTitle", true); toast("New cruise. Give it a name and its dates, then build the program.");
@@ -1391,7 +1391,7 @@ function alerts(){
   if (LIVE() && S.openFraud && TC.role !== "ship" && me().sections.includes("fraud")) out.push({t:`${S.openFraud} ${S.openFraud === 1 ? "rating needs" : "ratings need"} a fraud check.`, sub:"It came from a crew phone, or from a phone that sent too many surveys. It counts in the numbers until you decide.", c:"nav", s:"fraud", go:"Open FraudProt"});
   return out;
 }
-const ACT = {brand:"changed the client brand", cruise_ship:"moved a cruise to another ship", ship:"changed the ships", crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {survey_link:"changed a survey link", brand:"changed the client brand", cruise_ship:"moved a cruise to another ship", ship:"changed the ships", crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -1776,10 +1776,71 @@ function shareHTML(){
         <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(url)}" data-ok="Link copied.">Copy the link</button><button class="cw-btn out" data-c="printcard">Print the card</button><button class="cw-btn out" data-c="saveqr">Save the code as a picture</button></div>
         ${(() => { const x = LIVE() && cruiseOf(S.cur); if (!x || x.kind === "draft" || !x.a) return ""; const u = appUrl() + "?c=" + encodeURIComponent(x.sid);
           return `<h2 class="h2">Link for <em>this cruise</em></h2><p class="body"><b>${esc(cruiseLabel(x))}.</b> Send this one to guests before they come on board, also while another cruise is still running. It tells them when their cruise starts and where the ship is. From the start it opens their daily program.</p><div class="field"><label class="caps" for="shCruise">Cruise link</label><input id="shCruise" readonly value="${esc(u)}"></div>
-          <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(u)}" data-ok="Cruise link copied.">Copy the cruise link</button><button class="cw-btn out" data-c="saveqr" data-v="${esc(u)}">Save its code as a picture</button></div>`; })()}
+          <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(u)}" data-ok="Cruise link copied.">Copy the cruise link</button><button class="cw-btn out" data-c="saveqr" data-v="${esc(u)}">Save its code as a picture</button></div>${afterHTML(x)}`; })()}
         <h2 class="h2">Where to <em>put it</em></h2><p class="body">Print the card for reception, the staterooms and the daily program sheet. Put the link in the welcome message.</p>
         <h2 class="h2">Team <em>sign in</em></h2><p class="body">For the team only. Do not print this one.</p><div class="field"><label class="caps" for="shTeam">Team link</label><input id="shTeam" readonly value="${esc(team)}"></div>
         <div class="acts"><button class="cw-btn out" data-c="copy" data-v="${esc(team)}" data-ok="Team link copied.">Copy the team link</button></div></div></div></div>`;
+}
+/* ---------- After the cruise: two survey links for one cruise. One for its guests: the end of cruise survey of the app, to send by
+   email or WhatsApp. One for the client who chartered the ship: four questions at most, written by the office. The office chooses
+   until which day each link is open. The ship team sees the guest link, to hand it on. ---------- */
+const LK = {v:{}, edit:""};      /* what is typed into the fields below, and which link is being changed */
+const QK = {stars:"Stars, 1 to 5", ten:"A number, 0 to 10", words:"A few words"};
+async function loadLinks(){
+  const sid = SID(); if (LK.busy === sid) return; LK.busy = sid;
+  try { const r = await TC.api("GET", "links?sid=" + encodeURIComponent(sid)); if (SID() === sid) S.links = r; } catch(e){ if (e.status === 401) return signedOut(); if (SID() === sid) S.links = {sid, guest:null, off:true}; }
+  LK.busy = ""; if (section === "share") renderMain();
+}
+function afterHTML(x){
+  const top = `<h2 class="h2" id="lkTop">After the <em>cruise</em></h2>`;
+  if (!S.links || S.links.sid !== x.sid){ loadLinks(); return `${top}<p class="cw-hint">Loading the survey links</p>`; }
+  if (S.links.off) return `${top}<p class="cw-hint">The survey links could not be loaded. Check the connection and open this page again.</p>`;
+  const office = TC.role === "management" || TC.role === "admin", L = S.links, g = L.guest, c = L.client, long = d => dayText(d, {weekday:"long", month:"long", day:"numeric", year:"numeric"}), today = (S.now || "").slice(0, 10) || isoOf(new Date());
+  const val = (k, d) => (LK.v[k] !== undefined ? LK.v[k] : d || ""), day = (k, d) => `<div class="field lk-day"><label class="caps" for="lk_${k}">Open until</label><input type="date" id="lk_${k}" data-lk="${k}" min="${today}" value="${esc(val(k, d))}"><small>The last day the link works, to the end of that day, ship time.</small></div>`;
+  const state = l => `<p class="lk-st ${l.open ? "" : "shut"}">${l.open ? `Open until ${esc(long(l.until))}.` : `Closed since ${esc(long(l.until))}. Choose a later day to open it again.`}</p>`;
+  const gu = g ? appUrl() + "?c=" + encodeURIComponent(x.sid) + "&r=" + g.key : "", cu = c ? appUrl() + "client?k=" + c.key : "";
+  const guest = `<h3 class="lk-h">Guest survey</h3><p class="body">The end of cruise survey of the app, for the guests of this cruise once they are home. Send them the link by email or WhatsApp. Their answers count in the KPI of this cruise, like the ones given on board.</p>${
+    !g ? (office ? `${day("gu")}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="guest">Create the guest link</button></div>` : `<p class="cw-hint">The office has not made this link yet.</p>`)
+    : `${state(g)}<div class="field"><label class="caps" for="lkGuest">Guest survey link</label><input id="lkGuest" readonly value="${esc(gu)}"></div>
+      <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(gu)}" data-ok="Survey link copied.">Copy the link</button><a class="cw-btn out" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(gu)}">Send by WhatsApp</a><a class="cw-btn out" href="mailto:?body=${encodeURIComponent(gu)}">Send by email</a><button class="cw-btn out" data-c="saveqr" data-v="${esc(gu)}">Save its code as a picture</button></div>
+      ${!office ? "" : LK.edit === "guest" ? `${day("gu", g.until)}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="guest">Save the day</button><button class="cw-btn out" data-c="lkcancel">Cancel</button></div>` : `<div class="acts lk-more"><button class="cw-link" data-c="lkedit" data-k="guest">Change the last day</button><button class="cw-link red" data-c="lkclose" data-k="guest">Close this link</button></div>`}`}`;
+  if (L.client === undefined) return top + guest;       /* the ship team: the client survey is a matter of the office */
+  const qs = c ? c.questions : L.standard || [], form = () => `${[0, 1, 2, 3].map(i => `<div class="lk-q"><div class="field"><label class="caps" for="lk_q${i}">Question ${i + 1}</label><input id="lk_q${i}" data-lk="q${i}" maxlength="200" value="${esc(val("q" + i, qs[i] && qs[i].q))}"></div>
+      <div class="field"><label class="caps" for="lk_t${i}">Answered with</label><select id="lk_t${i}" data-lk="t${i}">${Object.entries(QK).map(([k, t]) => `<option value="${k}" ${val("t" + i, (qs[i] && qs[i].t) || "stars") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>`).join("")}${day("cl", c && c.until)}`;
+  const client = `<h3 class="lk-h">Client survey</h3><p class="body">For the client who chartered the ship. Four questions at most, in your own words. ${c ? "" : (L.standard || []).length ? "These are the questions of your last client survey. Change them as you like." : "What you write here is kept as your standard for the next cruise."}</p>${
+    !office ? (c ? `${state(c)}<p class="cw-hint">${c.answers} ${c.answers === 1 ? "answer" : "answers"} so far, on the KPI page.</p>` : `<p class="cw-hint">The office has not made this link yet.</p>`)
+    : !c ? `${form()}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="client">Create the client link</button></div>`
+    : `${state(c)}<div class="field"><label class="caps" for="lkClient">Client survey link</label><input id="lkClient" readonly value="${esc(cu)}"></div>
+      <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(cu)}" data-ok="Survey link copied.">Copy the link</button><a class="cw-btn out" href="mailto:?body=${encodeURIComponent(cu)}">Send by email</a><a class="cw-btn out" target="_blank" rel="noopener" href="${esc(cu)}">See it as the client</a></div>
+      <p class="cw-hint">${c.answers} ${c.answers === 1 ? "answer" : "answers"} so far${c.answers ? `. <button class="cw-link" data-c="nav" data-s="feedback">See them on the KPI page</button>` : "."}</p>
+      ${LK.edit === "client" ? `${form()}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="client">Save the changes</button><button class="cw-btn out" data-c="lkcancel">Cancel</button></div>` : `<ol class="lk-list">${c.questions.map(q => `<li>${esc(q.q)}<small>${QK[q.t]}</small></li>`).join("")}</ol><div class="acts lk-more"><button class="cw-link" data-c="lkedit" data-k="client">Change the questions or the last day</button><button class="cw-link red" data-c="lkclose" data-k="client">Close this link</button></div>`}`}`;
+  return `${top}<p class="body">Two links to collect reviews once this cruise is over. Each one stays open until the day you choose.</p>${guest}${client}`;
+}
+async function linkClick(b, c){
+  const kind = b.dataset.k === "client" ? "client" : "guest", sid = S.cur, to = "links?sid=" + encodeURIComponent(sid);
+  if (c === "lkedit"){ LK.edit = kind; LK.v = {}; return renderMain(); } if (c === "lkcancel"){ LK.edit = ""; LK.v = {}; return renderMain(); }
+  try {
+    if (c === "lkmake"){ const has = S.links && S.links[kind], f = id => { const el = $("#lk_" + id); return el ? el.value : ""; }, until = f(kind === "client" ? "cl" : "gu"), questions = kind === "client" ? [0, 1, 2, 3].map(i => ({q:str(f("q" + i), 200), t:f("t" + i) || "stars"})).filter(x => x.q) : undefined;
+      if (questions && !questions.length){ toast("Write at least one question."); const el = $("#lk_q0"); if (el) el.focus(); return; } if (!ISO.test(until)){ toast("Choose the last day the link is open."); const el = $("#lk_" + (kind === "client" ? "cl" : "gu")); if (el) el.focus(); return; }
+      if (!sure(b, has ? "Click again to save" : "Click again to create the link")) return; b.disabled = true;
+      const r = await TC.api("PUT", to, {kind, until, ...(questions ? {questions} : {})}); if (S.cur !== sid) return; S.links = r; S.cl = null; LK.edit = ""; LK.v = {}; renderMain(); toast(has ? "Saved." : "The link is ready. Copy it and send it."); }
+    else if (c === "lkclose"){ if (!sure(b, "Click again to close the link")) return; b.disabled = true; const r = await TC.api("DELETE", to + "&kind=" + kind); if (S.cur !== sid) return; S.links = r; S.cl = null; LK.v = {}; renderMain(); toast("The link is closed. Nobody can answer through it any more."); }
+  } catch(e){ if (e.status === 401) return signedOut(); b.disabled = false; toast(e.message || "This could not be saved. Check the connection."); }
+}
+/* What the client answered, on the KPI page of the cruise. For the office and the executives. Nothing shows for a cruise without a client survey. */
+async function loadClient(){
+  const sid = SID(); if (LK.cbusy === sid) return; LK.cbusy = sid;
+  try { const r = await TC.api("GET", "client/answers?sid=" + encodeURIComponent(sid)); if (SID() === sid) S.cl = r; } catch(e){ if (e.status === 401) return signedOut(); if (SID() === sid) S.cl = {sid, link:null, answers:[]}; }
+  LK.cbusy = ""; if (section === "feedback" && S.cl && (S.cl.link || S.cl.answers.length)) renderMain();
+}
+function clientHTML(){
+  if (!LIVE() || TC.role === "ship" || !cruiseOf(S.cur) || cruiseOf(S.cur).kind === "draft") return "";
+  if (!S.cl || S.cl.sid !== SID()){ loadClient(); return ""; }
+  const A = S.cl.answers, l = S.cl.link; if (!l && !A.length) return "";
+  const qs = []; for (const a of A) for (const x of a.answers) if (x.q && !qs.some(y => y.q === x.q && y.t === x.t)) qs.push({q:x.q, t:x.t});
+  const block = k => { const got = A.map(a => ({a, x:a.answers.find(y => y.q === k.q && y.t === k.t)})).filter(o => o.x && o.x.v !== null && o.x.v !== ""), num = k.t !== "words", of = k.t === "ten" ? 10 : 5, avg = num && got.length ? got.reduce((s, o) => s + +o.x.v, 0) / got.length : null, who = o => `${esc(o.a.name || "No name given")}, ${esc(dayClock(o.a.at))}`;
+    return `<div class="cs-q"><h3>${esc(k.q)}</h3>${!got.length ? `<p class="cw-hint">No answer to this one.</p>` : num ? `<p class="cs-n">${avg.toFixed(1)}<small>of ${of}, from ${got.length} ${got.length === 1 ? "answer" : "answers"}</small></p><ul>${got.map(o => `<li><b>${+o.x.v} of ${of}</b><small>${who(o)}</small></li>`).join("")}</ul>` : `<ul class="cs-w">${got.map(o => `<li><q>${esc(o.x.v)}</q><small>${who(o)}</small></li>`).join("")}</ul>`}</div>`; };
+  return `<section class="cl-sv"><h2 class="h2">Client <em>survey</em></h2><p class="cw-hint">${A.length} ${A.length === 1 ? "answer" : "answers"} from the client who chartered the ship.${l ? ` The link ${l.open ? "is open until" : "closed"} ${esc(dayText(l.until))}.` : " The link is closed."} Not part of the guest numbers above.</p>${qs.length ? `<div class="cs-grid">${qs.map(block).join("")}</div>` : ""}</section>`;
 }
 let qrLoad = null;
 const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.min.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
@@ -1804,6 +1865,7 @@ function onClick(ev){
   else if (c === "shipadd" || c === "shipname") shipSave(b, c);
   else if (c === "movego") moveGo(b);
   else if (c.startsWith("br")) brandClick(b, c);
+  else if (c.startsWith("lk")) linkClick(b, c);
   else if (c === "dsel"){ dsel = +b.dataset.i; renderMain(); }
   else if (c === "addday"){ if (!sure(b, "Click again", b.querySelector("span"))) return; draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
   else if (c === "rmday"){ if (!sure(b, "Click again to remove this day")) return; draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); }
@@ -1908,6 +1970,7 @@ function onInput(ev){
      that was typed in goes back to what the draft says (after Discard, say) instead of keeping what was typed. */
   { const m = $("#cwMain"); if (m && m.contains(el)) m._h = null; }
   if (el.dataset.br){ brandType(el); return; }
+  if (el.dataset.lk){ LK.v[el.dataset.lk] = el.value; return; }
   if (el.dataset.ge){ if (GP.ed) GP.ed[el.dataset.ge] = el.value; return; }
   if (el.id === "gpQ"){ GP.q = el.value; clearTimeout(GP.t); GP.t = setTimeout(() => { renderMain(); const q = $("#gpQ"); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 180); return; }
   if (el.dataset.gl){ const g = GL.edit && GL.edit[+el.dataset.i]; if (g){ g[el.dataset.gl] = el.value; const tr = el.closest("tr"); if (tr) tr.classList.toggle("bad", !g.name.trim() || !/\d/.test(g.room)); } return; }
@@ -1941,6 +2004,7 @@ function onChange(ev){
   const el = ev.target;
   if (el.dataset.u === "role"){ roleSheet(el); return; }
   if (el.dataset.u === "ship"){ uShipSheet(el); return; }
+  if (el.dataset.lk){ LK.v[el.dataset.lk] = el.value; return; }
   if (el.id === "uRole"){ const us = $("#uShip"); if (us) us.closest(".field").hidden = el.value !== "ship"; return; }      /* only the ship team belongs to one ship */
   if (el.id === "sfFile"){ if (el.files[0]) openSailing(el.files[0]); el.value = ""; return; }
   if (el.id === "repFile"){ if (el.files[0]) repCheck(el.files[0]); el.value = ""; return; }
@@ -1958,7 +2022,7 @@ function onChange(ev){
 TC.crewStart = async function(){
   if (!mounted){ mount(); mounted = true; document.getElementById("dlg").addEventListener("click", onClick); }
   if (LIVE()){
-    BR.edit = null; S.users = null; S.fb = null; S.ins = null; S.reports = null; S.sailings = null; S.cur = ""; S.example = S.insExample = false;
+    BR.edit = null; LK.v = {}; LK.edit = ""; S.links = null; S.cl = null; S.users = null; S.fb = null; S.ins = null; S.reports = null; S.sailings = null; S.cur = ""; S.example = S.insExample = false;
     const quiet = p => p.catch(() => null), can = k => me().sections.includes(k), q = encodeURIComponent(pref());
     /* The numbers are asked for at the same moment as the workspace, for the cruise that was open last time (none: the one guests see). */
     const extra = Promise.all([quiet(TC.api("GET", "feedback?sid=" + q)), quiet(TC.api("GET", "sailings")), can("team") ? quiet(TC.api("GET", "users")) : null, can("insights") ? quiet(TC.api("GET", "insights?sid=" + q)) : null]);
