@@ -115,6 +115,23 @@ html.boot-team body::after{content:"Opening the team workspace";position:fixed;l
 ::view-transition-new(bar),::view-transition-new(tabs),::view-transition-new(cwhead){animation:none}
 ::view-transition-group(bar),::view-transition-group(tabs),::view-transition-group(cwhead){animation:none}
 html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-head{view-transition-name:none}
+/* Larger text and back. The page does not jump from one size to the other: the smaller page swells a little and melts away while
+   the larger one settles into place on a soft spring, and the other way round. The header and the tabs stay still.
+   Phones that cannot dissolve get the same settling on the page itself (.resize). The letter A on the button answers the finger. */
+html[data-vt="grow"]::view-transition-old(root){animation:szUpOut .26s cubic-bezier(.4,0,.6,1) both;transform-origin:50% 18%}
+html[data-vt="grow"]::view-transition-new(root){animation:szUpIn .52s var(--spring) both;transform-origin:50% 18%}
+html[data-vt="shrink"]::view-transition-old(root){animation:szDownOut .26s cubic-bezier(.4,0,.6,1) both;transform-origin:50% 18%}
+html[data-vt="shrink"]::view-transition-new(root){animation:szDownIn .52s var(--spring) both;transform-origin:50% 18%}
+@keyframes szUpOut{to{opacity:0;transform:scale(1.045)}}
+@keyframes szUpIn{from{opacity:0;transform:scale(.955)}30%{opacity:1}}
+@keyframes szDownOut{to{opacity:0;transform:scale(.955)}}
+@keyframes szDownIn{from{opacity:0;transform:scale(1.045)}30%{opacity:1}}
+#view.resize,.sh.resize{animation:szUpIn .5s var(--spring) both;transform-origin:50% 0}
+#view.resize.down,.sh.resize.down{animation-name:szDownIn}
+#sizeBtn b{display:inline-block;transform-origin:50% 80%;transition:transform .5s var(--bounce)}
+#sizeBtn[aria-pressed="true"] b{transform:scale(1.22)}
+#sizeBtn.pop b{animation:szA .55s var(--bounce)}
+@keyframes szA{0%{transform:scale(.8)}55%{transform:scale(1.42)}}
 
 /* Brand bar */
 .bar{position:sticky;top:0;z-index:6;height:60px;background:var(--head,var(--butter));display:flex;justify-content:space-between;align-items:center;padding:0 24px;transition:box-shadow .3s}
@@ -1146,11 +1163,20 @@ function kids(a, b){
 }
 function morph(el, html){ if (el._h === html) return; el._h = html; if (!el.firstChild){ el.innerHTML = html; return; } const t = document.createElement("template"); t.innerHTML = html; kids(el, t.content); }
 const hard = (el, html) => { el.innerHTML = html; el._h = html; };
+/* Larger text, smaller text: a tap under the finger, the letter on the button answers, and the page settles into its new size
+   instead of jumping. Where the browser cannot dissolve, the page itself does the settling. With less motion asked for: at once. */
+function resize(){
+  buzz(big ? [10, 45, 16] : HAP.tap);
+  const btn = $("#sizeBtn"), soft = !still && !!document.startViewTransition && !document.hidden;
+  if (!still){ btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); setTimeout(() => btn.classList.remove("pop"), 600); }
+  swap(chrome, null, big ? "grow" : "shrink");
+  if (!soft && !still) for (const el of document.querySelectorAll("#view, .sh")){ el.classList.remove("resize", "down"); void el.offsetWidth; el.classList.add("resize"); if (!big) el.classList.add("down"); setTimeout(() => el.classList.remove("resize", "down"), 560); }
+}
 /* One dissolve from the old screen to the new one. The change itself always happens right away or within one frame.
    Phones that cannot dissolve (iPhones before iOS 18) show the new screen at once, complete, the way phone tabs do. */
 function swap(fn, el, whole){
   let done = false; const run = () => { if (!done){ done = true; fn(); } }, root = document.documentElement;
-  if (!still && document.startViewTransition && !document.hidden){ try { if (whole) root.dataset.vt = "page";
+  if (!still && document.startViewTransition && !document.hidden){ try { if (whole) root.dataset.vt = typeof whole === "string" ? whole : "page";
       const clear = () => { if (whole) delete root.dataset.vt; }, vt = document.startViewTransition(run), quiet = () => {};
       vt.finished.then(clear, clear); if (vt.ready) vt.ready.catch(quiet); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(quiet);   /* a dissolve the browser drops (a rotated phone, a resized window) is not an error: the change itself still happens */
       setTimeout(run, 120); return; } catch(e){ delete root.dataset.vt; } }
@@ -1968,7 +1994,7 @@ document.addEventListener("click", ev => {
   else if (a==="sendsv") sendSurvey();
   else if (a==="city"){ const i = +b.dataset.i, d = program.days[i], k = imgOf(d), first = shotsOf(d)[0]; Promise.race([Promise.all([ports(), first && /^https:/.test(first.src) ? loadImg(first.src) : k ? pic(k) : 0]), wait(1200)]).then(() => citySheet(i)); }
   else if (a==="gal"){ const tr = $("#galTrack"); if (tr) tr.scrollBy({left:+b.dataset.d * tr.clientWidth, behavior:still ? "auto" : "smooth"}); }
-  else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} chrome(); }
+  else if (a==="size"){ big = !big; try { localStorage.setItem(KEY+"-big", big ? "1" : "0"); } catch(e){} resize(); }
   else if (a==="earlier"){ showEarlier = !showEarlier; b.setAttribute("aria-expanded", showEarlier); $("#earlier").classList.toggle("open", showEarlier); if (showEarlier) arrive("earlier", $("#earlier"), "li", {step:30, max:8, wait:60}); }
   else if (a==="close"){ if (pulseOn) pulseBtn = true; close(); }
   else if (a==="nudgego"){ quickOn = false; close(); goTab("feedback", true); track("feedback", "review reminder used"); }
