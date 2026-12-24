@@ -174,7 +174,7 @@ with sync_playwright() as p:
     c = br.new_context(viewport={"width": 390, "height": 844}, service_workers="block", has_touch=True, is_mobile=True); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
     asked = []; pg.on("request", lambda r: asked.append(r.url) if "/api/eo" in r.url else None)
     pg.request.post(B + "/api/login", headers=H, data=json.dumps({"email": EMAIL, "password": PW})); pg.goto(B + "/#crew"); pg.wait_for_selector("body.crewmode", timeout=9000); pg.wait_for_timeout(1000)
-    pg.select_option("#cwCruise select", NEW); pg.wait_for_timeout(1200); pg.click("#cwNav [data-s=settings]"); pg.wait_for_timeout(600)
+    pg.select_option("#cwCruise [data-c2=cruise]", NEW); pg.wait_for_timeout(1200); pg.click("#cwNav [data-s=settings]"); pg.wait_for_timeout(600)
     pg.set_input_files("#eoFile", f); until(pg, "!!document.querySelector('#dlg[open] [data-c=eogo]')")
     ok("no AI on this site: the question says that every row is taken over", "the ai is not switched on for this site, so every row is taken over" in pg.inner_text("#dlg").lower())
     ok("on a phone the question fits the screen", pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0)

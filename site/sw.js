@@ -22,7 +22,8 @@ self.addEventListener("fetch", e => {
   }
   // The page, the sailing file and the app code: the network first, so everyone gets the latest.
   // On weak Wi-Fi the network may not answer for a long time. After a few seconds the saved copy is shown, and the fresh one is saved for next time.
-  const saved = () => caches.match(r, {ignoreSearch: page}).then(m => m || (page ? caches.match("index.html") : undefined));
+  // The client survey (client.html) is a page of its own: when it cannot be reached, the daily program must not open in its place.
+  const own = /^\/client(\.html)?$/.test(u.pathname), saved = () => caches.match(r, {ignoreSearch: page && !own}).then(m => m || (page && !own ? caches.match("index.html") : undefined));
   const net = fetch(r).then(res => keep(r, res));
   e.respondWith(new Promise((done, fail) => {
     let over = false; const end = v => { if (!over){ over = true; clearTimeout(timer); done(v); } };

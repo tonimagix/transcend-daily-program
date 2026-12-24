@@ -50,6 +50,10 @@
   --navy:#081A3D;      /* Midnight Blue, from the brand guidelines: text, titles, buttons, bands */
   --ink:#081A3D;       /* the same blue for text */
   --butter:#F8E092;    /* Butter Yellow, from the brand guidelines */
+  --navy-rgb:8 26 61;  /* the same two colors as numbers, for see-through areas. A client brand changes all of these together (dress) */
+  --butter-rgb:248 224 146;
+  --water:url(img/water.jpg);      /* a client brand puts its own color on a grey copy of the same water */
+  --mark:url(img/mark.png);        /* the small mark on the water and on days without a photo */
   --mist:#F1F2F2;      /* brand light grey */
   --taupe-ink:#75613F; /* brand taupe, darkened so it reads as text */
   --grey:#55585C;      /* secondary text */
@@ -111,8 +115,8 @@ html.boot-team body::after{content:"Opening the team workspace";position:fixed;l
 html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-head{view-transition-name:none}
 
 /* Brand bar */
-.bar{position:sticky;top:0;z-index:6;height:60px;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 24px;transition:box-shadow .3s}
-.bar.scrolled{box-shadow:0 1px 0 rgba(8,26,61,.16)}
+.bar{position:sticky;top:0;z-index:6;height:60px;background:var(--head,var(--butter));display:flex;justify-content:space-between;align-items:center;padding:0 24px;transition:box-shadow .3s}
+.bar.scrolled{box-shadow:0 1px 0 rgb(var(--navy-rgb)/.16)}
 .bar img{height:28px;width:auto}
 .bar button{height:48px;display:flex;align-items:center;gap:7px;font-size:11.5px;letter-spacing:.1em}
 .bar-r{display:flex;align-items:center;gap:4px}
@@ -123,6 +127,24 @@ html[data-vt="page"] .bar,html[data-vt="page"] .tabs,html[data-vt="page"] .cw-he
 .bar .ask span{display:none}
 html.closed .bar .ask{display:none}
 .bar button b{font-family:var(--display);font-weight:400;font-size:21px;letter-spacing:0;text-transform:none;line-height:1}
+
+/* ---------- The look of the client (dress). The colors change with the variables on top. What is left is the logo in the header,
+   which may stand on the accent color, on white or on the main color, and the mark on the water, which is the outline of the logo. */
+html.brand:not(.nologo) .bar img{height:auto;width:auto;max-height:36px;max-width:190px;min-width:0;flex:0 1 auto;margin-right:14px;object-fit:contain;object-position:left center}
+html.brand .bar-r{flex:none}
+html.nologo.hd-main .bar img{filter:brightness(0) invert(1)}
+html.hd-white .bar{box-shadow:0 1px 0 var(--line)}
+html.hd-main .bar,html.hd-main .bar .caps{color:#fff}
+html.brand .hero,html.brand .closedpg,html.brand .done{background:linear-gradient(rgb(var(--navy-rgb)/.78),rgb(var(--navy-rgb)/.9)),var(--navy) var(--water) center/cover}
+html.brand .nowband::before{background:rgb(var(--navy-rgb)/.86)}
+html.brand .photo.none,html.brand .stop .pic:empty,html.brand .stack .brand{background:linear-gradient(rgb(var(--navy-rgb)/.76),rgb(var(--navy-rgb)/.76)),var(--navy) var(--water) center/cover}
+.mk{display:block;width:min(190px,52vw);height:52px;margin:0 auto 24px;background:#fff;-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat}
+.band .mk{background:var(--navy);height:44px}
+html.brand .photo.none::before,html.brand .stack .brand::after{width:150px;height:72px;margin:-36px -75px}
+html.brand .stop .pic:empty::after{width:64%;aspect-ratio:2}
+html.solid .photo.none::before,html.solid .stack .brand::after,html.solid .stop .pic:empty::after{display:none}
+.hero .who1{display:block;color:var(--butter);margin-bottom:12px}
+.pickme small{display:block;font-size:13px;letter-spacing:.04em;text-transform:none;margin-top:3px;opacity:.86}
 
 /* Days: one underline that slides between dates */
 .days{border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
@@ -142,18 +164,18 @@ html.closed .bar .ask{display:none}
 .ind::after{content:"";position:absolute;inset:0 20%;background:var(--navy)}
 
 /* Photo: crossfades between ports, drifts slightly on scroll */
-.photo{position:relative;aspect-ratio:758/674;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
-.photo.none{background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),url(img/water.jpg) center/cover}
-.photo.none::before{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:#fff;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.92;z-index:1}
+.photo{position:relative;aspect-ratio:758/674;background:var(--navy) var(--water) center/cover;overflow:hidden}
+.photo.none{background:linear-gradient(rgb(var(--navy-rgb)/.6),rgb(var(--navy-rgb)/.6)),var(--water) center/cover}
+.photo.none::before{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:#fff;-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat;opacity:.92;z-index:1}
 .photo.none .stack{display:none}
 .stack{position:absolute;inset:-6% 0;will-change:transform}
 .stack img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* a port without a photo gets the brand image, and it cross-fades like any photo */
-.stack .brand{position:absolute;inset:0;background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),var(--navy) url(img/water.jpg) center/cover}
-.stack .brand::after{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:url(img/mark.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.92}
+.stack .brand{position:absolute;inset:0;background:linear-gradient(rgb(var(--navy-rgb)/.6),rgb(var(--navy-rgb)/.6)),var(--navy) var(--water) center/cover}
+.stack .brand::after{content:"";position:absolute;left:50%;top:44%;width:88px;height:88px;margin:-44px;background:#fff;-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat;opacity:.92}
 .stack .new{animation:photoIn .9s var(--spring)}
 @keyframes photoIn{from{opacity:0;transform:scale(1.05)}to{opacity:1;transform:none}}
-.photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgba(8,26,61,0),rgba(8,26,61,.62));z-index:1}
+.photo::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(180deg,rgb(var(--navy-rgb)/0),rgb(var(--navy-rgb)/.62));z-index:1}
 .photo .credit{position:absolute;z-index:2;top:10px;right:12px;max-width:70%;text-align:right;color:#fff;font-size:10.5px;line-height:1.3;opacity:.85;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .photo .credit:empty{display:none}
 .photo .cap{position:absolute;z-index:2;left:24px;right:24px;bottom:16px;display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:12.5px}
@@ -215,12 +237,12 @@ html[data-big] .facts dd small{display:inline;margin:0 0 0 9px}
 .note .caps{color:var(--grey);margin-top:12px;display:block}
 
 /* Happening now */
-.nowband{background:var(--navy) url(img/water.jpg) center/cover;position:relative;color:#fff}
-.nowband::before{content:"";position:absolute;inset:0;background:rgba(8,26,61,.78)}
+.nowband{background:var(--navy) var(--water) center/cover;position:relative;color:#fff}
+.nowband::before{content:"";position:absolute;inset:0;background:rgb(var(--navy-rgb)/.78)}
 .nowband>*{position:relative}
 .nowband>.caps{display:flex;align-items:center;gap:10px;color:var(--butter);padding:26px 24px 0}
 .nowband>.caps i{width:8px;height:8px;border-radius:50%;background:var(--butter);animation:ping 2.2s cubic-bezier(.2,.6,.3,1) infinite}
-@keyframes ping{0%{box-shadow:0 0 0 0 rgba(248,224,146,.6)}70%,100%{box-shadow:0 0 0 10px rgba(248,224,146,0)}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgb(var(--butter-rgb)/.6)}70%,100%{box-shadow:0 0 0 10px rgb(var(--butter-rgb)/0)}}
 .now{display:grid;grid-template-columns:1fr 14px;column-gap:14px;align-items:center;width:100%;padding:18px 24px 24px;transition:background .25s}
 .now:active{background:rgba(255,255,255,.08);transition-delay:.06s}
 /* a row answers the finger: its arrow moves a little and springs back */
@@ -294,7 +316,7 @@ li:last-child>.row{border-bottom:1px solid var(--line)}
 /* The moments that carry the ship's name: signing in, the welcome before a cruise, the thank you after it. They stand on the
    brand's water, like "Happening now". Phone: the greeting above, the form below. Laptop: side by side. */
 html.closed #p-program{flex:1 0 auto;display:flex;flex-direction:column}
-.hero,.closedpg,.done{background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.84)),var(--navy) url(img/water.jpg) center/cover;color:#fff}
+.hero,.closedpg,.done{background:linear-gradient(rgb(var(--navy-rgb)/.6),rgb(var(--navy-rgb)/.84)),var(--navy) var(--water) center/cover;color:#fff}
 .hero h1,.closedpg h1,.done h2{color:#fff}
 .hero h1 em,.closedpg h1 em,.done h2 em{color:var(--butter)}
 .closedpg .btn,.done .btn{background:var(--butter);color:var(--navy)}
@@ -380,10 +402,10 @@ html.svlock .tabs,html.svlock #askBtn{display:none}
 .stop{display:grid;grid-template-columns:92px minmax(0,1fr) 14px;gap:16px;align-items:center;width:calc(100% - 48px);margin:0 24px;padding:16px 0;border-top:1px solid var(--line);transition:background .25s,transform .5s var(--bounce)}
 .stop:active{transform:scale(.985);transition-duration:.12s;transition-delay:.06s}
 li:last-child>.stop{border-bottom:1px solid var(--line)}
-.stop .pic{display:block;width:92px;aspect-ratio:1;background:var(--navy) url(img/water.jpg) center/cover;overflow:hidden}
+.stop .pic{display:block;width:92px;aspect-ratio:1;background:var(--navy) var(--water) center/cover;overflow:hidden}
 .stop .pic img{width:100%;height:100%;object-fit:cover}
-.stop .pic:empty{display:grid;place-items:center;background:linear-gradient(rgba(8,26,61,.6),rgba(8,26,61,.6)),var(--navy) url(img/water.jpg) center/cover}
-.stop .pic:empty::after{content:"";width:36%;aspect-ratio:1;background:#fff;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.92}
+.stop .pic:empty{display:grid;place-items:center;background:linear-gradient(rgb(var(--navy-rgb)/.6),rgb(var(--navy-rgb)/.6)),var(--navy) var(--water) center/cover}
+.stop .pic:empty::after{content:"";width:36%;aspect-ratio:1;background:#fff;-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat;opacity:.92}
 .stop .caps{color:var(--grey);display:block;font-size:12px}
 .stop .caps b{font-weight:400;color:var(--ink);background:var(--butter);padding:2px 7px 1px;margin-left:8px;white-space:nowrap}
 .stop h2{font-family:var(--display);font-weight:400;font-size:clamp(25px,7.2vw,29px);line-height:1.15;margin:3px 0 2px}
@@ -421,7 +443,7 @@ html.before .install{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bot
 dialog{border:0;padding:0;margin:auto auto 0;width:min(100%,480px);max-width:100%;max-height:94dvh;background:#fff;color:var(--ink);overflow:auto;overscroll-behavior:contain}
 dialog[open]{animation:up .55s var(--ease)}
 dialog.closing{animation:down .3s cubic-bezier(.4,0,1,1) forwards}
-dialog::backdrop{background:rgba(8,26,61,.55);animation:fade .4s var(--soft);transition:opacity .28s var(--soft)}
+dialog::backdrop{background:rgb(var(--navy-rgb)/.55);animation:fade .4s var(--soft);transition:opacity .28s var(--soft)}
 dialog.closing::backdrop{opacity:0}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes down{from{transform:translateY(var(--dy,0px))}to{transform:translateY(100%)}}
@@ -429,7 +451,7 @@ dialog.closing::backdrop{opacity:0}
 @keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 @keyframes out{to{opacity:0;transform:translateY(10px)}}
 .sh-top{position:sticky;top:0;z-index:2;background:var(--butter);display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 24px;height:60px;touch-action:none;cursor:grab}
-.sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgba(8,26,61,.28)}
+.sh-top::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;background:rgb(var(--navy-rgb)/.28)}
 #dlg.fixed .sh-top{cursor:default}
 #dlg.fixed .sh-top::before{display:none}
 .sh-top button{height:48px;padding:0 12px;display:flex;align-items:center;gap:9px;transition:transform .5s var(--bounce)}
@@ -488,21 +510,21 @@ html[data-big] .faces span{font-size:17px}
 .aschip{position:fixed;z-index:9;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;font-size:11.5px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px 6px;white-space:nowrap;cursor:pointer}
 body.crewmode .aschip{display:none}
 @media (min-width:1000px){.aschip{bottom:18px}}
-.cityimg{margin:-30px -24px 0;aspect-ratio:16/10;overflow:hidden;background:var(--navy) url(img/water.jpg) center/cover}
+.cityimg{margin:-30px -24px 0;aspect-ratio:16/10;overflow:hidden;background:var(--navy) var(--water) center/cover}
 .cityimg img{width:100%;height:100%;object-fit:cover;display:block}
 /* City photos: side by side, one on screen at a time */
 .gal{position:relative}
 .gal-track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .gal-track::-webkit-scrollbar{display:none}
 .cityimg figure{flex:0 0 100%;height:100%;margin:0;position:relative;scroll-snap-align:center;scroll-snap-stop:always}
-.cityimg figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font-size:11.5px;line-height:1.3;color:#fff;background:linear-gradient(rgba(8,26,61,0),rgba(8,26,61,.62));opacity:0}
+.cityimg figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 8px;font-size:11.5px;line-height:1.3;color:#fff;background:linear-gradient(rgb(var(--navy-rgb)/0),rgb(var(--navy-rgb)/.62));opacity:0}
 .cityimg figure.in figcaption{opacity:1}
 .gal-b{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;background:rgba(255,255,255,.92);transition:transform .5s var(--bounce)}
 .gal-b .chev{color:var(--navy);justify-self:center}
 .gal-b.prev{left:10px}.gal-b.next{right:10px}
 .gal-b.prev .chev{transform:scaleX(-1)}
 .gal-b:active{transform:scale(.92);transition-duration:.1s}
-.gal-n{position:absolute;top:10px;right:10px;background:rgba(8,26,61,.72);color:#fff;font-size:12.5px;font-weight:400;line-height:1;padding:6px 9px 5px;font-variant-numeric:tabular-nums}
+.gal-n{position:absolute;top:10px;right:10px;background:rgb(var(--navy-rgb)/.72);color:#fff;font-size:12.5px;font-weight:400;line-height:1;padding:6px 9px 5px;font-variant-numeric:tabular-nums}
 .facts.in{margin:0}
 .h3s{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.15;margin-bottom:14px}
 .h3s em{font-style:italic;color:var(--taupe-ink)}
@@ -670,6 +692,8 @@ body.inst #view{padding-bottom:170px}
   .tab:hover{color:var(--navy)}
   .tab:active{background:none}
   .tabs .ind{top:auto;bottom:18px;height:2px}
+  html.hd-main .tab{color:rgb(255 255 255/.78)}html.hd-main .tab:hover,html.hd-main .tab[aria-current="page"]{color:#fff}html.hd-main .tabs .ind::after{background:#fff}
+  html.brand:not(.nologo) .bar img{max-height:46px;max-width:230px}
   .tabs .ind::after{inset:0 24%}
   .days{border-bottom:1px solid var(--line)}
   .track{max-width:1120px;margin:0 auto}
@@ -789,7 +813,7 @@ body.inst #view{padding-bottom:170px}
 </head>
 <body>
 <div class="app" id="app">
-  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#081A3D"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="#F8E092" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="#F8E092"/></svg><span>Feedback</span></button></div></header>
+  <header class="bar" id="bar"><img src="img/logo.png" alt="Transcend"><div class="bar-r"><button class="caps" data-act="size" id="sizeBtn" aria-pressed="false"><b>A</b><span>Larger text</span></button><button class="caps ask" data-act="quick" id="askBtn" aria-label="Feedback: tell us how we are doing"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M3 1h28a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H16l-7 6v-6H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="var(--ask,#081A3D)"/><path d="M13.4 9.9c.2-2 1.7-3.3 3.8-3.3 2.200 0 3.700 1.300 3.700 3.200 0 1.500-.8 2.300-2 3.100-1.200.8-1.700 1.400-1.700 2.700v.5" fill="none" stroke="var(--askq,#F8E092)" stroke-width="2.200" stroke-linecap="round"/><circle cx="17.200" cy="19.700" r="1.500" fill="var(--askq,#F8E092)"/></svg><span>Feedback</span></button></div></header>
   <main id="view"><section id="p-program"></section><section id="p-route" hidden></section><section id="p-feedback" hidden></section><section id="p-health" hidden></section>
     <footer class="legal" aria-label="Privacy, terms and disclaimer"><button data-act="legal" data-k="privacy">Privacy</button><button data-act="legal" data-k="terms">Terms of use</button><button data-act="legal" data-k="disclaimer">Disclaimer</button></footer></main>
   <nav class="tabs" id="tabs" aria-label="Main" style="--n:3;--i:0">
@@ -933,6 +957,29 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.program && Arr
 const cache = () => { try { localStorage.setItem(KEY, JSON.stringify({program, feedback})); } catch(e){} };
 let big = false; try { big = localStorage.getItem(KEY+"-big") === "1"; } catch(e){}
 const store = {db:null, shared:false, api:false, ver:0, user:null}, listeners = [];
+/* ---------- The ship, and the look of the client. Several ships share this app. The code on board carries the ship (/?s=evolve), and
+   the phone keeps it. Connect was the first ship: a phone that says nothing is a phone on Connect, exactly as before.
+   A cruise can wear the colors and the logo of the client who chartered it. The server sends that look with the program; the phone
+   keeps it, so the app opens in it at once, also without a connection. ---------- */
+const SHIP1 = {id:"connect", name:"Transcend Connect"};
+let SHIPQ = (() => { try { const v = new URLSearchParams(location.search).get("s") || ""; return /^[a-z0-9-]{1,40}$/.test(v) ? v : ""; } catch(e){ return ""; } })();
+let ship1 = null, shipAsk = null, signLook = null, LOOKS = {};      /* ship1: the ship this phone is on. shipAsk: the ships to choose from. signLook: the look of the sign in page */
+try { const v = JSON.parse(localStorage.getItem(KEY + "-ship") || "null"); if (v && typeof v.id === "string" && typeof v.name === "string" && Date.now() - v.at < 30 * 864e5) ship1 = {id:v.id, name:v.name}; if (SHIPQ && ship1 && ship1.id !== SHIPQ) ship1 = null; } catch(e){}
+try { const v = JSON.parse(localStorage.getItem(KEY + "-looks") || "null"); if (v && typeof v === "object"){ LOOKS = v.by || {}; signLook = SHIPQ && v.ship !== SHIPQ ? null : v.sign || null; } } catch(e){}
+const shipName = () => (ship1 ? ship1.name : SHIP1.name), shipId = () => SHIPQ || (ship1 ? ship1.id : "");
+function onShip(x){ if (!x || !x.id || typeof x.name !== "string") return; if (!ship1 || ship1.id !== x.id || ship1.name !== x.name || !onShip.at){ ship1 = {id:x.id, name:x.name}; onShip.at = 1; try { localStorage.setItem(KEY + "-ship", JSON.stringify({...ship1, at:Date.now()})); } catch(e){} } shipAsk = null; }
+const HX = /^#[0-9A-F]{6}$/i, lookOk = b => (b && typeof b === "object" && HX.test(b.main) && HX.test(b.accent) && HX.test(b.em) ? b : null);
+function keepLooks(){ const k = Object.keys(LOOKS); while (k.length > 5) delete LOOKS[k.shift()]; try { localStorage.setItem(KEY + "-looks", JSON.stringify({by:LOOKS, sign:signLook, ship:shipId()})); } catch(e){} }
+/* What an answer of the server says about the ship and the look. c: the cruise this phone asked for by name. */
+function heard(r, c){
+  const named = shipName();
+  if (SHIPQ && SHIPQ !== SHIP1.id && !c && !(r.ship && r.ship.id === SHIPQ)) SHIPQ = "";      /* an address with a ship that does not exist is the plain address */
+  if (r.ship && r.ship.id) onShip(r.ship); else if (SHIPQ === SHIP1.id || (ship1 && !r.ship && !r.ships && (r.sid || c))) onShip(SHIP1); else if (r.ship && !ship1) ship1 = r.ship.name ? {id:"", name:String(r.ship.name)} : null;
+  const b = lookOk(r.brand), sid = r.sid || (r.facts && r.facts.sid) || "", was = JSON.stringify([LOOKS, signLook]);
+  if (r.signin) signLook = b; if (sid && !(r.signin && !b && LOOKS[sid])){ if (b) LOOKS[sid] = b; else delete LOOKS[sid]; }
+  if (JSON.stringify([LOOKS, signLook]) !== was) keepLooks();
+  dress(); if (shipName() !== named) refresh();      /* the name of the ship stands at the bottom of every page */
+}
 const notify = what => listeners.forEach(f => { try { f(what); } catch(e){} });
 
 /* ---------- The server. On the live site the program, the ratings and the logins live there.
@@ -995,7 +1042,7 @@ const wxFresh = () => !!WX && WX.got <= Date.now() + 60000 && Date.now() - WX.go
 /* Guests' phones ask for the newest program when the app opens, when it comes back to the front, and every 90 seconds. */
 let pulled = Promise.resolve(), pastOn = false, wordAsked = 0;
 async function crewWord(c){
-  const q = c ? "?c=" + encodeURIComponent(c) : "";
+  const q = c ? "?c=" + encodeURIComponent(c) : shipId() ? "?s=" + shipId() : "";
   if (localStorage.getItem("tc-team") !== "1" && crewToken()){ const r = await fetch("/api/word" + q, {credentials:"omit", cache:"no-store", headers:{"x-tc":"1", "x-crew":crewToken()}}); if (r.status === 401){ localStorage.removeItem("tc-crew"); crewMark(); } return r.ok ? r.json() : null; }
   return api("GET", "word" + q);
 }
@@ -1009,12 +1056,19 @@ async function pull(){
     if (r.signin && teamDevice() && !AS && Date.now() - wordAsked > 60000){ wordAsked = Date.now();
       try { const w = await crewWord(c); if (w && w.word && w.word !== teamWord()){ localStorage.setItem("tc-word", w.word); r = await api("GET", "program" + askQ()); if (typeof r.ver !== "number") throw 0; } } catch(e){}
     }
+    heard(r, c);
+    /* Several ships sail, one of them without a guest list, and this phone does not know which one it is on. A phone that belongs to a
+       running cruise already does: it was on Connect before there was a second ship. Everyone else is asked, once. */
+    if (Array.isArray(r.ships) && r.ships.length > 1 && !AS && !document.body.classList.contains("crewmode")){
+      if (TIED0 && tied() && !mineOver()) onShip(SHIP1); else if (!shipId()){ if (!TIED0 && mine && !mine.link){ mine = null; keepMine(); } const same = shipAsk && P.program.querySelector(".shippg"); shipAsk = r.ships.filter(x => x && x.id && x.name).slice(0, 20); signOn = false; closed = true; barred = false; if (!same){ P.program.innerHTML = ""; P.program._h = null; refresh(); } drain(); notify("sync"); return; } }
     if (r.signin && !AS && !document.body.classList.contains("crewmode")){ if (pass && (!c || pass.sid === c)) pass = null;
       const was = signOn && closed && P.program.querySelector(".signpg"); signOn = true; signAsked = false; keepPass(); closed = true; barred = false; if (!was) refresh(); drain(); notify("sync"); return; }
     if (signOn && !signAsked){ signOn = false; keepPass(); refresh(); }
     if (!!r.past !== pastOn){ pastOn = !!r.past; if (closed) refresh(); }
     /* An answer without the rule number comes from a server that is being replaced this minute: only a newer version of the cruise on screen is taken from it. */
     if (!document.body.classList.contains("crewmode")){ if (r.rule === 2) offer(r.program, r.sid, r.ver, r.opens); else if (r.program && sidOf(r.program) === sidOf(program) && revOf(r.program) > revOf(program)) setProgram(r.program, r.ver); }
+    /* A guest who tapped the survey link wants the survey: it opens by itself, once, when the cruise is over and the review is still to be left. */
+    if (rvCame === 1){ const m = tied(); if (m && m.sid === LINK && m.rv){ rvCame = 2; if (thanksOn() && !m.late && !lateOn && !document.body.classList.contains("crewmode")){ lateOn = true; P.feedback.innerHTML = ""; P.program.innerHTML = ""; P.program._h = null; refresh(); scrollTo(0,0); } } }
     if (!opened && !closed){ opened = true; track("open"); }
     drain(); pullWx();
   } catch(e){ if (store.api !== true) store.api = false; }   /* not reached this time. The app asks again: every 90 seconds, when it comes back to the front, when the phone is online again */
@@ -1202,7 +1256,7 @@ const shipText = () => { const t = ship(); return t.y + "-" + z2(t.mo) + "-" + z
 /* Every cruise this phone has, once: of several copies of one cruise the newest. */
 const known = list => { const by = {}; for (const p of list) if (p && Array.isArray(p.days) && p.days.length){ const k = sidOf(p); if (!by[k] || revOf(p) > revOf(by[k])) by[k] = p; } return Object.keys(by).map(k => Object.assign({k, p:by[k]}, span(by[k]))); };
 function running(list){
-  const now = shipText(), all = known(list), hit = all.filter(x => x.a <= now && now <= x.b).sort((x, y) => x.a === y.a ? (x.k < y.k ? -1 : 1) : (x.a < y.a ? 1 : -1))[0];
+  const now = shipText(), all = known(list).filter(x => !(FILE && x.k === sidOf(FILE) && shipId() && shipId() !== SHIP1.id)), hit = all.filter(x => x.a <= now && now <= x.b).sort((x, y) => x.a === y.a ? (x.k < y.k ? -1 : 1) : (x.a < y.a ? 1 : -1))[0];
   if (hit) return hit.p;
   const next = all.filter(x => x.a > now).sort((x, y) => x.a === y.a ? (x.k < y.k ? -1 : 1) : (x.a < y.a ? -1 : 1))[0];      /* none is running: the very next cruise, if it is open before its start */
   return next && next.p.early === true ? next.p : null;
@@ -1228,10 +1282,16 @@ const nextStart = list => { const now = shipText(); return known(list).map(x => 
    The phone then always asks the server for that cruise by name. The general address without ?c= works as before. ---------- */
 const LINK = (() => { try { const c = new URLSearchParams(location.search).get("c") || ""; return /^[a-z0-9-]{1,80}$/.test(c) ? c : ""; } catch(e){ return ""; } })();
 let linkOn = LINK;      /* emptied when the server does not know the cruise of the link */
+/* The survey link of a cruise, sent to its guests after the cruise (the office makes it on the Share page). It is the link of the cruise
+   with a key. The phone keeps the key, and while the office keeps the link open, the review can be left after the 48 hours too. */
+let RV = null, rvCame = 0;
+try { const k = new URLSearchParams(location.search).get("r") || ""; if (LINK && /^[a-f0-9]{24}$/.test(k)){ RV = {sid:LINK, key:k}; rvCame = 1; localStorage.setItem(KEY + "-rv", JSON.stringify(RV)); } else { const v = JSON.parse(localStorage.getItem(KEY + "-rv") || "null"); if (v && typeof v.sid === "string" && /^[a-f0-9]{24}$/.test(v.key || "")) RV = v; } } catch(e){}
+const rvKey = sid => (RV && RV.sid === sid ? RV.key : "");
 const LATE_HOURS = 48, TIE_DAYS = 30, MINE = KEY + "-mine";
 const plusH = (s, h) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16)) + h * 3600e3).toISOString().slice(0, 16);
 let mine = null, barred = false, lateOn = false;
 try { const m = JSON.parse(localStorage.getItem(MINE) || "null"); if (m && typeof m.sid === "string" && m.sid && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(m.b || "")) mine = m; } catch(e){}
+const TIED0 = !!mine;      /* it already belonged to a cruise before this visit */
 const keepMine = () => { try { if (mine) localStorage.setItem(MINE, JSON.stringify(mine)); else localStorage.removeItem(MINE); } catch(e){} };
 /* ---------- Guests who sign in. A cruise with a guest list opens for a guest who types any part of the name and the stateroom
    number (server/guests.mjs). The phone then keeps a pass for that cruise, so nobody is asked again: not on another network, not
@@ -1245,23 +1305,26 @@ function outMark(){ const f = document.querySelector("footer.legal"); if (!f) re
 const teamWord = () => { try { return teamDevice() ? localStorage.getItem("tc-word") || "" : ""; } catch(e){ return ""; } };
 const guestPhone = () => !AS && (!teamDevice() || !!LINK);      /* a team member who opens the link of a cruise sees what its guests see */
 const askFor = () => { if (AS) return ""; if (linkOn) return linkOn; if (pass) return pass.sid; const m = tied(); return m && m.link ? m.sid : ""; };
-const askQ = () => { const c = askFor(), k = pass && pass.sid === c ? pass.k : teamWord(), p = []; if (c) p.push("c=" + c); if (k && !AS) p.push("k=" + k); return p.length ? "?" + p.join("&") : ""; };
+const askQ = () => { const c = askFor(), k = pass && pass.sid === c ? pass.k : teamWord(), p = [], sh = AS || c ? "" : shipId(); if (c) p.push("c=" + c); if (sh) p.push("s=" + sh); if (k && !AS) p.push("k=" + k); if (c && rvKey(c)) p.push("r=" + rvKey(c)); return p.length ? "?" + p.join("&") : ""; };
 const waiting = () => !!linkOn && !(mine && mine.sid === linkOn);        /* the link was opened a moment ago and the server has not answered yet */
 const soon = () => { const m = tied(); return !!m && !!m.link && shipText() < m.a ? m : null; };
 /* The icon on the home screen has to open the same cruise. On an iPhone it starts with an empty memory, so its address carries the cruise. */
-function iconLink(){ const c = mine && mine.link && guestPhone() ? mine.sid : "", el = document.querySelector('link[rel="manifest"]'), to = c ? "/api/manifest?c=" + c : "manifest.json"; if (el && CAN_API && el.getAttribute("href") !== to) el.setAttribute("href", to); }
+function iconLink(){ const c = mine && mine.link && guestPhone() ? mine.sid : "", el = document.querySelector('link[rel="manifest"]'), to = c ? "/api/manifest?c=" + c : SHIPQ && !AS ? "/api/manifest?s=" + SHIPQ : "manifest.json"; if (el && CAN_API && el.getAttribute("href") !== to) el.setAttribute("href", to); }
 /* The answer about the cruise this phone asked for by name. True: the rest of the answer is for this phone. */
 function linked(r, c){
-  const f = r.facts && typeof r.facts === "object" && r.facts.sid === c && WHEN.test(r.facts.a || "") && WHEN.test(r.facts.b || "") ? r.facts : null, own = mine && mine.sid === c;
+  const f = r.facts && typeof r.facts === "object" && r.facts.sid === c && WHEN.test(r.facts.a || "") && WHEN.test(r.facts.b || "") ? r.facts : null, own = mine && mine.sid === c, rv = WHEN.test(r.rv || "") && shipText() <= r.rv ? r.rv : "";      /* rv: the survey link is open until then */
   if (f && r.c === "signin" && !(own && mine.link)){ mine = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:0, link:1}; keepMine(); iconLink(); return true; }
-  if (!f || (r.c === "over" && !own && shipText() > plusH(f.b, LATE_HOURS))){ if (c === linkOn) linkOn = ""; else if (own){ mine = null; keepMine(); } iconLink(); return false; }
-  const next = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:own ? mine.late || 0 : 0, link:1, ...(r.before ? {before:r.before} : own && mine.before ? {before:mine.before} : {})};
+  if (!f || (r.c === "over" && !own && !rv && shipText() > plusH(f.b, LATE_HOURS))){ if (c === linkOn) linkOn = ""; else if (own){ mine = null; keepMine(); } iconLink(); return false; }
+  const next = {sid:c, a:f.a, b:f.b, n:+f.n || 1, port:String(f.port || ""), late:own ? mine.late || 0 : 0, link:1, ...(rv ? {rv} : {}), ...(r.before ? {before:r.before} : own && mine.before ? {before:mine.before} : {})};
   const changed = JSON.stringify(next) !== JSON.stringify(mine); mine = next; if (changed) keepMine(); iconLink();
   if (changed && closed) refresh();
   return true;
 }
 
-const tied = () => { if (!mine || !guestPhone()) return null; if (shipText() >= plusH(mine.b, TIE_DAYS * 24)){ mine = null; keepMine(); return null; } return mine; };
+/* Until when this phone can leave the review of its cruise: 48 hours after the end, or as long as the survey link it came by is open. */
+const lateEnd = m => { const e = plusH(m.b, LATE_HOURS); return m.rv && m.rv > e ? m.rv : e; };
+const tied = () => { if (!mine || !guestPhone()) return null; if (!mine.late){ let did = false; try { did = localStorage.getItem(KEY + "-reviewed-" + mine.sid) === "1"; } catch(e){} if (did){ mine.late = 1; keepMine(); } }      /* the review was left on board: it is not asked for again, not on the thank you page and not by the survey link */
+  if (shipText() >= plusH(mine.b, TIE_DAYS * 24) && !(mine.rv && !mine.late && shipText() <= mine.rv)){ mine = null; keepMine(); return null; } return mine; };
 const mineOver = () => { const m = tied(); return !!m && shipText() >= m.b; };      /* from the minute it ends */
 const laterThanMine = p => { const m = tied(), s = span(p); return !!m && !!s.a && s.a.slice(0, 10) >= m.b.slice(0, 10); };
 /* This phone shows only the thank you page: its cruise is over, or a later cruise was offered to it. */
@@ -1292,6 +1355,7 @@ function settle(list){
   const now = shipText(), held = !AS && !!hold && now < hold; let b = held ? null : running(list);
   const m = tied(); barred = false;
   if (signOn && !AS){ closed = true; opensAt = ""; return null; }      /* this cruise opens after the sign in */
+  if (shipAsk && !AS){ closed = true; opensAt = ""; return null; }     /* the guest says first which ship it is */
   if (waiting()){ closed = true; opensAt = ""; return null; }
   if (soon()){ const own = known(list).find(x => x.k === m.sid && x.p.early === true); b = own ? own.p : null; closed = !b; opensAt = b ? "" : m.a; return b; }      /* the guest has the link of a cruise that has not begun: no other cruise shows here */
   if (m && !(b && sidOf(b) === m.sid)){
@@ -1340,7 +1404,7 @@ function shipHTML(d, eve){
   if (!d || !(d.shipLink || d.shipAddr || d.shipAt)) return "";
   const note = d.dockNote && !eve && (!d.dockUntil || nowM() < mins(d.dockUntil)) ? `<p class="docknote">${esc(d.dockNote)}</p>` : "";
   const to = d.shipAt || d.shipAddr, walk = to ? "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(to) : d.shipLink, at = d.shipAt ? d.shipAt.split(",") : null;
-  const uber = at ? "https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=" + at[0] + "&dropoff[longitude]=" + at[1] + "&dropoff[nickname]=" + encodeURIComponent("Transcend Connect") + "&dropoff[formatted_address]=" + encodeURIComponent(d.shipAddr || d.port || "") : "";
+  const uber = at ? "https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=" + at[0] + "&dropoff[longitude]=" + at[1] + "&dropoff[nickname]=" + encodeURIComponent(shipName()) + "&dropoff[formatted_address]=" + encodeURIComponent(d.shipAddr || d.port || "") : "";
   return `<section class="shipbox"><span class="caps">Where the ship is</span><p>${esc(d.shipAddr || "In " + d.port)}</p>${note}<div class="shipgo"><a href="${esc(walk)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, walk" data-p="${esc(d.port)}">${PIN}<span>${to ? "Walk there" : "Map"}</span></a>${uber ? `<a href="${esc(uber)}" target="_blank" rel="noopener" data-act="map" data-n="The ship, Uber" data-p="${esc(d.port)}">${CAR}<span>Uber</span></a>` : ""}</div></section>`;
 }
 /* A day outside the sailing. Every word comes from the program itself: the first or last day and its port. */
@@ -1446,9 +1510,9 @@ function programShell(){
   return `<nav class="days" id="days" role="tablist" aria-label="Yesterday, today and tomorrow"><div class="track" id="track" style="--n:${vis.length};--i:${Math.max(0, vis.indexOf(sel))}">${vis.map(i => { const x = dayAt(i) || {port: i < 0 ? "Before sailing" : "After sailing"}, rel = relDay(i);
       return `<button class="day ${rel==="Today"?"today":""}" role="tab" data-act="day" data-i="${i}" title="${dstr(i,{weekday:"long",month:"long",day:"numeric"})}"><span class="caps">${rel || dstr(i,{weekday:"short"})}</span><span class="n">${rel ? `<small>${dstr(i,{weekday:"short"})}</small>` : ""}${dateOf(i).getDate()}</span><span class="p">${esc(x.port)}</span></button>`; }).join("")}<i class="ind"></i></div></nav>
     <div class="dayGrid"><div class="photo" id="photo"><div class="stack" id="stack" data-keep></div><span class="credit" id="capC" data-keep></span><div class="cap caps"><span id="capL" data-keep></span><span id="capR" data-keep></span></div></div><div id="dayTitle" data-keep></div><div id="glance" data-keep></div><div id="dayBody" data-keep></div></div>
-    <section class="band"${R < 0 ? " hidden" : ""}><img src="img/mark.png" alt=""><h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
+    <section class="band"${R < 0 ? " hidden" : ""}>${MK()}<h2>How is your <em>journey?</em></h2><p>Tell us what you love and what we can do better.</p>
       <button class="btn" data-act="quick">Share feedback<small>Rate your experience in a few taps</small></button></section>
-    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
+    <div class="foot"><span class="caps">${esc(shipName())}</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 /* "Would you recommend us", 0 to 10. Asked once per phone and cruise: after a rating, or after the answer to the mid-cruise question. */
 const recoHTML = id => recoAsked() ? "" : `<div class="reco"${id ? ` id="${id}"` : ""}><span class="caps lg">One more, if you like</span><p>How likely are you to recommend Transcend to a friend?</p><div class="nps" role="group" aria-label="From 0, not likely, to 10, very likely">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-act="reco" data-v="${v}">${v}</button>`).join("")}</div><div class="ends2"><span>0 is not likely</span><span>10 is very likely</span></div></div>`;
@@ -1527,7 +1591,7 @@ function svStepHTML(){
   return `${top}<div class="sv-q"><h1 id="svQ" tabindex="-1">${s.q}</h1>${s.h ? `<p class="hint">${s.h}</p>` : ""}</div>${body}<p class="err in" id="e-sv" role="alert"></p><button class="btn${quiet ? " out" : ""}" id="svNext" data-act="${last ? "sendsv" : "svnext"}">${last ? "Send my review" : next}</button>`;
 }
 function feedbackView(late){
-  if (!late && hasReviewed()) return `<div class="done"><img src="img/mark.png" alt=""><h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p><button class="btn" data-act="tab" data-t="program">Back to the program</button></div>`;
+  if (!late && hasReviewed()) return `<div class="done">${MK()}<h2>Thank <em>you</em></h2><p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p><button class="btn" data-act="tab" data-t="program">Back to the program</button></div>`;
   if (svFor !== svKey()) svLoad();
   return `<div class="form wizard" id="svBox">${svStepHTML()}</div>`;
 }
@@ -1556,7 +1620,7 @@ function sendSurvey(){
   if (sv.named === null) return fail("Please let us know whether to include your name.", "e-sv");
   if (sv.named && !svPass() && !sv.name) return fail("Please type your name, or choose Anonymous.", "e-sv");
   const m = lateOn ? tied() : null, di = m ? 0 : nearDay();
-  if (lateOn && (!m || m.late || shipText() > plusH(m.b, LATE_HOURS))){ lateOn = false; refresh(); return; }
+  if (lateOn && (!m || m.late || shipText() > lateEnd(m))){ lateOn = false; refresh(); return; }
   const id = sv.reco === null ? null : recoId(m && m.sid), {[WHOLE]:all, ...areas} = sv.a;
   sendFeedback({kind:"survey", sid:m ? m.sid : sidOf(program), rating:all, answers:areas, notes:{...sv.notes}, recommend:sv.reco, rid:id || "", text:sv.text, named:sv.named, name:sv.named && !svPass() ? sv.name : "", room:sv.named && !svPass() ? sv.room : "", port:m ? m.port : program.days[di].port, day:m ? m.n : di + 1, ts:Date.now()});
   try { localStorage.removeItem(svKey()); } catch(e){} sv = freshSurvey(); svFor = ""; buzz([14,50,22]);
@@ -1646,6 +1710,7 @@ function citySheet(i){
   tr.addEventListener("scroll", count, {passive:true});
 }
 function chrome(){
+  dress();
   document.documentElement.classList.toggle("closed", closed && !document.body.classList.contains("crewmode")); if (closed) tab = "program"; document.documentElement.classList.toggle("before", closed && !!(soon() || {}).before);
   const t = $("#tabs"); if (NAV.includes(tab)) t.style.setProperty("--i", NAV.indexOf(tab)); t.classList.toggle("off", !NAV.includes(tab));
   t.querySelectorAll(".tab").forEach(b => b.dataset.t === tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
@@ -1659,34 +1724,55 @@ function chrome(){
 const fade = () => { const nav = $("#days"); if (nav) nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 8); };
 /* No cruise is running. Nothing of any cruise is on this page: only when the daily program opens, if that is known. */
 /* After the cruise, on the phone of one of its guests. For 48 hours one button; after that only the words. */
+/* The mark on the water and in the band: Transcend's own, or the outline of the client's logo. A logo that is a full block has no outline. */
+const MK = () => { const b = lookNow(); return !b ? `<img src="img/mark.png" alt="">` : b.logo && !b.solid ? `<i class="mk"></i>` : ""; };
+/* Which look this moment asks for. The workspace and a shown moment (?as=) always wear Transcend's own. */
+const lookNow = () => (AS || document.body.classList.contains("crewmode") ? null : closed ? ((signOn || signAsked) && !lateOn ? signLook : tied() ? LOOKS[mine.sid] : null) : LOOKS[sidOf(program)]) || null;
+let worn = "", ICON0 = null;
+function dress(){
+  const b = lookNow(), k = JSON.stringify([b, shipName()]); if (k === worn) return; worn = k;
+  const d = document.documentElement, set = (n, v) => (v === null ? d.style.removeProperty(n) : d.style.setProperty(n, v)), num = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(" "), head = b ? (b.head === "main" ? b.main : b.head === "white" ? "#FFFFFF" : b.accent) : null, img = $("#bar img"), src = b && b.logo ? "/brand/" + b.logo + ".png" : "img/logo.png";
+  set("--navy", b && b.main); set("--ink", b && b.main); set("--butter", b && b.accent); set("--taupe-ink", b && b.em); set("--navy-rgb", b && num(b.main)); set("--butter-rgb", b && num(b.accent));
+  set("--water", b && "url(img/water-grey.jpg)"); set("--mark", b && (b.logo ? `url(/brand/${b.logo}.png)` : "none")); set("--head", head); set("--ask", b && (b.head === "main" ? b.accent : b.main)); set("--askq", b && (b.head === "main" ? b.main : b.accent));
+  d.classList.toggle("brand", !!b); d.classList.toggle("solid", !!b && (!!b.solid || !b.logo)); d.classList.toggle("nologo", !!b && !b.logo); for (const h of ["white", "main"]) d.classList.toggle("hd-" + h, !!b && b.head === h);
+  if (img.getAttribute("src") !== src){ img.src = src; if (b && b.logo){ img.width = b.w; img.height = b.h; } else { img.removeAttribute("width"); img.removeAttribute("height"); } } img.alt = b ? b.name || "" : "Transcend";
+  const who = b && b.name ? b.name : shipName(), t = document.querySelector('meta[name="theme-color"]'), ic = document.querySelector('link[rel="apple-touch-icon"]'), ti = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if (ICON0 === null) ICON0 = ic ? ic.getAttribute("href") : ""; document.title = who + " Daily Program"; if (t) t.content = head || "#F8E092"; if (ic) ic.setAttribute("href", b && b.icon ? "/brand/" + b.icon + ".png" : ICON0); if (ti) ti.content = b && b.name ? b.name.slice(0, 14).trim() : "Transcend";
+}
 function thanksHTML(m){
-  if (lateOn && !m.late && shipText() <= plusH(m.b, LATE_HOURS)) return `<div class="latepg">${feedbackView(true)}</div>`;
-  lateOn = false; const canLate = !m.late && shipText() <= plusH(m.b, LATE_HOURS);
-  return `<div class="closedpg thankspg"><img src="img/mark.png" alt=""><h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would be delighted to hear about your journey.</p><button class="btn" data-act="latefb">Share your experience</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">Joining another cruise?</button>` : ""}</div>`;
+  if (lateOn && !m.late && shipText() <= lateEnd(m)) return `<div class="latepg">${feedbackView(true)}</div>`;
+  lateOn = false; const canLate = !m.late && shipText() <= lateEnd(m);
+  return `<div class="closedpg thankspg">${MK()}<h1>Thank you for <em>sailing with us</em></h1>${m.late ? `<p id="fbState" aria-live="polite">${outbox.length && navigator.onLine === false ? HELD : SENT}</p>` : canLate ? `<p>We would be delighted to hear about your journey.</p><button class="btn" data-act="latefb">Share your experience</button>` : ""}${pass ? `<button class="btn out" data-act="signnew">Joining another cruise?</button>` : ""}</div>`;
 }
 /* A phone that showed the cruise that just ended, and has not left its review: the sign in page of the next cruise still offers
    the review of that cruise, for 48 hours. The phone cannot know whether its owner sailed on it or only had a look, so it asks. */
-function lateLine(){ const m = tied(); if (!m || !thanksOn() || m.late || shipText() > plusH(m.b, LATE_HOURS)) return "";
+function lateLine(){ const m = tied(); if (!m || !thanksOn() || m.late || shipText() > lateEnd(m)) return "";
   return `<div class="latecall"><p>Did your journey with us end ${esc(dstrAt(m.b))}? We would be grateful to hear about it.</p><button class="btn out" data-act="latefb">Share your experience</button></div>`; }
 const dstrAt = t => { const [y, mo, d] = String(t).slice(0, 10).split("-").map(Number), x = new Date(y, mo - 1, d), s = ship(); return x.getFullYear() === s.y && x.getMonth() + 1 === s.mo && x.getDate() === s.d ? "today" : "on " + x.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}); };
+const lookKey = () => (signLook ? JSON.stringify([signLook.name, signLook.hello, signLook.logo]) : "") + shipName();      /* the sign in page is written again only when its words change, never while a guest types because of anything else */
+/* Which ship? Asked once, on a phone that opened the general address while several ships sail. */
+const shipAskHTML = () => `<div class="signpg shippg"><div class="hero"><h1>Welcome <em>on board</em></h1><p class="lead">Please select your ship.</p></div><div class="signform"><div class="pickme">${(shipAsk || []).map(x => `<button class="btn" data-act="shippick" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div></div></div>`;
 function signHTML(){
+  if (signPick && signPick.ships) return `<div class="signpg"><div class="hero"><h1>Please select <em>your ship</em></h1><p class="lead">We found your details on more than one ship.</p></div><div class="signform"><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.ship || "")}<small>${esc(g.name)}</small></button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div></div>`;
   if (signPick) return `<div class="signpg"><div class="hero"><h1>Please select <em>your name</em></h1><p class="lead">We found more than one guest in this stateroom.</p></div><div class="signform"><div class="pickme">${signPick.map(g => `<button class="btn" data-act="signpick" data-v="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div><p class="err" id="e-sign" role="alert"></p><button class="btn out" data-act="signback">Back</button></div></div>`;
-  return `<div class="signpg" data-keep><div class="hero"><h1>Welcome <em>on board</em></h1><p class="lead">Your daily program, itinerary and journey details, all in one place. Simply enter your stateroom number and name.</p></div><div class="signform">
+  return `<div class="signpg" data-keep data-lk="${esc(lookKey())}"><div class="hero">${signLook && signLook.name && !(signLook.logo && signLook.w / signLook.h >= 2.2) ? `<span class="caps who1">${esc(signLook.name)}</span>` : ""}<h1>Welcome <em>on board</em></h1><p class="lead">${signLook && signLook.hello ? esc(signLook.hello) : "Your daily program, itinerary and journey details, all in one place. Simply enter your stateroom number and name."}</p></div><div class="signform">
     <div class="field"><label class="caps" for="siRoom">Stateroom number</label><input id="siRoom" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="204"></div>
     <div class="field"><label class="caps" for="siName">Your name</label><input id="siName" maxlength="120" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First or last name"></div>
     <p class="err" id="e-sign" role="alert"></p><button class="btn" id="siGo" data-act="signin1">Continue</button><p class="hint">You will only be asked once. Your program then stays on this phone for the rest of your journey.</p>${lateLine()}</div></div>
-    <div class="foot"><span class="caps">Transcend Connect</span><button class="crewlink" data-act="crew">Team</button></div>`;
+    <div class="foot"><span class="caps">${esc(shipName())}</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 async function guestSign(pick){
   const n = $("#siName"), r = $("#siRoom"), say = m => { const e = $("#e-sign"); if (e) e.textContent = m; }; if (guestSign.busy) return;
-  const name = pick ? signPick.name : n.value.trim(), room = pick ? signPick.room : r.value.trim(); if (!room) return say("Please enter your stateroom number."); if (!name) return say("Please enter your name.");
+  const cw = guestSign.crew, name = cw ? cw.name : pick ? signPick.name : n.value.trim(), room = cw ? cw.room : pick ? signPick.room : r.value.trim(); if (!room) return say("Please enter your stateroom number."); if (!name) return say("Please enter your name.");
   guestSign.busy = true; const b = $("#siGo"); if (b){ b.disabled = true; b.textContent = "One moment"; } say("");
   try {
-    const x = await api("POST", "guest", {name, room, ...(pick ? {pick} : {})});
+    const x = await api("POST", "guest", {name, room, ...(pick ? {pick} : {}), ...(guestSign.ship || shipId() ? {ship:guestSign.ship || shipId()} : {})});
+    if (x.crewShip){ guestSign.crew = {name, room}; shipAsk = x.crewShip; P.program._h = null; P.program.innerHTML = ""; refresh(); return; }
+    if (x.ship) onShip(x.ship); if (x.sid){ const b = lookOk(x.brand); if (b) LOOKS[x.sid] = b; else delete LOOKS[x.sid]; keepLooks(); }
     if (x.crew){ localStorage.setItem("tc-crew", x.crew); crewMark(); wordAsked = 0; signPick = null; signTries = 0; signOn = signAsked = false;
       try { const w = await crewWord(askFor()); if (w && w.word) localStorage.setItem("tc-word", w.word); } catch(e){}
       if (document.activeElement) document.activeElement.blur(); await pull(); P.program._h = null; P.program.innerHTML = ""; refresh(); scrollTo(0,0); return; }
-    if (x.choose){ signPick = Object.assign(x.choose, {name, room}); P.program._h = null; P.program.innerHTML = ""; refresh(); return; }
+    if (x.choose){ signPick = Object.assign(x.choose, {name, room, ships:!!x.ships}); P.program._h = null; P.program.innerHTML = ""; refresh(); return; }
     signPick = null; signTries = 0; signOn = signAsked = false; linkOn = ""; pass = {sid:x.sid, k:x.k, pass:x.pass, id:x.id, name:x.name, room:x.room}; keepPass(); const f = x.facts || {};
     mine = {sid:x.sid, a:f.a, b:f.b, n:f.n, port:f.port, late:x.done && x.done.end ? 1 : 0, link:1, ...(x.before ? {before:x.before} : {})}; keepMine(); iconLink();
     try { if (x.done && x.done.end) localStorage.setItem(KEY + "-reviewed-" + x.sid, "1"); if (x.done && x.done.mid) localStorage.setItem(KEY + "-pulse-" + x.sid, '{"done":1}'); } catch(e){}
@@ -1702,11 +1788,12 @@ function beforeHTML(m){
   const d = m.before || {}, [y, mo, dd] = m.a.slice(0, 10).split("-").map(Number), t = ship(), left = Math.round((Date.UTC(y, mo - 1, dd) - Date.UTC(t.y, t.mo - 1, t.d)) / 864e5), k = imgOf({port:d.port || "", img:d.img || ""}), day = new Date(y, mo - 1, dd).toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"});
   return `<div class="beforepg"><div class="photo ${k ? "" : "none"}">${k ? `<div class="stack"><img src="${esc(srcOf(k))}" alt="" referrerpolicy="no-referrer"></div>` : ""}<div class="cap caps"><span>${esc(d.port || "")}${d.country ? ", " + esc(d.country) : ""}</span></div></div>
     <div><div class="title pad"><span class="caps">${day}</span><h1>Your cruise starts <em>${left <= 0 ? "today" : left === 1 ? "tomorrow" : "in " + left + " days"}</em></h1></div>
-    ${d.port ? `<div class="pad"><p class="hello">We look forward to welcoming you on board Transcend Connect in ${esc(d.port)}.</p></div>` : ""}${shipHTML(d, true)}
+    ${d.port ? `<div class="pad"><p class="hello">We look forward to welcoming you on board ${esc(shipName())} in ${esc(d.port)}.</p></div>` : ""}${shipHTML(d, true)}
     <p class="opens">Your daily program will be ready for you ${left <= 0 ? "today" : left === 1 ? "tomorrow" : "on " + day} from ${fmt(m.a.slice(11))}.</p></div></div>`;
 }
 function closedHTML(){
   { const m = tied(); if (lateOn && m && thanksOn()) return thanksHTML(m); }      /* writing the review of the cruise that just ended */
+  if (shipAsk && !AS) return shipAskHTML();
   if ((signOn || signAsked) && !AS) return signHTML();
   { const m = soon(); if (m && m.before) return beforeHTML(m); }
   { const m = tied(); if (m && thanksOn()) return thanksHTML(m); }
@@ -1714,12 +1801,14 @@ function closedHTML(){
   if (opensAt){ const [y, mo, d] = opensAt.slice(0, 10).split("-").map(Number), day = new Date(y, mo-1, d), t = ship(), same = t.y === y && t.mo === mo && t.d === d;
     line = `Your daily program will be ready for you ${same ? "today" : esc(day.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}))} at ${fmt(opensAt.slice(11))}.`; }
   /* The team signs in from here too: a cruise is prepared before it begins. */
-  return `<div class="closedpg"><img src="img/mark.png" alt=""><h1>Welcome <em>on board</em></h1><p>${line}</p>${pastOn ? `<button class="btn out" data-act="signnew">Sailed with us? Sign in</button>` : ""}</div>
-    <div class="foot"><span class="caps">Transcend Connect</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
+  return `<div class="closedpg">${MK()}<h1>Welcome <em>on board</em></h1><p>${line}</p>${pastOn ? `<button class="btn out" data-act="signnew">Sailed with us? Sign in</button>` : ""}</div>
+    <div class="foot"><span class="caps">${esc(shipName())}</span><span>All times are ship time.</span><button class="crewlink" data-act="crew">Team</button></div>`;
 }
 function buildProgram(){
   if (closed){ R = NaN; if (lateOn && thanksOn() && P.program.querySelector(".latepg")) return;      /* a guest is writing a review: the page is left alone */
-    const sg = (signOn || signAsked) && !AS; if (sg && P.program.querySelector(".signpg") && !signPick) return;      /* a guest is typing: the page is left alone */
+    if (shipAsk && !AS){ if (P.program.querySelector(".shippg")) return; P.program.innerHTML = ""; P.program._h = null; morph(P.program, closedHTML()); return; }
+    { const old = P.program.querySelector(".shippg"); if (old){ P.program.innerHTML = ""; P.program._h = null; } }
+    const sg = (signOn || signAsked) && !AS, pg = sg && P.program.querySelector(".signpg"), typed = pg && [...pg.querySelectorAll("input")].some(x => x.value); if (pg && !signPick && (typed || (pg.dataset.lk || "") === lookKey())) return;      /* a guest is typing: the page is left alone */
     if (sg !== !!P.program.querySelector(".signpg") || sg || !P.program.querySelector(".closedpg, .beforepg") || !!P.program.querySelector(".beforepg") !== !!(soon() || {}).before){ P.program.innerHTML = ""; P.program._h = null; } morph(P.program, closedHTML()); return; }
   lateOn = false; tie(program);
   if (P.program.querySelector(".closedpg, .latepg, .beforepg, .signpg")){ P.program.innerHTML = ""; P.program._h = null; }
@@ -1830,7 +1919,7 @@ async function enterCrew(role, user){
   try { await loadCrew(); window.TC.role = role; store.user = user || null; if (user) try { localStorage.setItem("tc-team", "1"); } catch(e){} TRK.length = 0;
     const [ok] = await Promise.all([window.TC.crewStart(), Promise.race([fontsOf(FONTS.concat(LATER)), wait(900)])]);
     clearTimeout(giveUp); if (ok === false){ unveil(); return; }
-    swap(() => { document.body.classList.add("crewmode"); document.documentElement.classList.remove("boot", "boot-team"); hideInstall(true); scrollTo(0,0); }, $("#crew"), true);
+    swap(() => { document.body.classList.add("crewmode"); dress(); document.documentElement.classList.remove("boot", "boot-team"); hideInstall(true); scrollTo(0,0); }, $("#crew"), true);
   } catch(e){ clearTimeout(giveUp); crewLoad = null; unveil(); open("Team", `<div><h2 id="dlgTitle">No <em>connection</em></h2><p class="lede">The team workspace could not be loaded. Check the internet connection and try again.</p></div><button class="btn out" data-act="close">Close</button>`); }
 }
 /* Used by the workspace after the server confirms a publish, and when a newer program arrives. */
@@ -1839,7 +1928,7 @@ function publish(p){ p.rev = Date.now(); program = clone(p); cache(); pushProgra
 let writing = false, pending = null;
 async function pushProgram(){ if (!store.db) return; pending = clone(program); if (writing) return; writing = true;
   while (pending){ const d = pending; pending = null; try { await store.db.doc("app/program").set(d); store.shared = true; } catch(e){ store.shared = false; } } writing = false; notify("sync"); }
-window.TC = { role:"ship", pulseDay: p => pulseDay(p), pulseEnd: p => pulseEnd(p), nudgeDue: () => nudgeDue(), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, AREAS, WHOLE, endFrom: p => endFrom(p), IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
+window.TC = { role:"ship", heard: (r, c) => heard(r, c), onShip: x => onShip(x), get shipId(){ return shipId(); }, pulseDay: p => pulseDay(p), pulseEnd: p => pulseEnd(p), nudgeDue: () => nudgeDue(), today: () => todayIdx(), get program(){ return program; }, get closed(){ return closed; }, get feedback(){ return feedback; }, store, sample, publish, clone, esc, fmt, mins, dur, dateFor, imgOf, CATS, VENUES, TOPICS, AREAS, WHOLE, endFrom: p => endFrom(p), IMGS, WORDS, slug, sidOf, FILE, setProgram, offer, passwordSheet,
   api: (...a) => api(...a), sheet: (...a) => open(...a), closeSheet: () => close(), buzz: (...a) => buzz(...a), fail: (...a) => fail(...a),
   morph, hard, swap, pic, srcOf, isUrl, cityShot, seen, renew, ship, portKey, ports,
   on: f => listeners.push(f),
@@ -1856,6 +1945,9 @@ document.addEventListener("click", ev => {
   else if (a==="quick") quickSheet();
   else if (a==="signin1") guestSign();
   else if (a==="signpick") guestSign(b.dataset.v);
+  else if (a==="shippick"){ const x = (shipAsk || []).find(y => y.id === b.dataset.v); if (!x || guestSign.busy) return; buzz(HAP.tap); onShip(x);
+    if (guestSign.crew){ guestSign.ship = x.id; guestSign().finally(() => { guestSign.ship = ""; guestSign.crew = null; }); }
+    else { b.disabled = true; pull().then(() => { if (closed) settle([program, FILE, KEPT]); P.program.innerHTML = ""; P.program._h = null; refresh(); scrollTo(0,0); entrance(40); }); } }
   else if (a==="signback"){ signPick = null; P.program.innerHTML = ""; P.program._h = null; refresh(); }
   else if (a==="signout") open("Sign out", `<div><h2 id="dlgTitle">Sign <em>out?</em></h2><p class="lede">To return, simply enter your stateroom number and name again.</p></div>
     <button class="btn" data-act="signoutgo">Sign out</button><button class="btn out" data-act="close">Stay signed in</button>`);
@@ -1925,7 +2017,7 @@ async function drain(){
   } finally { draining = false; fbState(); }
 }
 function sendFeedback(f){
-  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); f.dev = deviceId; f.fp = printOf(); f.team = teamDevice(); f.page = String(tab || ""); if (pass && pass.sid === f.sid && (f.kind === "survey" || f.kind === "pulse")) f.pass = pass.pass; if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
+  f.sid = f.sid || sidOf(program); f.cid = f.cid || newId(); f.dev = deviceId; f.fp = printOf(); f.team = teamDevice(); f.page = String(tab || ""); if (pass && pass.sid === f.sid && (f.kind === "survey" || f.kind === "pulse")) f.pass = pass.pass; if (f.kind === "survey" && rvKey(f.sid)) f.rv = rvKey(f.sid); if (f.kind === "survey" && f.sid === sidOf(program) && !lateOn) reviewed(); track("feedback", f.kind === "recommend" ? "recommend" : f.kind === "pulse" ? "pulse" : f.kind === "survey" ? "survey" : "sent");
   if (CAN_API){ outbox.push(f); saveOut(); drain(); return; }
   /* the Claude preview has no server: ratings stay in the shared store or on this device */
   if (store.db) store.db.collection("feedback").add(f).catch(() => { feedback.push(f); cache(); notify("feedback"); });
@@ -2110,13 +2202,14 @@ const teamBoot = document.documentElement.classList.contains("boot-team");   /* 
 if (!teamBoot) buildAll();
 if (CAN_API){ store.api = null; pulled = pull(); }
 if (location.hash === "#crew" || location.hash === "#setup"){ if (teamDevice()) loadCrew().catch(() => { crewLoad = null; }); pinSheet(); }
+if (location.hash === "#privacy" || location.hash === "#terms") legal().then(() => legalSheet(location.hash.slice(1))).catch(() => {});      /* the links at the bottom of the client survey (site/client.html) */
 /* Launch: the page waits for the fonts of its first screen and then appears in one move, so no text changes shape
    after it is shown. One second at most, even on the slowest connection. The first photo fades in if it is later than that.
    After that the remaining fonts and photos of the sailing are fetched quietly, so every page opens complete. */
 const fontsIn = fontsOf(FONTS), firstPhoto = teamBoot || !dayAt(sel) ? null : imgOf(dayAt(sel));
 const warm = () => { if (!built || closed || document.body.classList.contains("crewmode")) return; const k0 = dayAt(sel) ? imgOf(dayAt(sel)) : null;
   Promise.race([k0 ? pic(k0) : 0, wait(2500)]).then(() => (window.requestIdleCallback || setTimeout)(() => { if (document.body.classList.contains("crewmode")) return; buildLate(); for (const d of program.days){ const k = imgOf(d); if (k) pic(k); } })); };
-Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => LINK && waiting() ? Promise.race([pulled, wait(2500)]) : 0).then(() => { document.documentElement.classList.remove("boot"); if (built && !document.body.classList.contains("crewmode")){ entrance(40); pop($("#track .day.today .caps"), .6, 380); } fontsOf(LATER); warm(); setTimeout(helper, 1200); });
+Promise.race([Promise.all([fontsIn, firstPhoto ? Promise.race([pic(firstPhoto), wait(250)]) : 0]), wait(1000)]).then(() => (LINK && waiting()) || (SHIPQ && !ship1) ? Promise.race([pulled, wait(2500)]) : 0).then(() => { document.documentElement.classList.remove("boot"); if (built && !document.body.classList.contains("crewmode")){ entrance(40); pop($("#track .day.today .caps"), .6, 380); } fontsOf(LATER); warm(); setTimeout(helper, 1200); });
 /* The clock moves on: countdowns and "happening now" are brought up to date. Only the lines that changed are touched. */
 const clockMoved = () => { if (built && !drag && !document.body.classList.contains("crewmode")){
   /* The moment may have passed the end of the cruise on screen, or reached the start of the next one. With a connection

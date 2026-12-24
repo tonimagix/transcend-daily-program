@@ -59,7 +59,7 @@ async def main():
         await m.fill("#uName","Kim"); await m.fill("#uEmail","kim@transcend.test"); await m.select_option("#uRole","executive"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(250); await m.click("[data-c=uadd]"); await m.wait_for_timeout(1500)
         code_exec = (await m.inner_text(".cw-code")).strip(); await m.click("#dlg [data-act=close] >> nth=0"); await m.wait_for_timeout(600)
         await m.fill("#uName","Dup"); await m.fill("#uEmail","kim@transcend.test"); await m.click("[data-c=uadd]"); await m.wait_for_timeout(250); await m.click("[data-c=uadd]"); await m.wait_for_timeout(900); ok("team: same email twice refused", "already has a login" in await toast(m))
-        ok("team: three people listed", await m.locator(".people tbody tr").count()==3); await m.screenshot(path=S+"m_team.png", full_page=True)
+        ok("team: three people listed", await m.locator(".people tbody tr[data-id]").count()==3); await m.screenshot(path=S+"m_team.png", full_page=True)
         # edit, autosave, publish with review
         await m.click("[data-c=nav][data-s=program]"); await m.wait_for_timeout(400)
         await m.evaluate("(() => { const el = document.querySelector('.er [data-f=title]'); el.textContent = 'Boarding Begins'; el.dispatchEvent(new Event('input',{bubbles:true})); })()"); await m.wait_for_timeout(2200)

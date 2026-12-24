@@ -51,12 +51,14 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 export const openWord = async (bx, sid) => sign(await key(bx), "open:" + sid, 24);
 /* The crew code: one code for the whole ship, set by management. A crew phone that typed it keeps a token made from it, and
    with that token it may fetch the key of any cruise with a guest list. A new code makes every old token useless. */
-export const crewCode = bx => bx.get("crew/code", { type: "json" });
+// Every ship has a key of its own. The first ship keeps the place it always had, so phones that signed in before stay signed in.
+const crewAt = ship => (!ship || ship === "connect" ? { key: "crew/code", word: "crew:" } : { key: "crew/code/" + ship, word: "crew:" + ship + ":" });
+export const crewCode = (bx, ship) => bx.get(crewAt(ship).key, { type: "json" });
 // Crew sign in on the guest sign in page: stateroom 400 and the 4-digit crew PIN in place of the name.
 export const CREW_ROOM = "400";
-export const crewToken = async (bx, code) => sign(await key(bx), "crew:" + String(code).trim().toLowerCase(), 24);
-export async function crewOk(bx, token) { const c = await crewCode(bx); return !!(c && c.code && token) && same(await crewToken(bx, c.code), token); }
-export async function setCrewCode(bx, code, by) { await bx.setJSON("crew/code", { code, at: clock(), by }); return { code, at: clock(), by }; }
+export const crewToken = async (bx, code, ship) => sign(await key(bx), crewAt(ship).word + String(code).trim().toLowerCase(), 24);
+export async function crewOk(bx, token, ship) { const c = await crewCode(bx, ship); return !!(c && c.code && token) && same(await crewToken(bx, c.code, ship), token); }
+export async function setCrewCode(bx, code, by, ship) { await bx.setJSON(crewAt(ship).key, { code, at: clock(), by }); return { code, at: clock(), by }; }
 export const opens = async (bx, sid, k) => !!k && same(await openWord(bx, sid), k);
 export const passOf = async (bx, sid, id) => id + "." + sign(await key(bx), "guest:" + sid + ":" + id, 32);
 export async function guestOf(bx, sid, pass) { const id = String(pass || "").split(".")[0]; return /^[a-z0-9]{8,16}$/.test(id) && same(await passOf(bx, sid, id), pass) ? id : ""; }

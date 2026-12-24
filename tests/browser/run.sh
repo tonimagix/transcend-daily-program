@@ -9,7 +9,7 @@ node tests/browser/offline_helper.test.mjs | tail -1 || fail=1
 # The mid-cruise question opens by itself on the middle day of a cruise, which is the day most checks stand on. It has its
 # own check (pulse). For all the others the server switches it off, the way TC_MIDCRUISE=off does on the live site.
 # The review reminder opens by itself on the last evening and the last morning; it has its own check (nudge).
-for t in flows steady review city quiet legal twice cruises swap eo assist weather pulse nudge survey ship guests long lock dayphoto voyage old_links sizes access fraud design; do
+for t in flows steady review city quiet legal twice cruises swap eo assist weather pulse nudge survey ship guests long lock dayphoto voyage old_links sizes access fraud ships brand after design; do
   [ -n "$dev" ] && kill "$dev" 2>/dev/null; sleep 1
   [ "$t" = pulse ] && ask=on || ask=off
   [ "$t" = nudge ] && nudge=on || nudge=off

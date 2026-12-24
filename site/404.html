@@ -10,7 +10,8 @@
 <title>Transcend Connect Daily Program</title>
 <!-- Shown for any address that does not exist, such as an old link or an old printed QR code.
      It sends the guest straight to the daily program. The button is the fallback if the phone blocks that. -->
-<script>location.replace("/" + location.hash);</script>
+<!-- /evolve and /create are the short addresses of the other ships. -->
+<script>var m = /^\/(evolve|create)\/?$/i.exec(location.pathname); location.replace((m ? "/?s=" + m[1].toLowerCase() : "/") + location.hash);</script>
 <meta http-equiv="refresh" content="1;url=/">
 <style>
 /* The brand's letters: Georgia for titles, Calibri for everything else, regular and italic only, never bold. A phone or a computer that

@@ -1,4 +1,4 @@
-/* Transcend Connect team workspace. Loaded only after team sign in.
+/* The team workspace, for every ship. Loaded only after team sign in.
    The program page is the guest page itself, opened for editing: text is changed where it stands.
    The team edits a draft. Guests see nothing until "Publish to guests".
    The assistant reads files and plain requests and works on the same draft, step by step (server/assist.mjs has its rules). */
@@ -35,12 +35,13 @@ let history = [], msgs = [], chat = [], files = [], busy = null, fbDay = "all", 
    S.cur is the cruise that is open here, S.live the one guests see now (empty when no cruise is running: guests then see the welcome page), S.near the cruise that is nearest in time. S.base is the published program of the open
    cruise: what the draft is compared with. A cruise that is only a draft so far has none. */
 const P = () => (LIVE() ? S.base || draft || TC.program : TC.program);
-const SID = () => (LIVE() && S.cur ? S.cur : TC.sidOf(TC.program));
-const fresh = () => LIVE() && !S.base;                       /* a new cruise nobody has published yet */
-const dirty = () => (fresh() ? !!draft : canon(draft) !== canon(P()));
+const SID = () => (LIVE() ? S.cur : TC.sidOf(TC.program));
+const none = () => LIVE() && !S.cur;                         /* a ship without a cruise: there is nothing to edit yet */
+const fresh = () => LIVE() && !S.base && !!S.cur;                       /* a new cruise nobody has published yet */
+const dirty = () => (none() ? false : fresh() ? !!draft : canon(draft) !== canon(P()));
 /* The day of the open cruise that is today by the ship's calendar, or -1. */
 const dayNow = p => { const sh = TC.ship(), i = Math.round((new Date(sh.y, sh.mo-1, sh.d) - TC.dateFor(p, 0)) / 864e5); return p.start && i >= 0 && i < p.days.length ? i : (p.start ? -1 : TC.today()); };
-const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; if (LIVE()) pushDraft(); else try { localStorage.setItem(DKEY, JSON.stringify({base:+P().rev || 0, draft})); } catch(e){} }, LIVE() ? 1200 : 400); };
+const saveDraft = () => { if (none()) return; clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; if (LIVE()) pushDraft(); else try { localStorage.setItem(DKEY, JSON.stringify({base:+P().rev || 0, draft})); } catch(e){} }, LIVE() ? 1200 : 400); };
 const dateStr = (i, o) => TC.dateFor(draft, i).toLocaleDateString("en-US", o);
 function toast(t){ const el = $("#cwToast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3800); }
 
@@ -48,7 +49,7 @@ function toast(t){ const el = $("#cwToast"); el.textContent = t; el.hidden = fal
 function mount(){
   root.innerHTML = `<div class="cw" id="cw">
     <div class="cw-head">
-      <div class="cw-strip" role="region" aria-label="Workspace status"><span><b id="cwRole"></b><i class="tw">&nbsp;&nbsp;Team workspace</i></span><span class="dim" id="cwNote"></span><span class="cw-acct"><button data-c="bell" id="cwBell"></button><button data-c="acct" id="cwAcct"></button><button data-c="exit"><i class="vg">View </i>guest app</button></span></div>
+      <div class="cw-strip" role="region" aria-label="Workspace status"><span><b id="cwRole"></b><i class="tw" id="cwShip">&nbsp;&nbsp;Team workspace</i></span><span class="dim" id="cwNote"></span><span class="cw-acct"><button data-c="bell" id="cwBell"></button><button data-c="acct" id="cwAcct"></button><button data-c="exit"><i class="vg">View </i>guest app</button></span></div>
       <header class="cw-bar"><img src="img/logo.png" alt="Transcend"><nav class="cw-tabs" id="cwNav" aria-label="Workspace"></nav>
         <div class="cw-pub"><div class="st" id="cwStatus"></div><button class="cw-link" data-c="discard" id="cwDiscard">Discard</button><button class="cw-btn" data-c="publish" id="cwPublish">Publish<i> to guests</i></button></div></header>
     </div>
@@ -93,9 +94,10 @@ function renderHead(){
   const r = me(), ed = r.edit, d = ed && dirty();
   if (!r.sections.includes(section)) section = r.sections[0];
   TC.morph($("#cwRole"), esc(r.label) + "<i> access</i>");
+  TC.morph($("#cwShip"), "&nbsp;&nbsp;" + esc(LIVE() && S.ship ? shipOf(S.ship) : "Team workspace"));
   const one = v => String(v || "").trim().split(/\s+/)[0], dby = one(S.draftBy), pby = one(S.by);
   const away = LIVE() && !!S.cur && S.cur !== S.live, cs = (cruiseOf(S.cur) || {}).state || "";    /* the open cruise is not the one guests see now */
-  const lines = !ed ? ["View only."] : !LIVE() ? ["You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only."), "Draft. Guests see nothing until you publish."]
+  const lines = none() ? ["No cruise on this ship yet."] : !ed ? ["View only."] : !LIVE() ? ["You are editing a draft. Guests see nothing until you publish." + (TC.store.db ? "" : " Preview: saved on this device only."), "Draft. Guests see nothing until you publish."]
     : d ? [`Draft${dby ? ", last change by " + dby + " " + dayClock(S.draftAt) : ""}. Guests do not see it yet.`, `Draft${dby ? " by " + dby : ""}. Guests do not see it yet.`, "Draft. Guests do not see it yet."]
     : away && S.at ? (cs === "ended" ? ["This cruise is over. Guests no longer see it.", "This cruise is over."]
         : cs === "coming" ? [`${pby ? pby + " published " : "Published "}${dayClock(S.at)}. Guests see it ${seenFrom(cruiseOf(S.cur))}.`, "Published. Guests do not see it yet.", "Published."]
@@ -105,14 +107,14 @@ function renderHead(){
     : ["Guests see the built-in program. Nothing published from here yet.", "Nothing published from here yet."];
   const note = $("#cwNote"); note.title = lines[0]; for (const l of lines){ note.textContent = l; if (note.scrollWidth <= note.clientWidth + 1) break; }
   const al = alerts().length; TC.morph($("#cwBell"), `Alerts${al ? `<b>${al}</b>` : ""}`); $("#cwBell").classList.toggle("on", al > 0);
-  const nm = who().trim().split(/\s+/); TC.morph($("#cwAcct"), nm[0] ? esc(nm[0]) + (nm.length > 1 ? "<i> " + esc(nm.slice(1).join(" ")) + "</i>" : "") : "Account"); root.classList.toggle("live", LIVE()); root.classList.toggle("aion", LIVE() && !!S.ai); root.classList.toggle("view", !ed); root.classList.toggle("dirty", !!d); root.classList.toggle("many", r.sections.length > 5);
+  const nm = who().trim().split(/\s+/); TC.morph($("#cwAcct"), nm[0] ? esc(nm[0]) + (nm.length > 1 ? "<i> " + esc(nm.slice(1).join(" ")) + "</i>" : "") : "Account"); root.classList.toggle("live", LIVE()); root.classList.toggle("aion", LIVE() && !!S.ai && !none()); root.classList.toggle("nocruise", none()); root.classList.toggle("view", !ed); root.classList.toggle("dirty", !!d); root.classList.toggle("many", r.sections.length > 5);
   const st = $("#cwStatus"); st.className = "st" + (d ? " dirty" : "");
   TC.morph(st, ed ? `<i></i><span>${d ? "Changes not published" : "All published"}</span>` : "");
   $("#cwDiscard").hidden = $("#cwPublish").hidden = $("#aiAttach").hidden = !ed;
   $("#cwDiscard").disabled = !d; $("#cwPublish").disabled = !d;
   $("#aiText").placeholder = ed ? (LIVE() ? innerWidth < 560 ? "Ask anything" : "Ask for any change, on any day, or attach a file" : "Ask the assistant, or drop a file to build the program") : "Ask about guest feedback";
   const nav = $("#cwNav"), n = TC.feedback.length; const tabsOf = r.sections.filter(k => k !== "fraud"); nav.style.setProperty("--n", tabsOf.length); nav.style.setProperty("--i", tabsOf.indexOf(section === "fraud" ? "feedback" : section));      /* FraudProt has no tab of its own: it is opened from the KPI page and shows as part of it */
-  { const cb = $("#cwCruise"); TC.morph(cb, cruiseBar()); cb.hidden = !LIVE() || !S.cur; }
+  { const cb = $("#cwCruise"); TC.morph(cb, cruiseBar()); cb.hidden = !LIVE() || (!S.cur && S.ships.length < 2); }
   TC.morph(nav, tabsOf.map(k => `<button data-c="nav" data-s="${k}" ${k===section || (k==="feedback" && section==="fraud")?'aria-current="page"':""}>${TABS[k]}${k==="feedback" && (LIVE() ? S.open : n) ? " (" + (LIVE() ? S.open : n) + ")" : ""}</button>`).join("") + `<i class="ind"></i>`);
 }
 /* A cruise nobody has published yet reads in the lists the way its draft reads right now. A published cruise keeps what guests see. */
@@ -122,19 +124,24 @@ function mirror(){
 }
 /* Under the tabs: which cruise is open, and whether guests see it now. With more than one cruise it is a list to choose from. */
 function cruiseBar(){
-  if (!LIVE() || !S.cur) return "";
+  if (!LIVE()) return "";
+  /* Someone who works on several ships chooses the ship first. Everything below it belongs to that ship. */
+  const ships = S.ships.length > 1 ? `<span class="caps">Ship</span><select class="in shipsel" data-c2="ship" aria-label="Which ship is open">${S.ships.map(x => `<option value="${esc(x.id)}" ${x.id === S.ship ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : "";
+  if (!S.cur) return ships;
   mirror();
   const c = cruiseOf(S.cur) || {sid:S.cur, title:draft ? draft.title : "", name:draft ? draft.name : "", kind:"draft", state:"coming", a:"", b:"9999"}, admin = me().sections.includes("settings");
   const opt = x => `<option value="${esc(x.sid)}" ${x.sid === S.cur ? "selected" : ""}>${esc(cruiseLabel(x))}, ${esc(rangeText(x))}${x.kind === "draft" ? ", not published yet" : x.sid === S.live ? ", guests see it now" : ""}</option>`;
   const state = c.kind === "draft" ? "New cruise, not published yet" : S.cur === S.live ? (c.state === "coming" ? `Open for guests now. The cruise starts ${startOfCruise(c)}` : "Guests see this cruise now")
     : c.state === "coming" ? (c.early === true ? "Coming. Opens for guests before its start" : `Coming. Guests see it from ${startOfCruise(c)}`) : c.state === "ended" ? "Over. Guests no longer see it" : "Running. Guests see a cruise that started later";
-  return `<span class="caps">Cruise</span>${S.cruises.length > 1 ? `<select class="in" data-c2="cruise" aria-label="Which cruise is open">${S.cruises.map(opt).join("")}</select>` : `<b title="${esc(cruiseLabel(c))}">${esc(cruiseLabel(c))}</b><span class="rg" title="${esc(rangeText(c))}">${esc(c.a ? dayText(c.a).replace(/, \d{4}$/, "") + " to " + dayText(c.b) : rangeText(c))}</span>`}
+  return `${ships}<span class="caps">Cruise</span>${S.cruises.length > 1 ? `<select class="in" data-c2="cruise" aria-label="Which cruise is open">${S.cruises.map(opt).join("")}</select>` : `<b title="${esc(cruiseLabel(c))}">${esc(cruiseLabel(c))}</b><span class="rg" title="${esc(rangeText(c))}">${esc(c.a ? dayText(c.a).replace(/, \d{4}$/, "") + " to " + dayText(c.b) : rangeText(c))}</span>`}
     <span class="cs ${S.cur === S.live ? "on" : ""}"><i></i>${esc(state)}</span>${admin && section !== "settings" ? `<button class="cw-link" data-c="nav" data-s="settings">All cruises</button>` : ""}`;
 }
 /* The page under the tabs. Staying on a section, a redraw touches only what changed: nothing blinks, the cursor
    stays put. Moving to another section, the old page dissolves into the new one, and the new one opens at its top. */
 let shownSec = null, mainJob = null;
-const mainHTML = () => section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : section === "guests" ? guestsHTML() : section === "fraud" ? fraudHTML() : settingsHTML();
+const shipOf = id => (S.ships.find(x => x.id === id) || {name:"Transcend Connect"}).name;
+const noneHTML = () => `<div class="pg"><h1>No cruise on <em>${esc(shipOf(S.ship))}</em> yet</h1><p class="rp-lede">${canGuests() ? "Add the first cruise of this ship. It starts as a draft, and guests see nothing until you publish." : "As soon as the office adds a cruise for this ship, you find it here."}</p>${canGuests() ? `<div class="acts"><button class="cw-btn" data-c="addcruise">Add a cruise</button></div>` : ""}</div>`;
+const mainHTML = () => none() && !["settings", "team", "share"].includes(section) && !(section === "feedback" && isFleet()) ? noneHTML() : section === "program" ? programHTML() : section === "feedback" ? kpiHTML() : section === "team" ? teamHTML() : section === "share" ? shareHTML() : section === "insights" ? insightsHTML() : section === "guests" ? guestsHTML() : section === "fraud" ? fraudHTML() : settingsHTML();
 function renderMain(focus, top){
   if (dsel >= draft.days.length) dsel = draft.days.length - 1;
   const main = $("#cwMain"), after = () => { if (top) scrollTo(0,0); if (focus){ const el = root.querySelector(focus); if (el) el.focus(); } };
@@ -287,26 +294,29 @@ function validate(){
 function settingsHTML(){
   const live = LIVE(), w = spanOf(draft), c = cruiseOf(S.cur), lastDay = draft.start ? dayText(w.b, {weekday:"long", month:"long", day:"numeric"}) : "";
   const stateOf = x => x.kind === "draft" ? "Draft, not published" : (STATE[x.state] || "") + (x.sid === S.live ? ", guests see it now" : x.early === true && x.state === "coming" ? ", opens before its start" : "") + (x.draft ? ", changes not published" : "");
-  const list = !live ? "" : `<h1>All <em>cruises</em></h1><p class="rp-lede">Guests see a cruise only between its start and its end. Outside of that they see a welcome page, with no schedule. To open a coming cruise for guests before its start, use Change times. Every cruise keeps its own program, ratings and reports.</p>
+  const list = !live ? "" : `<h1>${S.ships.length > 1 ? `Cruises on <em>${esc(shipOf(S.ship))}</em>` : `All <em>cruises</em>`}</h1><p class="rp-lede">Guests see a cruise only between its start and its end. Outside of that they see a welcome page, with no schedule. To open a coming cruise for guests before its start, use Change times. Every cruise keeps its own program, ratings and reports.</p>
     <table class="mx cruises"><thead><tr><th>Cruise</th><th>From</th><th>To</th><th>Status</th><th><span class="vh">Open</span></th></tr></thead><tbody>${S.cruises.map(x => `<tr class="${x.sid === S.cur ? "cur" : ""}">
-      <th>${esc(cruiseLabel(x))}${x.name && x.title ? `<small>${esc(x.title)}</small>` : ""}</th>
+      <th>${esc(cruiseLabel(x))}${x.name && x.title ? `<small>${esc(x.title)}</small>` : ""}${x.brand ? `<small class="bd"><i style="background:${esc(x.brand.main)}"></i><i style="background:${esc(x.brand.accent)}"></i>${esc(x.brand.name || "Client brand")}</small>` : ""}</th>
       <td data-l="From">${x.a ? esc(dayText(x.a)) + `<small>${esc(fmt(x.a.slice(11)))}</small>` : "No date yet"}</td><td data-l="To">${x.a ? esc(dayText(x.b)) + `<small>${esc(fmt(x.b.slice(11)))}</small>` : ""}</td>
       <td data-l="Status">${esc(stateOf(x))}</td>
       <td class="r">${x.kind !== "draft" && x.a ? `<button class="cw-link" data-c="times" data-sid="${esc(x.sid)}">Change times</button>` : ""}${x.sid === S.cur ? `<span class="caps">Open now</span>` : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">Open</button>`}</td></tr>`).join("")}</tbody></table>
     ${S.live ? "" : `<p class="cw-hint">${S.opens ? `No cruise is running right now. Guests see the welcome page until ${esc(whenText(S.opens.slice(0, 10), S.opens.slice(11)))}.` : "No cruise is running or coming. Guests see the welcome page."}</p>`}
     <div class="acts"><button class="cw-btn" data-c="addcruise">Add a cruise</button></div>`;
+  if (none()) return `<div class="pg"><span class="caps">Cruises</span>${list}${shipsHTML()}</div>`;
   const off = live && c && c.kind === "published" && S.cur !== S.live;
   return `<div class="pg"><span class="caps">Cruises</span>${list}
     ${live ? `<h2 class="h2">This <em>cruise</em></h2>` : `<h1>This <em>cruise</em></h1>`}<p class="${live ? "body" : "rp-lede"}">The basics guests and the KPI page rely on. They are part of the draft of this cruise, so publish when you are done.</p>
     <div class="pg-form">
       <div class="field"><label class="caps" for="sfTitle">Cruise name</label><input id="sfTitle" data-sf="title" value="${esc(draft.title||"")}"><small>Guests see this name.</small></div>
       <div class="field wide"><label class="caps" for="sfName">Internal name</label><input id="sfName" data-sf="name" maxlength="80" value="${esc(draft.name||"")}"><small>Only the team sees it: in this list, on the KPI page and on reports. For example the client or the group.</small></div>
+      ${live && S.ships.length > 1 ? `<div class="field wide"><label class="caps" for="sfShip">Ship</label><select id="sfShip" data-c2="moveship" ${S.cur === S.live || (c && c.kind === "draft" && !c.draft) ? "disabled" : ""}>${S.ships.map(x => `<option value="${esc(x.id)}" ${x.id === S.ship ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select><small>${S.cur === S.live ? "Guests see this cruise now, so it stays on its ship." : "Changed at once, after one more question. Not part of the draft."}</small></div>` : ""}
       <div class="field"><label class="caps" for="sfStart">First day</label><input id="sfStart" type="date" data-sf="start" value="${esc(draft.start||"")}"><small>The date of day 1. Empty means demo mode: today is always day 3.</small></div>
       <div class="field"><label class="caps" for="sfGuests">Guests on board</label><input id="sfGuests" type="number" min="0" max="400" data-sf="guests" value="${esc(draft.guests ?? "")}"></div>
       <div class="field"><label class="caps" for="sfFrom">Starts at</label><input id="sfFrom" type="time" data-sf="from" value="${esc(draft.from||"")}"><small>Ship time on the first day. Guests see this cruise from this moment, and its numbers count from here. The standard is 12:00 PM.</small></div>
       <div class="field"><label class="caps" for="sfUntil">Ends at</label><input id="sfUntil" type="time" data-sf="until" value="${esc(draft.until||"")}"><small>Ship time on the last day${lastDay ? ", " + esc(lastDay) : ""}. After it guests no longer see this cruise. The standard is 12:00 PM.</small></div>
       <div class="field wide"><label class="caps" for="sfPulse">Mid-cruise question</label><select id="sfPulse" data-sf="pulse">${(() => { const n = draft.days.length, mid = n >= 4 ? Math.ceil(n / 2) : 0, cur = Number.isInteger(draft.pulse) ? draft.pulse : "";
           return `<option value="" ${cur === "" ? "selected" : ""}>${mid ? `The middle day, day ${mid}` : "Off, the cruise is too short"}</option>${draft.days.map((d, i) => `<option value="${i+1}" ${cur === i+1 ? "selected" : ""}>Day ${i+1}${d.port ? ", " + esc(d.port) : ""}</option>`).join("")}<option value="0" ${cur === 0 ? "selected" : ""}>Do not ask</option>`; })()}</select><small>On that day the app asks every guest once: "Are you enjoying your journey?", with five faces. A guest who does not answer is asked again on the next days, longer on a longer cruise, and never on the last day. The answers are on the ${FB()} page.</small></div></div>
+    ${live ? brandHTML() : ""}
     ${live ? `<h2 class="h2">Event <em>Order</em></h2><p class="body">Choose the Excel file of the Event Order for this cruise. Its Itinerary and Day tabs are read here on your computer, and the program is built from them as a draft. Nothing reaches guests until you publish.</p>
     <div class="acts"><button class="cw-btn" data-c="eopick">Choose the Event Order</button>${eoLast && eoLast.sid === S.cur ? `<button class="cw-btn out" data-c="eolast">Show the last result</button>` : ""}<input type="file" id="eoFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>` : ""}
     ${live ? `<h2 class="h2">Guest <em>list</em></h2><p class="body">Every guest of this cruise, who has signed in, and changes to names and staterooms are on the Guests page.</p><div class="acts"><button class="cw-btn" data-c="nav" data-s="guests">Open the guests</button></div>` : ""}
@@ -314,7 +324,7 @@ function settingsHTML(){
     <div class="acts"><button class="cw-btn out" data-c="blank">Start with an empty program</button><button class="cw-btn out" data-c="loadsample">Load the sample program</button></div>
     <h2 class="h2">Cruise <em>file</em></h2><p class="body">One file holds a whole cruise: ports, times, every event. Save it to keep this cruise, or open a saved one to bring it into the draft of this cruise.</p>
     <div class="acts"><button class="cw-btn out" data-c="export">Save this cruise as a file</button><button class="cw-btn out" data-c="import">Open a cruise file</button><input type="file" id="sfFile" accept=".js,.json,application/json,text/javascript" hidden></div>
-    ${off ? `<h2 class="h2">Take it <em>off the list</em></h2><p class="body">Guests never see this cruise again and it leaves this list. Its ratings and counts stay in the database.</p><div class="acts"><button class="cw-btn out" data-c="rmcruise">Take this cruise off the list</button></div>` : ""}</div>`;
+    ${off ? `<h2 class="h2">Take it <em>off the list</em></h2><p class="body">Guests never see this cruise again and it leaves this list. Its ratings and counts stay in the database.</p><div class="acts"><button class="cw-btn out" data-c="rmcruise">Take this cruise off the list</button></div>` : ""}${live ? shipsHTML() : ""}</div>`;
 }
 /* ---------- The guest list (manifest) of a cruise. With a list, guests open this cruise by typing their name and stateroom
    number. An Excel table is read here in the browser (site/guestlist.js). A PDF, a photo or a table that cannot be read here goes
@@ -383,7 +393,7 @@ const GP = {q:"", show:"all", ed:null, add:null, crew:null, crewAt:0};
 /* The crew code: crew members type it on the sign in page of the guest app (Crew, at the bottom). Their phone then opens every
    cruise and is never asked for feedback. Management and admin set a new code; the old one stops working at once. */
 async function loadCrewCode(force){ if (!LIVE() || (!force && Date.now() - GP.crewAt < 60000)) return; GP.crewAt = Date.now();
-  try { GP.crew = await TC.api("GET", "crewcode"); } catch(e){ GP.crew = {code:"", err:1}; } if (section === "guests") renderMain(null, true); }
+  try { GP.crew = await TC.api("GET", "crewcode?ship=" + encodeURIComponent(S.ship)); } catch(e){ GP.crew = {code:"", err:1}; } if (section === "guests") renderMain(null, true); }
 function crewCodeHTML(){
   if (!LIVE()) return ""; if (!GP.crew){ loadCrewCode(); return ""; } const edit = canGuests();
   return `<h2 class="h2">Crew <em>sign in</em></h2><p class="body">The crew open the daily program on the same sign in page as guests. They are not on the guest list and not counted in the numbers.</p>
@@ -450,16 +460,19 @@ function teamHTML(){
       : `<h2 class="h2">How people <em>sign in</em></h2><p class="body"><b>In this preview</b> a demo PIN decides the level.</p><p class="body"><b>On the live site</b> every person signs in with their own email and password. Management adds people on this page and chooses their level. Each person gets a one-time code and then chooses a password.</p>`}
     <h2 class="h2">What each level <em>can do</em></h2>
     <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
+      ${S.ships.length > 1 || (LIVE() && TC.role !== "ship") ? `<tr><th>Works on</th><td>Own ship only</td><td>Whole fleet</td><td>Whole fleet</td><td>Whole fleet</td></tr>` : ""}
       <tr><th>Edit the program and publish to guests</th>${y}${y}${n}${y}</tr>
       ${LIVE() && !S.ai ? "" : `<tr><th>Assistant builds and changes the program</th>${y}${y}${n}${y}</tr>`}
       <tr><th>Guests: see every guest and who signed in</th>${y}${y}${n}${y}</tr>
       <tr><th>Guests: add, change, move or remove a guest</th>${n}${y}${n}${y}</tr>
       <tr><th>Feedback (KPI)</th>${y}${y}${v}${y}</tr>
+      ${S.ships.length > 1 ? `<tr><th>KPI of the whole fleet</th>${n}${y}${v}${y}</tr>` : ""}
       <tr><th>Mark low ratings as handled</th>${y}${y}${n}${y}</tr>
       <tr><th>Share the app with guests: code and link</th>${y}${y}${n}${y}</tr>
       <tr><th>Cruise settings</th>${n}${y}${n}${y}</tr>
       <tr><th>Add people and set their level</th>${n}${y}${n}${y}</tr>
       <tr><th>Insights: what guests open and tap</th>${n}${n}${v}${y}</tr>
+      ${LIVE() ? `<tr><th>Client brand of a cruise, and the list of ships</th>${n}${n}${n}${y}</tr>` : ""}
       <tr><th>Give or remove admin access</th>${n}${n}${n}${y}</tr></tbody></table>
     <p class="body">Sign in is hidden from guests on phones. Add <b>#crew</b> to the end of the guest address, or use the small Team link at the bottom of the page on a laptop.</p></div>`;
 }
@@ -549,6 +562,7 @@ function groupLows(lows, all){
   return out;
 }
 function kpiHTML(){
+  if (LIVE() && isFleet()) return fleetHTML();
   const data = fbData(); if (data.loading){ loadFeedback(); return `<div class="rp"><p class="cw-hint">Loading guest feedback</p></div>`; }
   const isDemo = data.demo, inDay = f => fbDay === "all" || String(f.day) === fbDay, days = P().days, g = P().guests;
   /* Three kinds of answers: star ratings, the recommend question, and the mid-cruise question (pulse). The mid-cruise answers
@@ -569,13 +583,13 @@ function kpiHTML(){
   const q = f => `<div class="q">${head(f)}</div>`;
   const fu = f => `<div class="q" data-id="${esc(f.id||"")}">${head(f)}${f.handledAt ? `<small class="ok">Handled by ${esc(f.handledBy || "the team")}, ${esc(dayClock(f.handledAt))}${f.handledNote ? ". " + esc(f.handledNote) : ""}${canHandle ? ` <button class="cw-link" data-c="fbreopen">Reopen</button>` : ""}</small>` : canHandle ? `<button class="cw-link" data-c="fbdone">Mark as handled</button>` : ""}</div>`;
   const latest = data.all.filter(f => f.kind !== "recommend" && inDay(f) && f.text).slice(0, 12), half = Math.ceil(latest.length/2), scope = fbDay === "all" ? "this cruise" : "day " + fbDay;
-  const sail = LIVE() && !isDemo && S.sailings && S.sailings.length ? S.sailings : null;
-  const top = `<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
+  const sail = LIVE() && !isDemo && S.sailings && S.sailings.length ? sailsHere() : null;
+  const top = `${fleetTabs()}<div class="rp-top"><span class="caps">${esc(P().title || "This cruise")}</span><span class="caps rp-asof" data-keep></span>
       <div class="acts"><select class="in" data-c2="fbday" aria-label="Show which day"><option value="all">All days</option>${days.map((d,i) => `<option value="${i+1}" ${fbDay===String(i+1)?"selected":""}>Day ${i+1}, ${esc(d.port)}</option>`).join("")}</select>
         <button class="cw-link" data-c="fbcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button>${LIVE() ? "" : `<button class="cw-link" data-c="fbai">Summarize</button>`}</div></div>`;
   if (LIVE() && me().edit) loadGuests();
   if (!st.n && !rl.length && !pl.length) return `<div class="rp">${top}<h1>No ratings for <em>${scope}</em> yet</h1><p class="rp-lede">Ratings appear here the moment a guest sends one. Nothing to set up.</p>${frLink()}${partHTML(isDemo)}${LIVE() && fbDay === "all" ? `<div class="acts"><button class="cw-btn out" data-c="fbexample">See this page with example numbers</button></div>` : ""}
-    ${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
+    ${clientHTML()}${sail && sail.length > 1 ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;      /* a cruise without ratings still stands beside the others, and a report can still be checked from here */
   return `<div class="rp">${top}
     <h1>${st.n ? `Guests rate ${scope} <em>${st.avg.toFixed(1)} of 5</em>` : `Guests on <em>${scope}</em>`}</h1>
     <p class="rp-lede">${st.n} ${st.n===1?"rating":"ratings"}${g ? " from " + esc(g) + " guests on board" : ""}. ${st.n ? Math.round(st.happy*100) + "% gave 4 or 5 stars." : ""}${trend} ${open.length ? open.length + " " + lowWord(open) + (open.length===1 ? " is" : " are") + " waiting for follow up." : lows.length ? (lows.some(f => f.kind === "pulse") ? "Every low rating and answer has been handled." : "Every low rating has been handled.") : "No low ratings."}</p>
@@ -596,17 +610,50 @@ function kpiHTML(){
       <section><h2 class="h2">Day by <em>day</em></h2>${dn.map((n, k) => { const v = st.byDay[n], d = days[n-1], dl = k ? dAvg(n) - dAvg(dn[k-1]) : 0; return bar(`Day ${n}${d ? ", " + d.port : ""}`, v.s/v.n, 5, `${(v.s/v.n).toFixed(1)}<small>${k && Math.abs(dl) >= .05 ? (dl > 0 ? "up " : "down ") + Math.abs(dl).toFixed(1) : v.n}</small>`, `Day ${n}: ${(v.s/v.n).toFixed(2)} of 5 from ${v.n} ratings`); }).join("") || `<p class="cw-hint">No star ratings yet.</p>`}</section>
       <section><h2 class="h2">Follow <em>up</em></h2>${lows.length ? open.map(fu).join("") + handled.map(fu).join("") : `<p class="cw-hint">No ratings of 1 or 2 stars${pl.length ? ", and no low answers to the mid-cruise question" : ""}.</p>`}</section></div>
     <section><h2 class="h2">Latest <em>comments</em></h2>${latest.length ? `<div class="rp-quotes"><div>${latest.slice(0,half).map(q).join("")}</div><div>${latest.slice(half).map(q).join("")}</div></div>` : `<p class="cw-hint">No written comments yet.</p>`}</section>
-    ${sail ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;
+    ${clientHTML()}${sail ? compareHTML(sail) : ""}${reportsHTML("feedback")}</div>`;
 }
 /* Cruise by cruise: every cruise on one line, in the order they sailed, each with its change against the cruise before.
    The open cruise is marked. A click on another line opens that cruise. */
+/* The numbers of the ship that is open, or of the whole fleet. The server gives a ship team only its own ship. */
+const isFleet = () => S.fleet && S.ships.length > 1;
+const sailsHere = () => (S.sailings || []).filter(x => isFleet() || (x.ship || "connect") === S.ship);
+const fleetTabs = () => (LIVE() && S.ships.length > 1 ? `<div class="gp-chips fl-tabs" role="group" aria-label="What the numbers are about"><button class="gp-chip" data-c="fleet" data-v="0" aria-pressed="${!S.fleet}">This cruise</button><button class="gp-chip" data-c="fleet" data-v="1" aria-pressed="${S.fleet}">Whole fleet</button></div>` : "");
+/* Many cruises as one: every answer counts the same, so a full cruise weighs more than a small one. */
+const sumUp = l => { const t = k => l.reduce((s, x) => s + (x[k] || 0), 0), mean = (k, n) => (t(n) ? l.reduce((s, x) => s + (x[n] ? x[k] * x[n] : 0), 0) / t(n) : null);
+  return {n:t("n"), avg:mean("avg", "n"), happy:t("happy"), low:t("low"), handled:t("handled"), rn:t("rn"), nps:t("rn") ? Math.round((t("promoters") - t("detractors")) / t("rn") * 100) : null, pn:t("pn"), pavg:mean("pavg", "pn"), devices:t("devices"), opens:t("opens"), cruises:l.filter(x => x.kind !== "unknown").length}; };
+async function loadFleet(){ try { S.sailings = (await TC.api("GET", "sailings")).sailings; } catch(e){ if (e.status === 401) return signedOut(); S.sailings = []; toast("The numbers of the fleet could not be loaded."); } if (section === "feedback") renderMain(); }
+function fleetHTML(){
+  if (!S.sailings){ loadFleet(); return `<div class="rp">${fleetTabs()}<p class="cw-hint">Loading the fleet</p></div>`; }
+  const all = S.sailings.filter(x => x.kind !== "unknown"), T = sumUp(all), by = S.ships.map(x => ({x, s:sumUp(all.filter(y => (y.ship || "connect") === x.id))})), busy = by.filter(o => o.s.cruises), pct = s => (s.n ? Math.round(s.happy / s.n * 100) + "%" : "n/a"), one = v => (v === null ? "n/a" : v.toFixed(1)), usage = all.some(x => x.devices !== undefined);
+  const row = (name, s, cls) => `<tr class="${cls || ""}"><th>${name}<small>${s.cruises} ${s.cruises === 1 ? "cruise" : "cruises"}</small></th><td data-l="Ratings">${s.n}</td><td data-l="Average">${one(s.avg)}</td><td data-l="Satisfied">${pct(s)}</td><td data-l="Mid-cruise">${one(s.pavg)}</td><td data-l="Recommend">${s.nps === null ? "n/a" : signed(s.nps)}</td><td data-l="Open">${Math.max(0, s.low - s.handled)}</td>${usage ? `<td data-l="Devices">${s.devices}</td><td data-l="Opens">${s.opens}</td>` : ""}</tr>`;
+  return `<div class="rp">${fleetTabs()}<div class="rp-top"><span class="caps">All ships, all cruises</span><span class="caps rp-asof" data-keep></span><div class="acts"><button class="cw-link" data-c="flcsv">Download spreadsheet</button><button class="cw-link" data-c="fbprint">Print</button></div></div>
+    <h1>${T.n ? `Guests rate the fleet <em>${T.avg.toFixed(1)} of 5</em>` : `The whole <em>fleet</em>`}</h1>
+    <p class="rp-lede">${T.n} ${T.n === 1 ? "rating" : "ratings"} from ${T.cruises} ${T.cruises === 1 ? "cruise" : "cruises"} on ${busy.length} ${busy.length === 1 ? "ship" : "ships"}.</p>
+    <dl class="facts five"><div><dt class="caps">Satisfaction ${TIP(TIPS.sat)}</dt><dd>${pct(T)}<small>4 or 5 stars</small></dd></div>
+      <div><dt class="caps">Average rating ${TIP(TIPS.avg)}</dt><dd>${one(T.avg)}<small>of 5</small></dd></div>
+      <div><dt class="caps">Recommend score ${TIP(TIPS.nps)}</dt><dd>${T.nps === null ? "n/a" : signed(T.nps)}<small>${T.rn} ${T.rn === 1 ? "answer" : "answers"}</small></dd></div>
+      <div><dt class="caps">Ratings received ${TIP(TIPS.n)}</dt><dd>${T.n}</dd></div>
+      <div class="${T.low > T.handled ? "warn" : ""}"><dt class="caps">Open follow ups ${TIP(TIPS.open)}</dt><dd>${Math.max(0, T.low - T.handled)}<small>${T.handled} handled</small></dd></div></dl>
+    <section><h2 class="h2">Ship by <em>ship</em></h2><table class="mx sail fleet ${usage ? "wide" : ""}"><thead><tr><th>Ship</th><th>Ratings</th><th>Average</th><th>Satisfied</th><th>Mid-cruise</th><th>Recommend</th><th>Open follow ups</th>${usage ? "<th>Devices</th><th>Opens</th>" : ""}</tr></thead><tbody>${by.map(o => row(o.s.cruises ? `<button class="cw-link" data-c="flship" data-v="${esc(o.x.id)}">${esc(o.x.name)}</button>` : esc(o.x.name), o.s)).join("")}${row("Whole fleet", T, "sum")}</tbody></table></section>
+    ${compareHTML(S.sailings)}</div>`;
+}
+async function fleetSheet(b){
+  if (b.disabled) return; const was = b.textContent; b.disabled = true; b.textContent = "Making the file";
+  try {
+    const all = S.sailings.filter(x => x.kind !== "unknown"), usage = all.some(x => x.devices !== undefined), r1 = v => (v === null || v === undefined ? "" : Math.round(v * 100) / 100), cols = [["Ship", 22], ["Cruise", 44], ["From", 14], ["To", 14], ["Guests", 9, 1], ["Ratings", 9, 1], ["Average", 9, 1], ["Satisfied %", 12, 1], ["Mid-cruise", 11, 1], ["Recommend", 12, 1], ["Low ratings", 12, 1], ["Handled", 10, 1], ...(usage ? [["Devices", 9, 1], ["Opens", 9, 1]] : [])];
+    const line = (ship, name, a, z, g, s) => [ship, name, a, z, g ?? "", s.n, r1(s.avg), s.n ? Math.round(s.happy / s.n * 100) : "", r1(s.pavg), s.nps ?? "", s.low, s.handled, ...(usage ? [s.devices, s.opens] : [])];
+    const rows = [...S.ships.flatMap(x => { const l = all.filter(y => (y.ship || "connect") === x.id); return l.length ? [...l.map(y => line(x.name, y.name || y.title || y.sid, y.a ? dayText(y.a) : "", y.a ? dayText(y.b) : "", y.guests, sumUp([y]))), line(x.name, "All cruises of this ship", "", "", "", sumUp(l))] : []; }), line("Whole fleet", "All cruises", "", "", "", sumUp(all))];
+    const r = await fetch("/api/sheet", {method:"POST", credentials:"same-origin", cache:"no-store", headers:{"content-type":"application/json", "x-tc":"1"}, body:JSON.stringify({title:"Fleet KPI", sub:`All ships, all cruises   |   Made ${new Date().toLocaleString("en-US", {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"})}`, columns:cols.map(([name, width, num]) => ({name, width, num:!!num})), rows})});
+    if (r.status === 401) return signedOut(); if (!r.ok) throw new Error("The file could not be made. Please try again."); saveFile(await r.blob(), "Transcend Fleet KPI.xlsx"); toast("Saved as Transcend Fleet KPI.xlsx");
+  } catch(e){ toast(e.message || "Saving files is blocked in this view."); } finally { b.disabled = false; b.textContent = was; }
+}
 function compareHTML(all){
   const list = all.filter(x => x.kind !== "unknown" || x.n || x.rn || x.pn); if (!list.length) return "";
   const usage = list.some(x => x.devices !== undefined), nps = x => (x.rn ? Math.round((x.promoters - x.detractors) / x.rn * 100) : null), sat = x => (x.n ? Math.round(x.happy / x.n * 100) : null), avg = x => (x.n ? x.avg : null), mid = x => (x.pn ? x.pavg : null);
   const step = (v, pv, digits, unit) => (v === null || pv === null || pv === undefined || Math.abs(v - pv) < (digits ? .05 : .5) ? "" : `<small class="${v > pv ? "up" : "dn"}">${v > pv ? "up" : "down"} ${Math.abs(v - pv).toFixed(digits)}${unit}</small>`);
-  let prev = null;
-  const rows = list.map(x => { const p = prev, name = x.sid === SID() && !x.title ? P().title : x.name || x.title || x.sid, sub = x.name && x.title ? x.title + ", " : ""; if (x.n || x.rn || x.pn) prev = x;
-    return `<tr class="${x.sid === SID() ? "cur" : ""}"><th>${x.sid === SID() || x.kind === "unknown" ? esc(name) : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">${esc(name)}</button>`}<small>${esc(sub)}${esc(x.a ? rangeText(x) : "")}${x.sid === S.live ? ", guests see it now" : ""}</small></th>
+  const last = {};      /* the cruise before it, on the same ship */
+  const rows = list.map(x => { const at = x.ship || "", p = last[at] || null, name = x.sid === SID() && !x.title ? P().title : x.name || x.title || x.sid, sub = x.name && x.title ? x.title + ", " : ""; if (x.n || x.rn || x.pn) last[at] = x;
+    return `<tr class="${x.sid === SID() ? "cur" : ""}"><th>${x.sid === SID() || x.kind === "unknown" ? esc(name) : `<button class="cw-link" data-c="opencruise" data-sid="${esc(x.sid)}">${esc(name)}</button>`}<small>${isFleet() && x.ship ? esc(shipOf(x.ship)) + ", " : ""}${esc(sub)}${esc(x.a ? rangeText(x) : "")}${x.sid === S.live ? ", guests see it now" : ""}</small></th>
       <td data-l="Ratings">${x.n}${x.guests && x.n ? `<small>${(x.n / x.guests).toFixed(1)} per guest</small>` : ""}</td>
       <td data-l="Average">${x.n ? x.avg.toFixed(1) : "n/a"}${step(avg(x), p && avg(p), 1, "")}</td>
       <td data-l="Satisfied">${x.n ? sat(x) + "%" : "n/a"}${step(sat(x), p && sat(p), 0, " points")}</td>
@@ -615,7 +662,7 @@ function compareHTML(all){
       <td data-l="Low ratings">${x.low}${x.low ? `<small>${x.handled} handled</small>` : ""}</td>
       ${usage ? `<td data-l="Devices">${x.devices ?? 0}${x.guests && x.devices ? `<small>${((x.devices || 0) / x.guests).toFixed(1)} per guest</small>` : ""}</td><td data-l="Opens">${x.opens ?? 0}</td>` : ""}</tr>`; }).join("");
   return `<section><h2 class="h2">Cruise by <em>cruise</em></h2><table class="mx sail ${usage ? "wide" : ""}"><thead><tr><th>Cruise</th><th>Ratings</th><th>Average</th><th>Satisfied</th><th>Mid-cruise</th><th>Recommend</th><th>Low ratings</th>${usage ? "<th>Devices</th><th>Opens</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
-    ${list.length < 2 ? `<p class="cw-hint">Every cruise adds a line here. The comparison starts with your second cruise.</p>` : `<p class="cw-hint">Up and down compare each cruise with the one before it. A cruise counts from its start. Mid-cruise is the average answer to "Are you enjoying your journey?", from 1 to 5.</p>`}</section>`;
+    ${list.length < 2 ? `<p class="cw-hint">Every cruise adds a line here. The comparison starts with your second cruise.</p>` : `<p class="cw-hint">Up and down compare each cruise with the one before it${isFleet() ? " on the same ship" : ""}. A cruise counts from its start. Mid-cruise is the average answer to "Are you enjoying your journey?", from 1 to 5.</p>`}</section>`;
 }
 /* ---------- Official reports. The server makes the PDF, gives it a number and takes two fingerprints (SHA-256): one of the
    data and one of the file. Both go into the register. A file that was changed afterwards no longer matches. ---------- */
@@ -699,7 +746,7 @@ const shrink = blob => new Promise(async ok => { try { const bm = await createIm
 async function aiStep(messages, quick, signal){
   for (let k = 0; ; k++){
     let r, b = null;
-    try { r = await fetch("/api/assist", {method:"POST", credentials:"same-origin", cache:"no-store", signal, headers:{"content-type":"application/json", "x-tc":"1"}, body:JSON.stringify({v:2, messages, venues:VENUES, quick})}); b = await r.json(); }
+    try { r = await fetch("/api/assist", {method:"POST", credentials:"same-origin", cache:"no-store", signal, headers:{"content-type":"application/json", "x-tc":"1"}, body:JSON.stringify({v:2, messages, venues:VENUES, quick, ship:S.ship})}); b = await r.json(); }
     catch(e){ if (signal.aborted || (e && e.name === "AbortError")) throw {code:"cancelled"}; if (k < 1 && !(r && r.status >= 400 && r.status < 500)){ await new Promise(ok => setTimeout(ok, 1500)); continue; } throw {code:"net"}; }
     if (r.status === 401){ signedOut(); throw {code:"cancelled"}; }
     if (!r.ok || b.error) throw {code: r.status === 503 ? "none" : "server", msg:b.error};
@@ -794,13 +841,13 @@ const DO = {
     return {star_ratings:st.n, average:st.n ? +st.avg.toFixed(2) : null, satisfied_percent:st.n ? Math.round(st.happy * 100) : null, recommend_score:npsOf(all.filter(f => f.kind === "recommend")), by_topic:avg(stats(star.filter(f => !f.set)).byTopic), by_day:avg(st.byDay),
       mid_cruise_question:pl.length ? {answers:pl.length, average:+(pl.reduce((s, f) => s + +f.rating, 0) / pl.length).toFixed(2)} : "no answers", survey_areas:sv.length ? avg(stats(sv).byTopic) : "no answers", matching:hit.length,
       ratings:hit.slice(0, 80).map(f => ({id:f.id, rating:+f.rating, of:5, kind:f.kind === "pulse" ? "mid-cruise question" : f.set ? "survey" : "quick feedback", topic:f.topic, day:f.day, ...(f.text ? {comment:cut(f.text, 700)} : {}), ...(f.guest ? {guest:whoTxt(f)} : {}), ...(+f.rating <= 2 ? {handled:f.handledAt ? `by ${f.handledBy}${f.handledNote ? ": " + f.handledNote : ""}` : "no"} : {})}))}; },
-  async compare_cruises(){ if (!S.sailings) await loadFeedback(); return {cruises:(S.sailings || []).map(x => ({sid:x.sid, cruise:sailName(x), internal_name:x.name || "", dates:x.a ? rangeText(x) : "", guests:x.guests, ratings:x.n, average:x.n ? +x.avg.toFixed(2) : null, satisfied_percent:x.n ? Math.round(x.happy / x.n * 100) : null, mid_cruise_average:x.pn ? +x.pavg.toFixed(2) : null, recommend_score:x.rn ? Math.round((x.promoters - x.detractors) / x.rn * 100) : null, low_ratings:x.low, low_handled:x.handled, ...(x.devices !== undefined ? {devices:x.devices, opens:x.opens} : {})}))}; },
+  async compare_cruises(){ if (!S.sailings) await loadFeedback(); return {cruises:sailsHere().map(x => ({sid:x.sid, cruise:sailName(x), internal_name:x.name || "", dates:x.a ? rangeText(x) : "", guests:x.guests, ratings:x.n, average:x.n ? +x.avg.toFixed(2) : null, satisfied_percent:x.n ? Math.round(x.happy / x.n * 100) : null, mid_cruise_average:x.pn ? +x.pavg.toFixed(2) : null, recommend_score:x.rn ? Math.round((x.promoters - x.detractors) / x.rn * 100) : null, low_ratings:x.low, low_handled:x.handled, ...(x.devices !== undefined ? {devices:x.devices, opens:x.opens} : {})}))}; },
   async get_insights(){ await loadInsights(); return S.ins || {}; },
   async get_guests(a){
     const r = await guestsNow(); if (!r.list) return {guests:0, info:"No guest list yet. The cruise opens for everyone who has the link."}; const d = r.done || {}, has = (g, k) => !!(d[g.id] && d[g.id][k]), q = String(a.search || "").toLowerCase().trim();
     const l = [...r.list].sort(roomSort).filter(g => (!q || g.name.toLowerCase().includes(q) || (g.alt || "").toLowerCase().includes(q) || roomNums(g.room).split(" + ").includes(q)) && (!a.only || a.only === "everyone" || (a.only === "signed_in") === has(g, "in")));
     return {guests:r.list.length, signed_in:r.list.filter(g => has(g, "in")).length, matching:l.length, list:l.slice(0, 300).map(g => ({id:g.id, name:g.name, room:g.room, ...(g.alt ? {also_answers_to:g.alt} : {}), signed_in:has(g, "in"), mid_cruise:has(g, "mid"), survey:has(g, "end")}))}; },
-  async get_team(){ await loadUsers(); return {people:(S.users || []).map(u => ({id:u.id, name:u.name, email:u.email, level:u.role, status:!u.active ? "access removed" : u.mustChange ? "has a code, not signed in yet" : "active", last_sign_in:u.lastLogin ? dayClock(u.lastLogin) : ""}))}; },
+  async get_team(){ await loadUsers(); return {people:(S.users || []).map(u => ({id:u.id, name:u.name, email:u.email, level:u.role, ship:u.role === "ship" ? shipOf(crewOf(u)) : "whole fleet", status:!u.active ? "access removed" : u.mustChange ? "has a code, not signed in yet" : "active", last_sign_in:u.lastLogin ? dayClock(u.lastLogin) : ""}))}; },
   read_file(a){ const d = docOf(a.file); if (!d) bad(docs.length ? `No file of that name. Attached: ${docs.map(x => x.name).join(", ")}.` : "No file is attached in this conversation."); if (!d.parts.length) return {info:d.pics ? "This file is a picture. You see it in the message." : "Nothing in this file can be read here."};
     const n = String(a.part || "").toLowerCase().trim(), p = !n ? d.parts[0] : d.parts.find(x => x.name.toLowerCase() === n) || d.parts.find(x => x.name.toLowerCase().includes(n)); if (!p) bad(`No part "${a.part}". Parts: ${d.parts.map(x => x.name).join(", ")}.`);
     const from = Math.max(0, a.from | 0), t = p.text.slice(from, from + 30000); return {file:d.name, part:p.name, text:t, ...(from + 30000 < p.text.length ? {more:`Goes on. Read again with from ${from + 30000}. The part has ${p.text.length} characters.`} : {})}; },
@@ -894,7 +941,7 @@ const DO = {
   async handle_feedback(a){ const all = await loaded(), l = (a.ids || []).map(id => all.find(f => String(f.id) === String(id))); if (!l.length || l.some(x => !x)) bad("One of these ids is not a rating of this cruise."); const no = str(a.note, 400);
     return card({title:a.reopen ? "Open these follow ups again" : "Mark as handled", lines:[...l.map(f => `${f.rating} of 5, ${f.topic}, day ${f.day || "?"}${f.text ? ": " + cut(f.text, 120) : ""}`), ...(no && !a.reopen ? ["What was done: " + no] : [])], go:a.reopen ? "Open again" : "Mark as handled", run:async () => { for (const f of l) await TC.api("PATCH", "feedback/" + f.id, {handled:!a.reopen, note:no}); await loadFeedback(); S.open = new Set(S.fb.filter(f => f.kind !== "recommend" && f.rating <= 2 && !f.handledAt).map(f => f.set || f.id)).size; renderHead(); return a.reopen ? "Open again." : "Marked as handled."; }}); },
   async change_team(a){ await loadUsers(); const u = a.action === "add" ? null : (S.users || []).find(x => String(x.id) === String(a.id)); if (a.action !== "add" && !u) bad("No person with that id. Read the team first."); const lv = ROLES[a.level] ? ROLES[a.level].label : "", mail = str(a.email, 120), name = str(a.name, 80);
-    if (a.action === "add"){ if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) || !lv) bad("A new person needs a name, an email and an access level."); return card({title:"Add a person to the team", lines:[name, mail, lv + " access"], go:"Add this person", run:async () => { const r = await TC.api("POST", "users", {name, email:mail, role:a.level}); S.users = r.users; if (section === "team") renderMain(); codeSheet(name, r.email, r.code, true); return "Added. Hand over the one-time code."; }}); }
+    if (a.action === "add"){ if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) || !lv) bad("A new person needs a name, an email and an access level."); return card({title:"Add a person to the team", lines:[name, mail, lv + " access" + (a.level === "ship" ? ", " + shipOf(S.ship) : ", whole fleet")], go:"Add this person", run:async () => { const r = await TC.api("POST", "users", {name, email:mail, role:a.level, ...(a.level === "ship" ? {ships:[S.ship]} : {})}); S.users = r.users; if (section === "team") renderMain(); codeSheet(name, r.email, r.code, true); return "Added. Hand over the one-time code."; }}); }
     if (a.action === "level" && !lv) bad("Say which level."); const W = {level:[`Give ${u.name} ${lv.toLowerCase()} access`, {role:a.level}], remove:[`Remove the access of ${u.name}`, {active:false}], give_back:[`Give ${u.name} access again`, {active:true}], new_code:[`New sign in code for ${u.name}`, {reset:true}]}[a.action]; if (!W) bad("Unknown action.");
     return card({title:W[0], lines:[u.email, "Now: " + (u.active ? ROLES[u.role].label + " access" : "access removed"), ...(a.action === "new_code" ? ["The old password stops working."] : [])], go:"Confirm", run:async () => { const r = await TC.api("PATCH", "users/" + u.id, W[1]); S.users = r.users; if (section === "team") renderMain(); if (a.action === "new_code") codeSheet(u.name, u.email, r.code, false); return "Done."; }}); },
   take_cruise_off_list(a){ const c = cruiseOf(a.sid); if (!c) bad("There is no cruise with that sid."); if (a.sid === S.live) bad("Guests see this cruise right now. It cannot be taken off the list."); if (c.kind !== "published") bad("Only a published cruise can be taken off the list.");
@@ -1018,7 +1065,7 @@ async function cardGo(b){
 
 /* ---------- the live site: the server keeps the program, the shared draft, the team and the ratings ---------- */
 const LIVE = () => TC.store.api === true;
-const S = {cur:"", live:"", cruises:[], base:null, reports:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, sailings:null, example:false, ins:null, insExample:false, ai:false, pulse:null, loadedAt:0, cityBusy:"", cityFound:null, cityRev:0};
+const S = {ship:"", ships:[], fleet:false, cur:"", live:"", cruises:[], base:null, reports:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, activity:[], open:0, users:null, fb:null, links:null, cl:null, sailings:null, example:false, ins:null, insExample:false, ai:false, pulse:null, loadedAt:0, cityBusy:"", cityFound:null, cityRev:0};
 const who = () => (TC.store.user && TC.store.user.name) || "";
 const clock = ts => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : "";
 const dayClock = ts => { if (!ts) return ""; const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) + " at " + clock(ts); };
@@ -1048,21 +1095,23 @@ const startOfCruise = c => (c && c.a ? dayText(c.a, {weekday:"short", month:"sho
 /* When guests get to see a cruise that has not started, as the end of a sentence. */
 const seenFrom = c => (c && c.early === true ? "before it starts, as soon as no other cruise is running" : "from " + startOfCruise(c));
 /* Which cruise was open last time on this device. */
+const prefShip = () => { try { return sessionStorage.getItem("tc-ws-ship") || ""; } catch(e){ return ""; } };
 const pref = () => { try { return sessionStorage.getItem("tc-cruise") || ""; } catch(e){ return ""; } };
 const cruiseOf = sid => (S.cruises || []).find(c => c.sid === sid) || null;
-async function loadWorkspace(first, force, want){
-  const asked = want || S.cur || pref(), r = await TC.api("GET", "workspace?cruise=" + encodeURIComponent(asked)), prevVer = S.ver, prevOpen = S.open, moved = r.cruise !== S.cur;
+async function loadWorkspace(first, force, want, ship){
+  const asked = ship ? "" : want || S.cur || pref(), at = ship || S.ship || prefShip(), r = await TC.api("GET", "workspace?cruise=" + encodeURIComponent(asked) + (at ? "&ship=" + encodeURIComponent(at) : "")), prevVer = S.ver, prevOpen = S.open, moved = r.cruise !== S.cur;
   TC.store.user = r.user; TC.role = r.user.role;
   if (!first) TC.seen(r.build);          /* a newer version of the app is live: this tab refreshes itself at a quiet moment */
   try { if (r.word) localStorage.setItem("tc-word", r.word); else localStorage.removeItem("tc-word"); } catch(e){}      /* this device opens the guest app without a guest sign in */
-  Object.assign(S, {gate:!!r.gate, cur:r.cruise || "", live:r.live || "", near:r.near || r.live || "", opens:typeof r.opens === "string" ? r.opens : "", cruises:Array.isArray(r.cruises) ? r.cruises : [], base:r.program || null, ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, openFraud:r.openFraud || 0, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, now:typeof r.now === "string" ? r.now : "", loadedAt:Date.now()});
-  try { sessionStorage.setItem("tc-cruise", S.cur); } catch(e){}
+  if (S.ship !== (r.ship || "")){ GP.crew = null; GP.crewAt = 0; }
+  Object.assign(S, {ship:r.ship || "", ships:Array.isArray(r.ships) ? r.ships : [], gate:!!r.gate, cur:r.cruise || "", live:r.live || "", near:r.near || r.live || "", opens:typeof r.opens === "string" ? r.opens : "", cruises:Array.isArray(r.cruises) ? r.cruises : [], base:r.program || null, ver:r.ver, by:r.publishedBy, at:r.publishedAt, activity:r.activity, open:r.openFollowUps, openFraud:r.openFraud || 0, ai:!!r.ai, home:/^https:\/\/[a-z0-9.-]+\/$/i.test(r.home || "") ? r.home : "", pulse:typeof r.pulse === "string" ? r.pulse : S.pulse, now:typeof r.now === "string" ? r.now : "", loadedAt:Date.now()});
+  try { sessionStorage.setItem("tc-cruise", S.cur); sessionStorage.setItem("tc-ws-ship", S.ship); } catch(e){}
   /* The guest side of this device follows the same rule as every phone: if the open cruise is the one guests see, its newest version is handed over. */
-  if (r.program && r.ver > 0 && r.cruise === r.live) TC.offer(r.program, r.cruise, r.ver);
+  if (r.program && r.ver > 0 && r.cruise === r.live){ TC.onShip({id:S.ship, name:shipOf(S.ship)}); TC.heard({sid:r.cruise, ship:{id:S.ship, name:shipOf(S.ship)}, brand:(cruiseOf(r.cruise) || {}).brand || null}, r.cruise); TC.offer(r.program, r.cruise, r.ver); }
   const sd = r.draft || {}, theirs = sd.draft && Array.isArray(sd.draft.days) && sd.draft.days.length ? sd.draft : null;
   if (first || force || moved || sd.ver > S.draftVer){
     if (!first && !moved && theirs && sd.by && sd.by !== who()) toast(`${sd.by} changed the draft. You now see their version.`);
-    draft = theirs || clone(S.base || TC.program); S.draftVer = sd.ver || 0; S.draftBy = theirs ? sd.by || "" : ""; S.draftAt = theirs ? sd.at || null : null;
+    draft = theirs || clone(S.base || (none() ? {title:"", start:null, days:[blankDay()]} : TC.program)); S.draftVer = sd.ver || 0; S.draftBy = theirs ? sd.by || "" : ""; S.draftAt = theirs ? sd.at || null : null;
     if (moved){ dsel = Math.max(0, dayNow(draft)); history = []; S.fb = S.ins = S.reports = S.part = null; fbDay = "all"; S.example = S.insExample = false; }
   }
   if (!first && !moved && r.ver !== prevVer && r.publishedBy && r.publishedBy !== who()) toast(`${r.publishedBy} published a new version of this cruise.`);
@@ -1074,9 +1123,16 @@ async function openCruise(sid, where){
   if (saveT){ clearTimeout(saveT); saveT = null; await pushDraft(); }
   /* The open cruise changes only when the server has answered, so the numbers of one cruise never stand under the name of another. */
   try { await loadWorkspace(false, true, sid); } catch(e){ if (e.status === 401) return signedOut(); renderHead(); return toast("That cruise could not be opened. Check the connection."); }
-  if (where) section = where;
+  BR.edit = null; if (where) section = where;
   if (!me().sections.includes(section)) section = me().sections[0];
   renderHead(); renderMain(null, true);
+}
+/* Another ship is opened: its nearest cruise comes with it. What was typed a moment ago is saved first. */
+async function openShip(id){
+  if (id === S.ship) return; if (saveT){ clearTimeout(saveT); saveT = null; await pushDraft(); }
+  const was = S.cur;
+  try { S.cur = ""; await loadWorkspace(false, true, "", id); } catch(e){ S.cur = was; if (e.status === 401) return signedOut(); renderHead(); return toast("That ship could not be opened. Check the connection."); }
+  BR.edit = null; renderHead(); renderMain(null, true); if (section === "feedback" && !none()) loadFeedback();
 }
 /* ---------- The Event Order. The team chooses the Excel file of a cruise. It is opened here in the browser (site/eo.js):
    only the Itinerary and the Day tabs, never a tab with guests on it. Dates, ports, times, venues and titles are copied
@@ -1200,22 +1256,22 @@ async function timesGo(b){
 function newCruise(){
   const sid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   draft = {sid, title:"", name:"", start:null, from:SWAP, until:SWAP, guests:null, days:[blankDay()]};      /* the standard: cruises swap at noon on the day one ends and the next begins */
-  Object.assign(S, {cur:sid, base:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, fb:null, ins:null, reports:null});
-  S.cruises = [...S.cruises, {sid, name:"", title:"", start:null, from:SWAP, until:SWAP, guests:null, ports:[""], ver:0, kind:"draft", a:"", b:"9999", state:"coming", draft:true}];
+  Object.assign(S, {cur:sid, base:null, ver:0, by:"", at:null, draftVer:0, draftBy:"", draftAt:null, fb:null, ins:null, reports:null, links:null, cl:null});
+  S.cruises = [...S.cruises, {sid, ship:S.ship, brand:null, name:"", title:"", start:null, from:SWAP, until:SWAP, guests:null, ports:[""], ver:0, kind:"draft", a:"", b:"9999", state:"coming", draft:true}];
   try { sessionStorage.setItem("tc-cruise", sid); } catch(e){}
   dsel = 0; history = []; section = "settings"; changed(true, "#sfTitle", true); toast("New cruise. Give it a name and its dates, then build the program.");
 }
 let saving = false, saveAgain = false;
 async function pushDraft(){
   if (saving){ saveAgain = true; return; } saving = true;
-  try { const r = await TC.api("PUT", "draft", {sid:S.cur, draft: dirty() ? draft : null, ver:S.draftVer}); S.draftVer = r.ver; S.draftBy = dirty() ? who() : ""; S.draftAt = dirty() ? Date.now() : null; }
+  try { const r = await TC.api("PUT", "draft", {sid:S.cur, ship:S.ship, draft: dirty() ? draft : null, ver:S.draftVer}); S.draftVer = r.ver; S.draftBy = dirty() ? who() : ""; S.draftAt = dirty() ? Date.now() : null; }
   catch(e){ if (e.status === 409){ try { await loadWorkspace(false, true); renderMain(); } catch(x){} } else if (e.status === 401) return signedOut(); else toast("The draft could not be saved. Check the connection."); }
   saving = false; if (saveAgain){ saveAgain = false; pushDraft(); } else renderHead();
 }
 /* Closing the tab or switching away within a second of the last keystroke: the change is sent right then, in a way the browser finishes even while the page goes away. */
 function flushDraft(){
   if (!saveT || !LIVE() || saving || !draft || !document.body.classList.contains("crewmode")) return;
-  clearTimeout(saveT); saveT = null; const body = JSON.stringify({sid:S.cur, draft: dirty() ? draft : null, ver:S.draftVer});
+  clearTimeout(saveT); saveT = null; const body = JSON.stringify({sid:S.cur, ship:S.ship, draft: dirty() ? draft : null, ver:S.draftVer});
   if (body.length > 60000){ pushDraft(); return; }      /* too large for that way of sending: the normal save runs instead */
   saving = true;
   fetch("/api/draft", {method:"PUT", credentials:"same-origin", keepalive:true, headers:{"content-type":"application/json", "x-tc":"1"}, body})
@@ -1330,17 +1386,17 @@ async function publishGo(b){
 function alerts(){
   const out = [], ed = me().edit;
   if (ed && dirty()) out.push({t:"There are changes guests cannot see yet.", sub:(S.draftBy ? `Last change by ${S.draftBy}, ${dayClock(S.draftAt)}. ` : "") + "Publish when the draft is right.", c:"publish", go:"Review and publish"});
-  if (ed) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
+  if (ed && !none()) for (const w of checks(draft)) out.push({t:w.t, c:"goto", d:w.d, s:w.s, go:"Show me"});
   const open = LIVE() ? S.open : 0; if (open) out.push({t:`${open} low ${open === 1 ? "rating needs" : "ratings need"} follow up.`, sub:"A guest gave 1 or 2 stars, or a low answer to the mid-cruise question, and nobody has marked it as handled.", c:S.cur === (S.live || S.near) ? "nav" : "golive", s:"feedback", go:"Open " + FB()});
   if (LIVE() && S.openFraud && TC.role !== "ship" && me().sections.includes("fraud")) out.push({t:`${S.openFraud} ${S.openFraud === 1 ? "rating needs" : "ratings need"} a fraud check.`, sub:"It came from a crew phone, or from a phone that sent too many surveys. It counts in the numbers until you decide.", c:"nav", s:"fraud", go:"Open FraudProt"});
   return out;
 }
-const ACT = {crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {survey_link:"changed a survey link", brand:"changed the client brand", cruise_ship:"moved a cruise to another ship", ship:"changed the ships", crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
     ${a.length ? `<ul class="cw-alerts">${a.map(x => `<li><div><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</div><button class="cw-link" data-c="${x.c}" ${x.s ? `data-s="${x.s}"` : ""} ${x.d !== undefined ? `data-d="${x.d}"` : ""} data-close="1">${x.go}</button></li>`).join("")}</ul>` : ""}
-    ${LIVE() ? `<div><span class="caps">Latest activity</span>${log.length ? `<ul class="cw-log">${log.map(l => `<li><span><b>${esc(l.actor || "Someone")}</b> ${ACT[l.kind] || esc(l.kind)}${l.detail ? `<small>${esc(l.detail)}</small>` : ""}</span><time>${esc(dayClock(l.at))}</time></li>`).join("")}</ul>` : `<p class="cw-hint">Nothing yet. Publishes and team changes show up here.</p>`}</div>` : ""}
+    ${LIVE() ? `<div><span class="caps">Latest activity</span>${log.length ? `<ul class="cw-log">${log.map(l => `<li><span><b>${esc(l.actor || "Someone")}</b> ${ACT[l.kind] || esc(l.kind)}${S.ships.length > 1 && l.ship ? `, ${esc(shipOf(l.ship))}` : ""}${l.detail ? `<small>${esc(l.detail)}</small>` : ""}</span><time>${esc(dayClock(l.at))}</time></li>`).join("")}</ul>` : `<p class="cw-hint">Nothing yet. Publishes and team changes show up here.</p>`}</div>` : ""}
     <button class="btn out" data-act="close">Close</button>`);
 }
 function acctSheet(){
@@ -1353,29 +1409,48 @@ function acctSheet(){
 
 /* ---------- the team: who can sign in, and at which level ---------- */
 function codeSheet(name, email, code, fresh){
-  const text = `Transcend Connect team sign in\nPage: ${appUrl()}#crew\nEmail: ${email}\nCode: ${code}\nThe code works once. You then choose your own password.`;
+  const text = `Transcend team sign in\nPage: ${appUrl()}#crew\nEmail: ${email}\nCode: ${code}\nThe code works once. You then choose your own password.`;
   TC.sheet("Team", `<div><h2 id="dlgTitle">Code for <em>${esc(name)}</em></h2><p class="lede">${fresh ? "The login is ready." : "The old password no longer works."} Give ${esc(name)} this code. It works for one sign in, then ${esc(name)} chooses a password.</p></div>
     <p class="cw-code" aria-label="Sign in code">${esc(code)}</p>
     <dl class="kv"><div><dt class="caps">Email</dt><dd>${esc(email)}</dd></div><div><dt class="caps">Sign in page</dt><dd>${esc(appUrl().replace(/^https?:\/\//, ""))}#crew</dd></div></dl>
     <button class="btn" data-c="copy" data-v="${esc(text)}" data-ok="Copied. Paste it into a message.">Copy the sign in details</button><p class="hint c">This code is shown only now. If it gets lost, make a new one with New code.</p>`);
 }
+/* Each ship has a crew of its own. The ship team works on one ship and sees nothing of the others, the office has the whole fleet. */
+const crewOf = u => (u.role === "ship" ? (u.ships || [])[0] || "connect" : "");
+/* Moving someone to another ship changes what they can see, so it is asked first. */
+function uShipSheet(el){
+  const id = el.closest("tr").dataset.id, u = (S.users || []).find(x => x.id === id), to = el.value; if (!u) return; el.value = crewOf(u); if (to === crewOf(u)) return;
+  TC.sheet("Ship", `<div><h2 id="dlgTitle">Move ${esc(u.name)} to <em>${esc(shipOf(to))}?</em></h2><p class="lede">From then on ${esc(u.name)} sees only ${esc(shipOf(to))}, and nothing of ${esc(shipOf(crewOf(u)))} any more.</p></div>
+    <p class="err" id="err" role="alert"></p><button class="btn" data-c="ushipgo" data-id="${esc(id)}" data-v="${esc(to)}">Yes, move to ${esc(shipOf(to))}</button><button class="btn out" data-act="close">No, keep on ${esc(shipOf(crewOf(u)))}</button>`);
+}
+async function uShipGo(b){
+  if (b.disabled) return; b.disabled = true; const u = (S.users || []).find(x => x.id === b.dataset.id);
+  try { S.users = (await TC.api("PATCH", "users/" + b.dataset.id, {ships:[b.dataset.v]})).users; TC.closeSheet(); renderMain(); toast(`${u ? u.name : "This person"} works on ${shipOf(b.dataset.v)} now.`); }
+  catch(e){ if (e.status === 401){ TC.closeSheet(); return signedOut(); } b.disabled = false; TC.fail(e.message); }
+}
 function peopleHTML(){
   if (!S.users){ loadUsers(); return `<p class="cw-hint">Loading the team</p>`; }
   const mine = TC.store.user && TC.store.user.id, iAmAdmin = TC.role === "admin", opt = r => Object.entries(ROLES).filter(([k]) => k !== "admin" || iAmAdmin || r === "admin").map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v.label}</option>`).join("");
-  return `<table class="mx people"><thead><tr><th>Person</th><th>Access level</th><th>Status</th><th><span class="vh">Actions</span></th></tr></thead><tbody>${S.users.map(u => `<tr data-id="${esc(u.id)}" class="${u.active ? "" : "off"}">
+  const many = S.ships.length > 1, head = (t, sub) => `<tr class="grp"><th colspan="5">${t}<small>${sub}</small></th></tr>`, line = u => `<tr data-id="${esc(u.id)}" class="${u.active ? "" : "off"}">
       <th>${esc(u.name)}${u.id === mine ? " (you)" : ""}<small>${esc(u.email)}</small></th>
       <td><select class="in" data-u="role" aria-label="Access level for ${esc(u.name)}" ${u.id === mine || !u.active || (u.role === "admin" && !iAmAdmin) ? "disabled" : ""}>${opt(u.role)}</select></td>
+      <td data-l="Ship">${u.role !== "ship" ? "Whole fleet" : many ? `<select class="in" data-u="ship" aria-label="Ship of ${esc(u.name)}" ${u.active ? "" : "disabled"}>${S.ships.map(x => `<option value="${esc(x.id)}" ${x.id === crewOf(u) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : esc(shipOf(crewOf(u)))}</td>
       <td>${!u.active ? "Access removed" : u.mustChange ? "Has a code, not signed in yet" : u.lastLogin ? "Last sign in " + esc(dayClock(u.lastLogin)) : "Active"}</td>
-      <td class="r">${u.id === mine || (u.role === "admin" && !iAmAdmin) ? "" : u.active ? `<button class="cw-link" data-c="ureset">New code</button><button class="cw-link red" data-c="uoff">Remove access</button>` : `<button class="cw-link" data-c="uon">Give access back</button>`}</td></tr>`).join("")}</tbody></table>
+      <td class="r">${u.id === mine || (u.role === "admin" && !iAmAdmin) ? "" : u.active ? `<button class="cw-link" data-c="ureset">New code</button><button class="cw-link red" data-c="uoff">Remove access</button>` : `<button class="cw-link" data-c="uon">Give access back</button>`}</td></tr>`;
+  const office = S.users.filter(u => u.role !== "ship");
+  return `<table class="mx people"><thead><tr><th>Person</th><th>Access level</th><th>Ship</th><th>Status</th><th><span class="vh">Actions</span></th></tr></thead><tbody>
+    ${S.ships.map(x => { const l = S.users.filter(u => u.role === "ship" && crewOf(u) === x.id); return head(esc(x.name), "Sees only this ship") + (l.map(line).join("") || `<tr class="none"><td colspan="5">No one yet.</td></tr>`); }).join("")}
+    ${head("Office", "Sees the whole fleet")}${office.map(line).join("")}</tbody></table>
     <h2 class="h2">Add a <em>person</em></h2><p class="body">You get a one-time code to hand over. The person signs in with it and then chooses a password.</p>
-    <div class="pg-form add"><div class="field"><label class="caps" for="uName">Name</label><input id="uName" autocomplete="off"></div><div class="field"><label class="caps" for="uEmail">Email</label><input id="uEmail" type="email" autocomplete="off"></div>
-      <div class="field"><label class="caps" for="uRole">Access level</label><select id="uRole">${opt("ship")}</select></div></div>
+    <div class="pg-form add${S.ships.length > 1 ? " four" : ""}"><div class="field"><label class="caps" for="uName">Name</label><input id="uName" autocomplete="off"></div><div class="field"><label class="caps" for="uEmail">Email</label><input id="uEmail" type="email" autocomplete="off"></div>
+      <div class="field"><label class="caps" for="uRole">Access level</label><select id="uRole">${opt("ship")}</select></div>
+      ${S.ships.length > 1 ? `<div class="field"><label class="caps" for="uShip">Ship</label><select id="uShip">${S.ships.map(x => `<option value="${esc(x.id)}" ${x.id === S.ship ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>` : ""}</div>
     <div class="acts"><button class="cw-btn" data-c="uadd">Add this person</button></div>`;
 }
 async function userAction(b, c){
   const tr = b.closest("tr"), id = tr && tr.dataset.id, u = id && S.users.find(x => x.id === id);
   try {
-    if (c === "uadd"){ const name = $("#uName").value.trim(), email = $("#uEmail").value.trim(); if (!name || !email){ toast("Type the name and the email first."); return; } if (!sure(b, "Click again to add " + name.split(" ")[0])) return; const r = await TC.api("POST", "users", {name, email, role:$("#uRole").value}); S.users = r.users; renderMain(); for (const f of ["#uName", "#uEmail"]){ const el = $(f); if (el) el.value = ""; } codeSheet(name, r.email, r.code, true); }
+    if (c === "uadd"){ const name = $("#uName").value.trim(), email = $("#uEmail").value.trim(); if (!name || !email){ toast("Type the name and the email first."); return; } const us = $("#uShip"), ships = $("#uRole").value === "ship" && us ? [us.value] : undefined; if (!sure(b, "Click again to add " + name.split(" ")[0])) return; const r = await TC.api("POST", "users", {name, email, role:$("#uRole").value, ...(ships ? {ships} : {})}); S.users = r.users; renderMain(); for (const f of ["#uName", "#uEmail"]){ const el = $(f); if (el) el.value = ""; } codeSheet(name, r.email, r.code, true); }
     else if (c === "ureset"){ if (!sure(b, "Click again for a new code")) return; const r = await TC.api("PATCH", "users/" + id, {reset:true}); S.users = r.users; renderMain(); codeSheet(u.name, u.email, r.code, false); }
     else if (c === "uoff"){ if (!sure(b, "Click again to remove")) return; S.users = (await TC.api("PATCH", "users/" + id, {active:false})).users; renderMain(); toast(`${u.name} can no longer sign in.`); }
     else if (c === "uon"){ if (!sure(b, "Click again to give access back")) return; S.users = (await TC.api("PATCH", "users/" + id, {active:true})).users; renderMain(); toast(`${u.name} can sign in again.`); }
@@ -1392,18 +1467,191 @@ function sure(b, label, el){
   armed = {b, el, label, was, t:setTimeout(disarm, 5000)};
   return false;
 }
+/* ---------- the brand of the client: one cruise wears the logo and the colors of whoever chartered it. Only the admin changes it.
+   The logo is made ready here, on this computer: the background comes off, the empty edge is cut, and the colors are measured
+   (site/brand.js). The AI may suggest more. Whatever is chosen, every color is made readable before anyone sees it.
+   Nothing changes for guests until the button at the end, and that one asks twice. ---------- */
+const BR = {edit:null, busy:""};
+const LOOKJS = () => (window.TC_LOOK ? Promise.resolve() : lib("brand.js"));
+const isAdmin = () => TC.role === "admin";
+const brandOf = () => { const c = cruiseOf(S.cur); return (c && c.brand) || null; };
+const HEADN = {accent:"Light color", white:"White", main:"Dark color"};
+/* A small picture of what guests get: the sign in page and a day, with the first real day of this cruise. */
+function phonesHTML(b){
+  const hb = !b ? "" : b.head === "main" ? b.main : b.head === "white" ? "#FFFFFF" : b.accent, src = b.url || (b.logo ? "/brand/" + b.logo + ".png" : ""), n = Math.max(0, [x => x.port && x.aboard, x => x.port].map(t => draft.days.findIndex(t)).find(i => i >= 0) ?? 0), d = draft.days[n] || {}, on = draft.start ? new Date(Date.parse(draft.start + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10) : "", ev = (d.events || []).filter(e => e.title && e.t).slice(0, 3);
+  const long = src && b.w / b.h >= 2.2, st = `--navy:${b.main};--butter:${b.accent};--em:${b.em};--hb:${hb};--hi:${b.head === "main" ? "#FFFFFF" : b.main}`;
+  const bar = `<div class="bp-bar">${src ? `<img src="${esc(src)}" alt="">` : `<img src="img/logo.png" alt=""${b.head === "main" ? ` style="filter:brightness(0) invert(1)"` : ""}>`}</div>`;
+  return `<div class="bp" style="${st}" aria-label="How it looks on a phone">
+    <figure><div class="bp-s">${bar}<div class="bp-h">${b.name && !long ? `<small>${esc(b.name)}</small>` : ""}<b>Welcome <em>on board</em></b><p>${esc(b.hello || "Your daily program, itinerary and journey details, all in one place. Simply enter your stateroom number and name.")}</p></div><div class="bp-f"><span>Stateroom number</span><i></i><span>Your name</span><i></i><u>Continue</u></div></div><figcaption>Sign in</figcaption></figure>
+    <figure><div class="bp-s">${bar}<div class="bp-t"><small>${esc(on ? dayText(on, {weekday:"long", month:"long", day:"numeric"}) : "Day " + (n + 1))}</small><b>${esc(d.port || "Your day")} <em>today</em></b></div><div class="bp-b"><small>${d.aboard ? "All aboard" : "Today"}</small><b>${esc(d.aboard ? fmt(d.aboard) : "On board")}</b></div>
+      <ul>${(ev.length ? ev : [{t:"09:00", title:"Breakfast"}, {t:"18:30", title:"Dinner"}]).map(e => `<li><span>${esc(fmt(e.t))}</span><b>${esc(e.title)}</b></li>`).join("")}</ul></div><figcaption>A day</figcaption></figure></div>`;
+}
+function brandHTML(){
+  const c = cruiseOf(S.cur), b = brandOf(), e = BR.edit, head = `<h2 class="h2" id="brTop">Client <em>brand</em></h2>`;
+  if (!isAdmin()) return `${head}<p class="body">${b ? `Guests of this cruise see the brand of ${esc(b.name || "the client")}. ` : "This cruise has the Transcend look. "}Only the admin can change it.</p>${b ? phonesHTML(b) : ""}`;
+  if (!e) return `${head}<p class="body">${b ? `Guests of this cruise see the brand of ${esc(b.name || "the client")}${b.quiet ? ", after they have signed in" : ""}. The workspace and every other cruise keep the Transcend look.` : "Guests see this cruise in the Transcend look. Add the logo of the client, and the colors of the app are made from it. Only this cruise changes."}</p>
+    ${b ? phonesHTML(b) : ""}<div class="acts"><button class="cw-btn${b ? " out" : ""}" data-c="bropen">${b ? "Change the brand" : "Add a client brand"}</button>${b ? `<button class="cw-btn out" data-c="broff">Back to the Transcend look</button>` : ""}</div>`;
+  const opt = (k, v, t) => `<button type="button" class="gp-chip" data-c="brset" data-k="${k}" data-v="${v}" aria-pressed="${String(e[k] || "") === String(v)}">${t}</button>`;
+  return `${head}<p class="body">Start with the logo. The colors come from it. Change anything you like, and look at the two phones: this is what guests get.</p>
+    <div class="br"><div class="br-l">
+      <div class="field"><span class="caps">Logo</span><div class="br-logo" style="background:${e.head === "main" ? e.main : e.head === "white" ? "#FFFFFF" : e.accent}">${e.url ? `<img src="${esc(e.url)}" alt="The logo of the client">` : `<span style="color:${e.head === "main" ? "#FFFFFF" : e.main}">No logo yet</span>`}</div>
+        <div class="acts"><button class="cw-btn${e.url ? " out" : ""}" data-c="brpick" ${BR.busy ? "disabled" : ""}>${BR.busy === "logo" ? "Reading the logo" : e.url ? "Choose another logo" : "Choose the logo"}</button>${e.url ? `<button class="cw-link" data-c="brnologo">Remove the logo</button>` : ""}<input type="file" id="brFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></div>
+        ${e.boxed ? `<div class="gp-chips">${opt("bg", "", "Without its background")}${opt("bg", "keep", "With its background")}</div>` : ""}<small>PNG, SVG, JPG or WebP. The sharpest one you have.</small>${e.err ? `<p class="err" role="alert">${esc(e.err)}</p>` : ""}</div>
+      ${e.pals.length ? `<div class="field"><span class="caps">Colors from the logo</span><div class="br-pals">${e.pals.map((p, i) => `<button type="button" data-c="brpal" data-i="${i}" aria-pressed="${p.main === e.main && p.accent === e.accent}"><i style="background:linear-gradient(90deg,${p.main} 50%,${p.accent} 50%)"></i><span>${esc(p.name)}${p.ai ? `<small>AI</small>` : ""}</span></button>`).join("")}</div>${BR.busy === "ai" ? `<small role="status">The AI is looking at the logo for more.</small>` : ""}</div>` : ""}
+      <div class="br-two"><div class="field"><label class="caps" for="brMain">Dark color</label><input type="color" id="brMain" data-br="main" value="${esc(e.main.toLowerCase())}"><small>Titles, text and buttons. ${esc(e.main)}</small></div>
+      <div class="field"><label class="caps" for="brAccent">Light color</label><input type="color" id="brAccent" data-br="accent" value="${esc(e.accent.toLowerCase())}"><small>The header and highlights. ${esc(e.accent)}</small></div></div>${e.fixed ? `<p class="cw-hint" role="status">${esc(e.fixed)}</p>` : ""}
+      <div class="field"><span class="caps">The logo stands on</span><div class="gp-chips">${["accent", "white", "main"].map(h => opt("head", h, HEADN[h])).join("")}</div>${e.url && e.cols.length && window.TC_LOOK && window.TC_LOOK.seen(e.cols, window.TC_LOOK.headBg(e, e.head)) < .5 ? `<small class="warn">Parts of the logo are hard to see on this color.</small>` : ""}</div>
+      <div class="field"><label class="caps" for="brName">Client name</label><input id="brName" data-br="name" maxlength="60" value="${esc(e.name || "")}"><small>Under the app icon on the phone, and above the welcome when the logo is only a symbol.</small></div>
+      <div class="field"><label class="caps" for="brHello">Welcome line</label><textarea id="brHello" data-br="hello" maxlength="160" rows="2">${esc(e.hello || "")}</textarea><small>On the sign in page. Empty means our standard line.</small></div>
+      <div class="field"><span class="caps">Who sees the brand</span><div class="gp-chips">${opt("quiet", "", "Everyone with the link")}${opt("quiet", "1", "Only signed in guests")}</div><small>The second one keeps the name of the client private until a guest has signed in.</small></div>
+    </div><div class="br-r" id="brPhones">${phonesHTML(e)}</div></div>
+    <div class="acts"><button class="cw-btn" data-c="brsave" ${BR.busy && BR.busy !== "ai" ? "disabled" : ""}>${BR.busy === "save" ? "Saving" : "Show this brand to guests"}</button><button class="cw-btn out" data-c="brcancel">Cancel</button></div>
+    <p class="cw-hint">${S.cur === S.live ? "Guests see this cruise now. Their phones change within a minute." : "Guests see it as soon as this cruise opens for them."}</p>`;
+}
+const brDraw = () => { if (section === "settings") renderMain(); };
+/* ---- the picture ---- */
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("This file is not a picture the app can read. Choose a PNG, SVG, JPG or WebP.")); i.src = src; });
+async function openPicture(f){
+  let blob = f; const svg = /svg/.test(f.type) || /\.svg$/i.test(f.name || "");
+  if (svg){      /* an SVG without a size of its own is drawn tiny or not at all: it gets the size of its drawing */
+    const doc = new DOMParser().parseFromString(await f.text(), "image/svg+xml"), r = doc.documentElement; if (!r || r.nodeName.toLowerCase() !== "svg") throw new Error("This SVG could not be read. Save the logo as a PNG and try again.");
+    const v = (r.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number), w = v.length === 4 && v[2] > 0 ? v[2] : parseFloat(r.getAttribute("width")) || 300, h = v.length === 4 && v[3] > 0 ? v[3] : parseFloat(r.getAttribute("height")) || 150, k = 1200 / Math.max(w, h);
+    if (v.length !== 4) r.setAttribute("viewBox", `0 0 ${w} ${h}`); r.setAttribute("width", w * k); r.setAttribute("height", h * k); blob = new Blob([new XMLSerializer().serializeToString(doc)], {type:"image/svg+xml"});
+  }
+  const u = URL.createObjectURL(blob); try { const i = await picture(u), w = i.naturalWidth, h = i.naturalHeight; if (!w || !h) throw new Error("This picture has no size. Save the logo as a PNG and try again."); const k = Math.min(1, 1200 / Math.max(w, h)), c = canvas(w * k, h * k), x = c.getContext("2d", {willReadFrequently:true}); x.imageSmoothingQuality = "high"; x.drawImage(i, 0, 0, c.width, c.height); return c; } finally { URL.revokeObjectURL(u); }
+}
+/* The plain color a logo was saved on, or null: all around the edge it is one color, and nothing is see-through. */
+function plainEdge(c){
+  const w = c.width, h = c.height, p = c.getContext("2d").getImageData(0, 0, w, h).data, at = (x, y) => { const i = (y * w + x) * 4; return [p[i], p[i+1], p[i+2], p[i+3]]; }, l = [];
+  for (let i = 0; i < 60; i++){ const x = Math.round((w - 1) * i / 59), y = Math.round((h - 1) * i / 59); l.push(at(x, 0), at(x, h - 1), at(0, y), at(w - 1, y)); }
+  if (l.some(v => v[3] < 250)) return null; const m = [0, 1, 2].map(k => l.map(v => v[k]).sort((a, b) => a - b)[l.length >> 1]);
+  return l.filter(v => Math.hypot(v[0] - m[0], v[1] - m[1], v[2] - m[2]) < 22).length > l.length * .94 ? m : null;
+}
+/* Takes that color away. From the edge inwards first. If what is left is a drawing or letters, the holes in the letters go too;
+   if it is a full block (white words on a blue field), the inside stays. The edges are mixed again, so there is no pale line around the logo. */
+function cutOut(src, bg){
+  const w = src.width, h = src.height, c = canvas(w, h), x = c.getContext("2d"), im = src.getContext("2d").getImageData(0, 0, w, h), p = im.data, n = w * h, far = new Float32Array(n), out = new Uint8Array(n), q = new Int32Array(n); let a = 0, b = 0;
+  for (let i = 0; i < n; i++) far[i] = Math.hypot(p[i*4] - bg[0], p[i*4+1] - bg[1], p[i*4+2] - bg[2]);
+  const put = i => { if (!out[i] && far[i] < 24){ out[i] = 1; q[b++] = i; } };
+  for (let i = 0; i < w; i++){ put(i); put((h - 1) * w + i); } for (let i = 0; i < h; i++){ put(i * w); put(i * w + w - 1); }
+  while (a < b){ const i = q[a++], X = i % w; if (X) put(i - 1); if (X < w - 1) put(i + 1); if (i >= w) put(i - w); if (i < n - w) put(i + w); }
+  let x0 = w, x1 = 0, y0 = h, y1 = 0, k = 0; for (let i = 0; i < n; i++) if (!out[i]){ const X = i % w, Y = (i - X) / w; k++; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; }
+  if (k && k / ((x1 - x0 + 1) * (y1 - y0 + 1)) < .74) for (let i = 0; i < n; i++) if (far[i] < 24) out[i] = 1;
+  for (let i = 0; i < n; i++){ if (out[i]){ p[i*4+3] = 0; continue; } const X = i % w, Y = (i - X) / w; let edge = false, top = far[i];
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++){ const u = X + dx, v = Y + dy; if (u < 0 || v < 0 || u >= w || v >= h) continue; const j = v * w + u; if (out[j]) edge = true; if (far[j] > top) top = far[j]; }
+    if (edge && far[i] < top){ const al = Math.max(.02, far[i] / top); for (let m = 0; m < 3; m++) p[i*4+m] = Math.max(0, Math.min(255, (p[i*4+m] - (1 - al) * bg[m]) / al)); p[i*4+3] = Math.round(255 * al); } }
+  x.putImageData(im, 0, 0); return c;
+}
+/* Cut to what can be seen, not larger than a phone needs, and measured: how full the picture is, and which colors it has. */
+function finish(src){
+  const w = src.width, h = src.height, p = src.getContext("2d").getImageData(0, 0, w, h).data; let x0 = w, x1 = -1, y0 = h, y1 = -1, k = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (p[(y * w + x) * 4 + 3] > 12){ k++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) throw new Error("This picture is empty. Choose another file."); const W = x1 - x0 + 1, H = y1 - y0 + 1; let z = Math.min(1, 900 / W, 500 / H), c, url;
+  for (;;){ c = canvas(W * z, H * z); const x = c.getContext("2d", {willReadFrequently:true}); x.imageSmoothingQuality = "high"; x.drawImage(src, x0, y0, W, H, 0, 0, c.width, c.height); url = c.toDataURL("image/png"); if (url.length < 1000000 || z < .15) break; z *= .8; }
+  const s = canvas(Math.min(160, c.width), Math.min(160, c.width) * c.height / c.width), sx = s.getContext("2d", {willReadFrequently:true}); sx.drawImage(c, 0, 0, s.width, s.height);
+  return {url, w:Math.max(8, c.width), h:Math.max(8, c.height), solid:k / (W * H) > .74, cols:window.TC_LOOK.extract(sx.getImageData(0, 0, s.width, s.height).data)};
+}
+const b64 = u => String(u).split(",")[1] || "";
+async function brandLogo(f, again){
+  const e = BR.edit; if (!e || BR.busy === "logo") return; BR.busy = "logo"; e.err = ""; brDraw();
+  try {
+    await LOOKJS(); if (f && f.size > 12e6) throw new Error("This file is larger than 12 MB. Choose a smaller one.");
+    if (!again){ BR.raw = await openPicture(f); BR.edge = plainEdge(BR.raw); e.bg = ""; }
+    const r = finish(BR.edge && e.bg !== "keep" ? cutOut(BR.raw, BR.edge) : BR.raw); if (BR.edit !== e) return;
+    Object.assign(e, {url:r.url, w:r.w, h:r.h, solid:r.solid, cols:r.cols, boxed:!!BR.edge, logo:"", dirty:true, fixed:""});
+    /* A logo that came on a field of color (white words on red): that color is the brand, also when the field is taken away. */
+    const L = window.TC_LOOK, bg = BR.edge && L.lch("#" + BR.edge.map(v => Math.round(v).toString(16).padStart(2, "0")).join(""));
+    if (!again){ e.pals = L.palettes(bg && bg.C > .045 ? finish(BR.raw).cols : r.cols); if (e.pals[0]) wear(e, e.pals[0]); } e.head = window.TC_LOOK.head(e.cols, e);
+    BR.busy = ""; brDraw(); if (!again && S.ai) brandAi(e);
+  } catch(x){ BR.busy = ""; e.err = (x && x.message) || "The logo could not be read."; brDraw(); }
+}
+/* The AI gets a small copy of the logo on a background it can be seen on. It only adds suggestions, it never changes what was chosen. */
+async function brandAi(e){
+  BR.busy = "ai"; brDraw(); let add = [];
+  try { const i = await picture(e.url), L = window.TC_LOOK, bg = L.seen(e.cols, "#FFFFFF") >= .6 ? "#FFFFFF" : "#3A3F47", k = Math.min(1, 480 / Math.max(e.w, e.h)), c = canvas(e.w * k + 40, e.h * k + 40), x = c.getContext("2d"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 20, 20, e.w * k, e.h * k);
+    add = (await TC.api("POST", "brand/colors", {data:b64(c.toDataURL("image/png")), colors:e.cols.map(z => z.hex)})).palettes || []; } catch(x){ if (x && x.status === 401) return signedOut(); }
+  if (BR.busy === "ai") BR.busy = ""; if (BR.edit !== e) return; e.pals = [...e.pals, ...add.filter(p => !e.pals.some(o => o.main === p.main && o.accent === p.accent)).map(p => ({...p, ai:true}))].slice(0, 7); brDraw();
+}
+const wear = (e, p) => { Object.assign(e, {main:p.main, accent:p.accent, em:p.em, fixed:"", dirty:true}); };
+async function brandOpen(){
+  try { await LOOKJS(); } catch(x){ return toast("The colors could not be loaded. Check the connection."); }
+  const b = brandOf(), e = BR.edit = {main:"#081A3D", accent:"#F8E092", em:"#75613F", head:"accent", pals:[], cols:[], ...clone(b || {}), quiet:b && b.quiet ? "1" : "", url:b && b.logo ? "/brand/" + b.logo + ".png" : ""}; BR.raw = null; BR.edge = null;
+  if (!b && e.main === "#081A3D") e.em = window.TC_LOOK.safe(e).em; brDraw(); const t = $("#brTop"); if (t) t.scrollIntoView({block:"start"});
+  if (e.url) try { const i = await picture(e.url), c = canvas(160, 160 * e.h / e.w), x = c.getContext("2d", {willReadFrequently:true}); x.drawImage(i, 0, 0, c.width, c.height); if (BR.edit !== e) return; e.cols = window.TC_LOOK.extract(x.getImageData(0, 0, c.width, c.height).data); e.pals = [{name:"Now", main:e.main, accent:e.accent, em:e.em}, ...window.TC_LOOK.palettes(e.cols).filter(p => p.main !== e.main || p.accent !== e.accent)]; brDraw(); } catch(x){}
+}
+/* The icon for the home screen: the logo in the middle of a square in the color of the header. */
+async function iconOf(e){ const i = await picture(e.url), c = canvas(512, 512), x = c.getContext("2d"), k = Math.min(384 / e.w, 384 / e.h); x.fillStyle = window.TC_LOOK.headBg(e, e.head); x.fillRect(0, 0, 512, 512); x.imageSmoothingQuality = "high"; x.drawImage(i, 256 - e.w * k / 2, 256 - e.h * k / 2, e.w * k, e.h * k); return c.toDataURL("image/png"); }
+async function putBrand(b){
+  if (saveT || (S.draftVer === 0 && (cruiseOf(S.cur) || {}).kind === "draft")){ clearTimeout(saveT); saveT = null; await pushDraft(); }
+  await TC.api("PUT", "cruises/" + encodeURIComponent(S.cur) + "/brand", {brand:b}); BR.edit = null; BR.raw = null; await loadWorkspace(false, true); renderAll();
+}
+async function brandSave(b){
+  const e = BR.edit; if (!e || (BR.busy && BR.busy !== "ai")) return; if (!e.url && !str(e.name, 60) && !e.dirty){ toast("Choose the logo or the colors first."); return; } if (!sure(b, "Click again to confirm")) return;
+  const sid = S.cur; BR.busy = "save"; e.err = ""; brDraw();
+  try {
+    let logo = e.logo || "", icon = e.icon || ""; if (e.url && !logo) logo = (await TC.api("POST", "brand/file", {data:b64(e.url)})).id; if (e.url) icon = (await TC.api("POST", "brand/file", {data:b64(await iconOf(e))})).id;
+    if (S.cur !== sid) throw new Error("Another cruise was opened. Nothing was changed.");
+    await putBrand({main:e.main, accent:e.accent, head:e.head, ...(e.url ? {logo, icon, w:e.w, h:e.h, solid:e.solid === true} : {}), name:str(e.name, 60), hello:str(e.hello, 160), quiet:e.quiet === "1"}); BR.busy = ""; brDraw(); toast(S.cur === S.live ? "Saved. Guest phones follow within a minute." : "Saved. Guests see it when this cruise opens for them.");
+  } catch(x){ BR.busy = ""; if (x && x.status === 401) return signedOut(); e.err = (x && x.message) || "The brand could not be saved. Check the connection."; brDraw(); toast(e.err); }
+}
+async function brandClick(b, c){
+  const e = BR.edit;
+  if (c === "bropen") return brandOpen();
+  if (c === "broff"){ if (!sure(b, "Click again to confirm")) return; b.disabled = true; try { await putBrand(null); toast("This cruise has the Transcend look again."); } catch(x){ if (x.status === 401) return signedOut(); b.disabled = false; toast(x.message || "This could not be changed. Check the connection."); } return; }
+  if (!e) return;
+  if (c === "brpick") $("#brFile").click();
+  else if (c === "brnologo"){ Object.assign(e, {url:"", logo:"", icon:"", cols:[], pals:[], boxed:false, solid:false, dirty:true}); brDraw(); }
+  else if (c === "brpal"){ const p = e.pals[+b.dataset.i]; if (p){ wear(e, p); if (e.cols.length) e.head = window.TC_LOOK.head(e.cols, e); brDraw(); } }
+  else if (c === "brset"){ e[b.dataset.k] = b.dataset.v; e.dirty = true; if (b.dataset.k === "bg" && BR.raw) brandLogo(null, true); else brDraw(); }
+  else if (c === "brsave") brandSave(b);
+  else if (c === "brcancel"){ BR.edit = null; BR.raw = null; brDraw(); }
+}
+/* A color or a word is typed: the two phones follow at once. A color that cannot be read is made readable, and the page says so. */
+function brandType(el){
+  const e = BR.edit, k = el.dataset.br; if (!e) return; e.dirty = true;
+  if (k === "main" || k === "accent"){ const want = el.value.toUpperCase(), s = window.TC_LOOK.safe({main:e.main, accent:e.accent, [k]:want}); Object.assign(e, s); e.fixed = s[k] !== want ? `Made ${k === "main" ? "darker" : "lighter"} so guests can read the text: ${s[k]}.` : ""; }
+  else e[k] = el.value;
+  const p = $("#brPhones"); if (p) p.innerHTML = phonesHTML(e);
+}
+
+/* ---------- the ships, and moving a cruise from one ship to another ---------- */
+function shipsHTML(){
+  if (!isAdmin()) return "";
+  return `<h2 class="h2">Our <em>ships</em></h2><p class="body">Every ship has its own cruises, its own team, its own guest link and QR code. A ship with no cruise is not visible to guests.</p>
+    <table class="mx ships"><tbody>${S.ships.map(x => `<tr data-id="${esc(x.id)}"><td><input class="in" value="${esc(x.name)}" maxlength="40" aria-label="Name of the ship"></td><td class="r"><button class="cw-link" data-c="shipname" data-id="${esc(x.id)}">Save the name</button></td></tr>`).join("")}
+    <tr><td><input class="in" id="shipNew" maxlength="40" placeholder="Name of a new ship" aria-label="Name of a new ship"></td><td class="r"><button class="cw-link" data-c="shipadd">Add this ship</button></td></tr></tbody></table>`;
+}
+async function shipSave(b, c){
+  const i = b.closest("tr").querySelector("input"), name = str(i.value, 40), id = b.dataset.id || ""; if (name.length < 3){ toast("Type the name of the ship."); i.focus(); return; }
+  if (id && name === shipOf(id)){ toast("This is already its name."); return; } if (!sure(b, "Click again to confirm")) return; b.disabled = true;
+  try { await TC.api(id ? "PATCH" : "POST", "ships" + (id ? "/" + id : ""), {name}); if (!id) i.value = ""; await loadWorkspace(false, true); renderAll(); toast(id ? "The name is saved." : `${name} is on the list.`); }
+  catch(e){ if (e.status === 401) return signedOut(); toast(e.message || "This could not be saved. Check the connection."); } b.disabled = false;
+}
+function moveSheet(el){
+  const c = cruiseOf(S.cur), to = el.value; el.value = S.ship; if (!c || to === S.ship) return;
+  TC.sheet("Ship", `<div><span class="caps">${esc(cruiseLabel(c))}</span><h2 id="dlgTitle">Move it to <em>${esc(shipOf(to))}?</em></h2><p class="lede">The whole cruise moves: its program, its guests and its ratings. The team of ${esc(shipOf(S.ship))} no longer sees it, the team of ${esc(shipOf(to))} does.</p></div>
+    <p class="err" id="err" role="alert"></p><button class="btn" data-c="movego" data-v="${esc(to)}">Yes, move it</button><button class="btn out" data-act="close">No, keep it here</button>`);
+}
+async function moveGo(b){
+  if (b.disabled) return; b.disabled = true; const to = b.dataset.v, sid = S.cur;
+  try { if (saveT || (S.draftVer === 0 && (cruiseOf(sid) || {}).kind === "draft")){ clearTimeout(saveT); saveT = null; await pushDraft(); } await TC.api("PUT", "cruises/" + encodeURIComponent(sid) + "/ship", {ship:to}); S.sailings = null; await loadWorkspace(false, true, sid, ""); TC.closeSheet(); renderAll(); toast(`The cruise is on ${shipOf(to)} now.`); }
+  catch(e){ if (e.status === 401){ TC.closeSheet(); return signedOut(); } b.disabled = false; TC.fail(e.message); }
+}
 /* An access level changes what a person can see, so the list asks first and only then changes. */
 function roleSheet(el){
   const tr = el.closest("tr"), id = tr && tr.dataset.id, u = id && (S.users || []).find(x => x.id === id), to = el.value; if (!u || !ROLES[to]) return;
   el.value = u.role; if (to === u.role) return;
   const sees = ROLES[to].sections.map(k => k === "feedback" ? FB(to) : TABS[k]).join(", ");
-  TC.sheet("Access level", `<div><h2 id="dlgTitle">Change this <em>access level?</em></h2><p class="lede">${esc(u.name)} has ${esc(ROLES[u.role].label.toLowerCase())} access now. With ${esc(ROLES[to].label.toLowerCase())} access ${esc(u.name)} sees: ${esc(sees)}${ROLES[to].edit ? "" : ", view only"}.</p></div>
+  TC.sheet("Access level", `<div><h2 id="dlgTitle">Change this <em>access level?</em></h2><p class="lede">${esc(u.name)} has ${esc(ROLES[u.role].label.toLowerCase())} access now. With ${esc(ROLES[to].label.toLowerCase())} access ${esc(u.name)} sees: ${esc(sees)}${ROLES[to].edit ? "" : ", view only"}, ${to === "ship" ? "on one ship only" : "of the whole fleet"}.</p></div>
+    ${to === "ship" && S.ships.length > 1 ? `<div class="field"><label class="caps" for="urShip">Which ship</label><select id="urShip">${S.ships.map(x => `<option value="${esc(x.id)}" ${x.id === S.ship ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>` : ""}
     <p class="err" id="err" role="alert"></p>
     <button class="btn" data-c="urolego" data-id="${esc(u.id)}" data-role="${esc(to)}">Yes, change to ${esc(ROLES[to].label.toLowerCase())}</button><button class="btn out" data-act="close">No, keep ${esc(ROLES[u.role].label.toLowerCase())}</button>`);
 }
 async function roleGo(b){
   if (b.disabled) return; b.disabled = true; const id = b.dataset.id, role = b.dataset.role, u = (S.users || []).find(x => x.id === id);
-  try { S.users = (await TC.api("PATCH", "users/" + id, {role})).users; TC.closeSheet(); renderMain(); toast(`${u ? u.name : "This person"} now has ${ROLES[role].label.toLowerCase()} access.`); }
+  const at = document.getElementById("urShip");
+  try { S.users = (await TC.api("PATCH", "users/" + id, {role, ...(role === "ship" && at ? {ships:[at.value]} : {})})).users; TC.closeSheet(); renderMain(); toast(`${u ? u.name : "This person"} now has ${ROLES[role].label.toLowerCase()} access.`); }
   catch(e){ if (e.status === 401){ TC.closeSheet(); return signedOut(); } b.disabled = false; TC.fail(e.message); }
 }
 
@@ -1431,16 +1679,16 @@ function fraudHTML(){
   const row = (k, v) => `<div><dt class="caps">${k}</dt><dd>${v}</dd></div>`, office = TC.role !== "ship";
   const real = c => c.realBy ? `<p class="fr-real"><b>The ship team says this is a real guest</b>${esc(c.realBy)}, ${frWhen(c.realAt)}</p>` : "";
   /* The ship team: what was flagged and why, never how the phone was recognized. One button, and it only leaves a note for the office. */
-  const shipCard = c => { const cr = cruiseOf(c.sid), why = (c.reasons || []).map(r => FR_WHY[r]).filter(Boolean);
+  const shipCard = c => { const cr = cruiseOf(c.sid) || (S.sailings || []).find(x => x.sid === c.sid), why = (c.reasons || []).map(r => FR_WHY[r]).filter(Boolean);
     return `<article class="fr-case ${esc(c.status)}"><header><span class="caps">${c.status === "open" ? "Waiting for the office to decide" : FR_STATE[c.status] || ""}</span><span class="caps">${frWhen(c.at)}</span></header>
       <h3>${why.map(w => esc(w[0])).join(" and ") || "Flagged"}</h3>${real(c)}
-      <dl class="fr-kv">${row("Attempt", `${FR_KIND[c.kind] || esc(c.kind)}, ${c.rating} of ${c.kind === "recommend" ? 10 : 5}`)}${row("Cruise", esc((cr && (cr.title || cr.name)) || c.sid))}</dl>
+      <dl class="fr-kv">${row("Attempt", `${FR_KIND[c.kind] || esc(c.kind)}, ${c.rating} of ${c.kind === "recommend" ? 10 : 5}`)}${row("Cruise", esc(((cr && (cr.title || cr.name)) || c.sid) + (cr && cr.ship && S.ships.length > 1 ? ", " + shipOf(cr.ship) : "")))}</dl>
       ${c.realBy ? "" : `<div class="acts"><button class="cw-btn out" data-c="fraud" data-a="real" data-id="${esc(c.id)}">This is a real guest</button></div>`}</article>`; };
-  const card = c => { const fp = c.fp || {}, cr = cruiseOf(c.sid), why = (c.reasons || []).map(r => FR_WHY[r]).filter(Boolean);
+  const card = c => { const fp = c.fp || {}, cr = cruiseOf(c.sid) || (S.sailings || []).find(x => x.sid === c.sid), why = (c.reasons || []).map(r => FR_WHY[r]).filter(Boolean);
     return `<article class="fr-case ${esc(c.status)}"><header><span class="caps">${FR_STATE[c.status] || ""}${c.by ? " By " + esc(c.by) + ", " + frWhen(c.decidedAt) + "." : ""}</span><span class="caps">${frWhen(c.at)}</span></header>
       <h3>${why.map(w => esc(w[0])).join(" and ") || "Flagged"}</h3>${why.map(w => `<p class="cw-hint">${esc(w[1])}</p>`).join("")}${real(c)}
       <p class="fr-ai"><b>AI check</b>${c.ai ? esc(c.ai) : S.fraud.ai ? "The AI has not looked at this one yet. Open this page again in a moment." : "The AI is switched off on this site, so there is no second opinion here."}</p>
-      <dl class="fr-kv">${row("Attempt", `${FR_KIND[c.kind] || esc(c.kind)}, ${c.rating} of ${c.kind === "recommend" ? 10 : 5}`)}${row("Cruise", esc((cr && (cr.title || cr.name)) || c.sid))}${row("On page", esc(c.page || "not known"))}
+      <dl class="fr-kv">${row("Attempt", `${FR_KIND[c.kind] || esc(c.kind)}, ${c.rating} of ${c.kind === "recommend" ? 10 : 5}`)}${row("Cruise", esc(((cr && (cr.title || cr.name)) || c.sid) + (cr && cr.ship && S.ships.length > 1 ? ", " + shipOf(cr.ship) : "")))}${row("On page", esc(c.page || "not known"))}
         ${row("Phone ID", `<code>${esc(c.device)}</code>`)}${row("Fingerprint", `<code>${esc(c.fph || "none")}</code>`)}${row("Network", `<code>${esc(c.src || "none")}</code>`)}
         ${row("Browser", esc(fp.ua || "not known"))}${row("Screen", esc(fp.scr || "not known"))}${row("Language and time zone", esc([fp.lang, fp.tz].filter(Boolean).join(", ") || "not known"))}
         ${row("Phone first seen", frWhen(c.firstSeen))}${row("Crew sign in on this phone", c.crewAt ? frWhen(c.crewAt) + (c.crewHow ? ", " + esc(c.crewHow) : "") : "never")}
@@ -1518,25 +1766,89 @@ function insightsHTML(){
 /* ---------- share: the code and the link guests use to open the app ---------- */
 /* The address guests are given: the main address of the live site, also when the team works on another address of it. */
 const appUrl = () => S.home || location.origin + location.pathname.replace(/index\.html$/, "");
+/* The address of the ship that is open. The first ship keeps the plain address: it stands on every code that was ever printed for it. */
+const shipUrl = () => (!S.ship || S.ship === "connect" ? appUrl() : appUrl() + (["evolve", "create"].includes(S.ship) ? "" : "?s=") + S.ship);      /* /evolve and /create are known to site/404.html */
 function shareHTML(){
-  const url = appUrl(), team = url + "#crew";
-  return `<div class="pg"><span class="caps">For guests</span><h1>Share the <em>app</em></h1><p class="rp-lede">Guests scan the code or open the link. No store, no password. The app then offers to add itself to their home screen.</p>
+  const url = shipUrl(), team = appUrl() + "#crew";
+  return `<div class="pg"><span class="caps">For guests</span><h1>Share the <em>app</em></h1><p class="rp-lede">${S.ships.length > 1 ? `The code and the link of <b>${esc(shipOf(S.ship))}</b>. Every ship has its own. ` : ""}Guests scan the code or open the link. No store, no password. The app then offers to add itself to their home screen.</p>
     <div class="share"><div class="card" id="shCard"><img src="img/logo.png" alt="Transcend"><div class="qr" id="shQr" data-keep role="img" aria-label="QR code that opens the app"></div><p class="t">Your daily program</p><p class="s">Point your phone camera at the code</p><p class="u">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</p></div>
       <div><div class="field"><label class="caps" for="shUrl">Guest link</label><input id="shUrl" readonly value="${esc(url)}"></div>
         <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(url)}" data-ok="Link copied.">Copy the link</button><button class="cw-btn out" data-c="printcard">Print the card</button><button class="cw-btn out" data-c="saveqr">Save the code as a picture</button></div>
-        ${(() => { const x = LIVE() && cruiseOf(S.cur); if (!x || x.kind === "draft" || !x.a) return ""; const u = url + "?c=" + encodeURIComponent(x.sid);
+        ${(() => { const x = LIVE() && cruiseOf(S.cur); if (!x || x.kind === "draft" || !x.a) return ""; const u = appUrl() + "?c=" + encodeURIComponent(x.sid);
           return `<h2 class="h2">Link for <em>this cruise</em></h2><p class="body"><b>${esc(cruiseLabel(x))}.</b> Send this one to guests before they come on board, also while another cruise is still running. It tells them when their cruise starts and where the ship is. From the start it opens their daily program.</p><div class="field"><label class="caps" for="shCruise">Cruise link</label><input id="shCruise" readonly value="${esc(u)}"></div>
-          <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(u)}" data-ok="Cruise link copied.">Copy the cruise link</button><button class="cw-btn out" data-c="saveqr" data-v="${esc(u)}">Save its code as a picture</button></div>`; })()}
+          <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(u)}" data-ok="Cruise link copied.">Copy the cruise link</button><button class="cw-btn out" data-c="saveqr" data-v="${esc(u)}">Save its code as a picture</button></div>${afterHTML(x)}`; })()}
         <h2 class="h2">Where to <em>put it</em></h2><p class="body">Print the card for reception, the staterooms and the daily program sheet. Put the link in the welcome message.</p>
         <h2 class="h2">Team <em>sign in</em></h2><p class="body">For the team only. Do not print this one.</p><div class="field"><label class="caps" for="shTeam">Team link</label><input id="shTeam" readonly value="${esc(team)}"></div>
         <div class="acts"><button class="cw-btn out" data-c="copy" data-v="${esc(team)}" data-ok="Team link copied.">Copy the team link</button></div></div></div></div>`;
 }
+/* ---------- After the cruise: two survey links for one cruise. One for its guests: the end of cruise survey of the app, to send by
+   email or WhatsApp. One for the client who chartered the ship: four questions at most, written by the office. The office chooses
+   until which day each link is open. The ship team sees the guest link, to hand it on. ---------- */
+const LK = {v:{}, edit:""};      /* what is typed into the fields below, and which link is being changed */
+const QK = {stars:"Stars, 1 to 5", ten:"A number, 0 to 10", words:"A few words"};
+async function loadLinks(){
+  const sid = SID(); if (LK.busy === sid) return; LK.busy = sid;
+  try { const r = await TC.api("GET", "links?sid=" + encodeURIComponent(sid)); if (SID() === sid) S.links = r; } catch(e){ if (e.status === 401) return signedOut(); if (SID() === sid) S.links = {sid, guest:null, off:true}; }
+  LK.busy = ""; if (section === "share") renderMain();
+}
+function afterHTML(x){
+  const top = `<h2 class="h2" id="lkTop">After the <em>cruise</em></h2>`;
+  if (!S.links || S.links.sid !== x.sid){ loadLinks(); return `${top}<p class="cw-hint">Loading the survey links</p>`; }
+  if (S.links.off) return `${top}<p class="cw-hint">The survey links could not be loaded. Check the connection and open this page again.</p>`;
+  const office = TC.role === "management" || TC.role === "admin", L = S.links, g = L.guest, c = L.client, long = d => dayText(d, {weekday:"long", month:"long", day:"numeric", year:"numeric"}), today = (S.now || "").slice(0, 10) || isoOf(new Date());
+  const val = (k, d) => (LK.v[k] !== undefined ? LK.v[k] : d || ""), day = (k, d) => `<div class="field lk-day"><label class="caps" for="lk_${k}">Open until</label><input type="date" id="lk_${k}" data-lk="${k}" min="${today}" value="${esc(val(k, d))}"><small>The last day the link works, to the end of that day, ship time.</small></div>`;
+  const state = l => `<p class="lk-st ${l.open ? "" : "shut"}">${l.open ? `Open until ${esc(long(l.until))}.` : `Closed since ${esc(long(l.until))}. Choose a later day to open it again.`}</p>`;
+  const gu = g ? appUrl() + "?c=" + encodeURIComponent(x.sid) + "&r=" + g.key : "", cu = c ? appUrl() + "client?k=" + c.key : "";
+  const guest = `<h3 class="lk-h">Guest survey</h3><p class="body">The end of cruise survey of the app, for the guests of this cruise once they are home. Send them the link by email or WhatsApp. Their answers count in the KPI of this cruise, like the ones given on board.</p>${
+    !g ? (office ? `${day("gu")}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="guest">Create the guest link</button></div>` : `<p class="cw-hint">The office has not made this link yet.</p>`)
+    : `${state(g)}<div class="field"><label class="caps" for="lkGuest">Guest survey link</label><input id="lkGuest" readonly value="${esc(gu)}"></div>
+      <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(gu)}" data-ok="Survey link copied.">Copy the link</button><a class="cw-btn out" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(gu)}">Send by WhatsApp</a><a class="cw-btn out" href="mailto:?body=${encodeURIComponent(gu)}">Send by email</a><button class="cw-btn out" data-c="saveqr" data-v="${esc(gu)}">Save its code as a picture</button></div>
+      ${!office ? "" : LK.edit === "guest" ? `${day("gu", g.until)}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="guest">Save the day</button><button class="cw-btn out" data-c="lkcancel">Cancel</button></div>` : `<div class="acts lk-more"><button class="cw-link" data-c="lkedit" data-k="guest">Change the last day</button><button class="cw-link red" data-c="lkclose" data-k="guest">Close this link</button></div>`}`}`;
+  if (L.client === undefined) return top + guest;       /* the ship team: the client survey is a matter of the office */
+  const qs = c ? c.questions : L.standard || [], form = () => `${[0, 1, 2, 3].map(i => `<div class="lk-q"><div class="field"><label class="caps" for="lk_q${i}">Question ${i + 1}</label><input id="lk_q${i}" data-lk="q${i}" maxlength="200" value="${esc(val("q" + i, qs[i] && qs[i].q))}"></div>
+      <div class="field"><label class="caps" for="lk_t${i}">Answered with</label><select id="lk_t${i}" data-lk="t${i}">${Object.entries(QK).map(([k, t]) => `<option value="${k}" ${val("t" + i, (qs[i] && qs[i].t) || "stars") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>`).join("")}${day("cl", c && c.until)}`;
+  const client = `<h3 class="lk-h">Client survey</h3><p class="body">For the client who chartered the ship. Four questions at most, in your own words. ${c ? "" : (L.standard || []).length ? "These are the questions of your last client survey. Change them as you like." : "What you write here is kept as your standard for the next cruise."}</p>${
+    !office ? (c ? `${state(c)}<p class="cw-hint">${c.answers} ${c.answers === 1 ? "answer" : "answers"} so far, on the KPI page.</p>` : `<p class="cw-hint">The office has not made this link yet.</p>`)
+    : !c ? `${form()}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="client">Create the client link</button></div>`
+    : `${state(c)}<div class="field"><label class="caps" for="lkClient">Client survey link</label><input id="lkClient" readonly value="${esc(cu)}"></div>
+      <div class="acts"><button class="cw-btn" data-c="copy" data-v="${esc(cu)}" data-ok="Survey link copied.">Copy the link</button><a class="cw-btn out" href="mailto:?body=${encodeURIComponent(cu)}">Send by email</a><a class="cw-btn out" target="_blank" rel="noopener" href="${esc(cu)}">See it as the client</a></div>
+      <p class="cw-hint">${c.answers} ${c.answers === 1 ? "answer" : "answers"} so far${c.answers ? `. <button class="cw-link" data-c="nav" data-s="feedback">See them on the KPI page</button>` : "."}</p>
+      ${LK.edit === "client" ? `${form()}<div class="acts"><button class="cw-btn" data-c="lkmake" data-k="client">Save the changes</button><button class="cw-btn out" data-c="lkcancel">Cancel</button></div>` : `<ol class="lk-list">${c.questions.map(q => `<li>${esc(q.q)}<small>${QK[q.t]}</small></li>`).join("")}</ol><div class="acts lk-more"><button class="cw-link" data-c="lkedit" data-k="client">Change the questions or the last day</button><button class="cw-link red" data-c="lkclose" data-k="client">Close this link</button></div>`}`}`;
+  return `${top}<p class="body">Two links to collect reviews once this cruise is over. Each one stays open until the day you choose.</p>${guest}${client}`;
+}
+async function linkClick(b, c){
+  const kind = b.dataset.k === "client" ? "client" : "guest", sid = S.cur, to = "links?sid=" + encodeURIComponent(sid);
+  if (c === "lkedit"){ LK.edit = kind; LK.v = {}; return renderMain(); } if (c === "lkcancel"){ LK.edit = ""; LK.v = {}; return renderMain(); }
+  try {
+    if (c === "lkmake"){ const has = S.links && S.links[kind], f = id => { const el = $("#lk_" + id); return el ? el.value : ""; }, until = f(kind === "client" ? "cl" : "gu"), questions = kind === "client" ? [0, 1, 2, 3].map(i => ({q:str(f("q" + i), 200), t:f("t" + i) || "stars"})).filter(x => x.q) : undefined;
+      if (questions && !questions.length){ toast("Write at least one question."); const el = $("#lk_q0"); if (el) el.focus(); return; } if (!ISO.test(until)){ toast("Choose the last day the link is open."); const el = $("#lk_" + (kind === "client" ? "cl" : "gu")); if (el) el.focus(); return; }
+      if (!sure(b, has ? "Click again to save" : "Click again to create the link")) return; b.disabled = true;
+      const r = await TC.api("PUT", to, {kind, until, ...(questions ? {questions} : {})}); if (S.cur !== sid) return; S.links = r; S.cl = null; LK.edit = ""; LK.v = {}; renderMain(); toast(has ? "Saved." : "The link is ready. Copy it and send it."); }
+    else if (c === "lkclose"){ if (!sure(b, "Click again to close the link")) return; b.disabled = true; const r = await TC.api("DELETE", to + "&kind=" + kind); if (S.cur !== sid) return; S.links = r; S.cl = null; LK.v = {}; renderMain(); toast("The link is closed. Nobody can answer through it any more."); }
+  } catch(e){ if (e.status === 401) return signedOut(); b.disabled = false; toast(e.message || "This could not be saved. Check the connection."); }
+}
+/* What the client answered, on the KPI page of the cruise. For the office and the executives. Nothing shows for a cruise without a client survey. */
+async function loadClient(){
+  const sid = SID(); if (LK.cbusy === sid) return; LK.cbusy = sid;
+  try { const r = await TC.api("GET", "client/answers?sid=" + encodeURIComponent(sid)); if (SID() === sid) S.cl = r; } catch(e){ if (e.status === 401) return signedOut(); if (SID() === sid) S.cl = {sid, link:null, answers:[]}; }
+  LK.cbusy = ""; if (section === "feedback" && S.cl && (S.cl.link || S.cl.answers.length)) renderMain();
+}
+function clientHTML(){
+  if (!LIVE() || TC.role === "ship" || !cruiseOf(S.cur) || cruiseOf(S.cur).kind === "draft") return "";
+  if (!S.cl || S.cl.sid !== SID()){ loadClient(); return ""; }
+  const A = S.cl.answers, l = S.cl.link; if (!l && !A.length) return "";
+  const qs = []; for (const a of A) for (const x of a.answers) if (x.q && !qs.some(y => y.q === x.q && y.t === x.t)) qs.push({q:x.q, t:x.t});
+  const block = k => { const got = A.map(a => ({a, x:a.answers.find(y => y.q === k.q && y.t === k.t)})).filter(o => o.x && o.x.v !== null && o.x.v !== ""), num = k.t !== "words", of = k.t === "ten" ? 10 : 5, avg = num && got.length ? got.reduce((s, o) => s + +o.x.v, 0) / got.length : null, who = o => `${esc(o.a.name || "No name given")}, ${esc(dayClock(o.a.at))}`;
+    return `<div class="cs-q"><h3>${esc(k.q)}</h3>${!got.length ? `<p class="cw-hint">No answer to this one.</p>` : num ? `<p class="cs-n">${avg.toFixed(1)}<small>of ${of}, from ${got.length} ${got.length === 1 ? "answer" : "answers"}</small></p><ul>${got.map(o => `<li><b>${+o.x.v} of ${of}</b><small>${who(o)}</small></li>`).join("")}</ul>` : `<ul class="cs-w">${got.map(o => `<li><q>${esc(o.x.v)}</q><small>${who(o)}</small></li>`).join("")}</ul>`}</div>`; };
+  return `<section class="cl-sv"><h2 class="h2">Client <em>survey</em></h2><p class="cw-hint">${A.length} ${A.length === 1 ? "answer" : "answers"} from the client who chartered the ship.${l ? ` The link ${l.open ? "is open until" : "closed"} ${esc(dayText(l.until))}.` : " The link is closed."} Not part of the guest numbers above.</p>${qs.length ? `<div class="cs-grid">${qs.map(block).join("")}</div>` : ""}</section>`;
+}
 let qrLoad = null;
 const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.min.js"; s.onload = ok; s.onerror = no; document.body.appendChild(s); }));
-async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el || (el.dataset.url === appUrl() && el.firstChild)) return; const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); el.dataset.url = appUrl(); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
-async function saveQr(link){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(link || appUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#081A3D";
+async function drawQr(){ try { await loadQr(); const el = $("#shQr"); if (!el || (el.dataset.url === shipUrl() && el.firstChild)) return; const q = window.qrcode(0, "M"); q.addData(shipUrl()); q.make(); el.innerHTML = q.createSvgTag({cellSize:8, margin:0, scalable:true}); el.dataset.url = shipUrl(); } catch(e){ const el = $("#shQr"); if (el) el.textContent = "The code could not be drawn. Use the link."; } }
+const codeName = link => (S.ship && S.ship !== "connect" ? `transcend-${S.ship}-app-code.png` : "transcend-app-code.png");
+async function saveQr(link){ try { await loadQr(); const q = window.qrcode(0, "M"); q.addData(link || shipUrl()); q.make(); const n = q.getModuleCount(), cell = 16, pad = 4 * cell, cv = document.createElement("canvas"); cv.width = cv.height = n * cell + pad * 2; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#081A3D";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
-    const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "transcend-app-code.png"; document.body.appendChild(a); a.click(); a.remove(); toast("Saved as transcend-app-code.png."); } catch(e){ toast("Saving pictures is blocked in this view."); } }
+    const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = codeName(link); document.body.appendChild(a); a.click(); a.remove(); toast(`Saved as ${codeName(link)}.`); } catch(e){ toast("Saving pictures is blocked in this view."); } }
 
 /* ---------- events ---------- */
 const blankDay = () => ({port:"", country:"", img:"", arrive:"", aboard:"", depart:"", note:"", events:[]});
@@ -1546,6 +1858,14 @@ function onClick(ev){
   if (c === "fraud") return fraudDo(b);
   if (c === "nav"){ if (section === b.dataset.s) return; section = b.dataset.s; renderHead(); renderMain(null, true); }
   else if (c === "exit") TC.exit(true);
+  else if (c === "fleet"){ S.fleet = b.dataset.v === "1"; renderMain(); }
+  else if (c === "flcsv") fleetSheet(b);
+  else if (c === "flship"){ S.fleet = false; if (b.dataset.v === S.ship) renderMain(null, true); else openShip(b.dataset.v); }
+  else if (c === "ushipgo") uShipGo(b);
+  else if (c === "shipadd" || c === "shipname") shipSave(b, c);
+  else if (c === "movego") moveGo(b);
+  else if (c.startsWith("br")) brandClick(b, c);
+  else if (c.startsWith("lk")) linkClick(b, c);
   else if (c === "dsel"){ dsel = +b.dataset.i; renderMain(); }
   else if (c === "addday"){ if (!sure(b, "Click again", b.querySelector("span"))) return; draft.days.push(blankDay()); dsel = draft.days.length - 1; changed(true, '[data-df="port"]', true); }
   else if (c === "rmday"){ if (!sure(b, "Click again to remove this day")) return; draft.days.splice(dsel, 1); dsel = Math.max(0, dsel - 1); changed(true); }
@@ -1588,7 +1908,7 @@ function onClick(ev){
   else if (c === "glsave") saveGuests(b);
   else if (c === "glshow"){ section = "guests"; renderHead(); renderMain(null, true); }
   else if (c === "crewnew"){ if (!sure(b, "Click again to sign out every crew phone")) return;
-    TC.api("PUT", "crewcode", {}).then(r => { GP.crew = r; GP.crewAt = Date.now(); renderMain(null, true); toast("Every crew phone is signed out."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
+    TC.api("PUT", "crewcode?ship=" + encodeURIComponent(S.ship), {}).then(r => { GP.crew = r; GP.crewAt = Date.now(); renderMain(null, true); toast("Every crew phone is signed out."); }, e => { if (e.status === 401) signedOut(); else toast(e.message); }); }
   else if (c === "geshow"){ GP.show = b.dataset.v; renderMain(); }
   else if (c === "geadd"){ GP.ed = {isNew:true, name:"", room:"", alt:""}; GP.q = ""; renderMain(); const el = $('[data-ge="room"]'); if (el) el.focus(); }
   else if (c === "geedit" || c === "gemove"){ const g = GL.saved.list.find(x => x.id === b.dataset.id); if (!g) return; GP.ed = {id:g.id, name:g.name, room:g.room, alt:g.alt || ""}; renderMain(); const el = $(`[data-ge="${c === "gemove" ? "room" : "name"}"]`); if (el){ el.focus(); el.select(); } }
@@ -1649,6 +1969,8 @@ function onInput(ev){
   /* Typing changes the page without drawing it again. The next drawing therefore compares field by field, so a field
      that was typed in goes back to what the draft says (after Discard, say) instead of keeping what was typed. */
   { const m = $("#cwMain"); if (m && m.contains(el)) m._h = null; }
+  if (el.dataset.br){ brandType(el); return; }
+  if (el.dataset.lk){ LK.v[el.dataset.lk] = el.value; return; }
   if (el.dataset.ge){ if (GP.ed) GP.ed[el.dataset.ge] = el.value; return; }
   if (el.id === "gpQ"){ GP.q = el.value; clearTimeout(GP.t); GP.t = setTimeout(() => { renderMain(); const q = $("#gpQ"); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 180); return; }
   if (el.dataset.gl){ const g = GL.edit && GL.edit[+el.dataset.i]; if (g){ g[el.dataset.gl] = el.value; const tr = el.closest("tr"); if (tr) tr.classList.toggle("bad", !g.name.trim() || !/\d/.test(g.room)); } return; }
@@ -1681,11 +2003,18 @@ function openSailing(file){
 function onChange(ev){
   const el = ev.target;
   if (el.dataset.u === "role"){ roleSheet(el); return; }
+  if (el.dataset.u === "ship"){ uShipSheet(el); return; }
+  if (el.dataset.lk){ LK.v[el.dataset.lk] = el.value; return; }
+  if (el.id === "uRole"){ const us = $("#uShip"); if (us) us.closest(".field").hidden = el.value !== "ship"; return; }      /* only the ship team belongs to one ship */
   if (el.id === "sfFile"){ if (el.files[0]) openSailing(el.files[0]); el.value = ""; return; }
   if (el.id === "repFile"){ if (el.files[0]) repCheck(el.files[0]); el.value = ""; return; }
   if (el.id === "glFile"){ if (el.files[0]) readGuests(el.files[0]); el.value = ""; return; }
   if (el.id === "eoFile"){ if (el.files[0]) eoRead(el.files[0]); el.value = ""; return; }
   if (el.dataset.c2 === "cruise"){ openCruise(el.value); return; }
+  if (el.dataset.c2 === "ship"){ openShip(el.value); return; }
+  if (el.dataset.c2 === "moveship"){ moveSheet(el); return; }
+  if (el.dataset.br){ if (el.type === "color") brDraw(); return; }
+  if (el.id === "brFile"){ if (el.files[0]) brandLogo(el.files[0]); el.value = ""; return; }
   if (el.dataset.c2 === "fbday"){ fbDay = el.value; renderMain(); }
   else if (el.dataset.df === "img" || el.dataset.f === "t") renderMain(sel(document.activeElement) || sel(el));
 }
@@ -1693,7 +2022,7 @@ function onChange(ev){
 TC.crewStart = async function(){
   if (!mounted){ mount(); mounted = true; document.getElementById("dlg").addEventListener("click", onClick); }
   if (LIVE()){
-    S.users = null; S.fb = null; S.ins = null; S.reports = null; S.sailings = null; S.cur = ""; S.example = S.insExample = false;
+    BR.edit = null; LK.v = {}; LK.edit = ""; S.links = null; S.cl = null; S.users = null; S.fb = null; S.ins = null; S.reports = null; S.sailings = null; S.cur = ""; S.example = S.insExample = false;
     const quiet = p => p.catch(() => null), can = k => me().sections.includes(k), q = encodeURIComponent(pref());
     /* The numbers are asked for at the same moment as the workspace, for the cruise that was open last time (none: the one guests see). */
     const extra = Promise.all([quiet(TC.api("GET", "feedback?sid=" + q)), quiet(TC.api("GET", "sailings")), can("team") ? quiet(TC.api("GET", "users")) : null, can("insights") ? quiet(TC.api("GET", "insights?sid=" + q)) : null]);
