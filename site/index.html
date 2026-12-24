@@ -1749,7 +1749,7 @@ function chrome(){
   t.querySelectorAll(".tab").forEach(b => b.dataset.t === tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   for (const k of TABS) P[k].hidden = k !== tab;
   document.documentElement.classList.toggle("svlock", tab === "feedback" && nudgeDue());
-  document.documentElement.toggleAttribute("data-big", big);
+  document.documentElement.toggleAttribute("data-big", big && !document.body.classList.contains("crewmode"));       /* larger text is for guests. The team workspace has its own layout and keeps its own sizes */
   $("#sizeBtn").setAttribute("aria-pressed", big); $("#sizeBtn span").textContent = big ? "Smaller text" : "Larger text";
 }
 /* Every page is built once and stays in place, so moving between pages is instant.
@@ -1952,7 +1952,7 @@ async function enterCrew(role, user){
   try { await loadCrew(); window.TC.role = role; store.user = user || null; if (user) try { localStorage.setItem("tc-team", "1"); } catch(e){} TRK.length = 0;
     const [ok] = await Promise.all([window.TC.crewStart(), Promise.race([fontsOf(FONTS.concat(LATER)), wait(900)])]);
     clearTimeout(giveUp); if (ok === false){ unveil(); return; }
-    swap(() => { document.body.classList.add("crewmode"); dress(); document.documentElement.classList.remove("boot", "boot-team"); hideInstall(true); scrollTo(0,0); }, $("#crew"), true);
+    swap(() => { document.body.classList.add("crewmode"); document.documentElement.removeAttribute("data-big"); dress(); document.documentElement.classList.remove("boot", "boot-team"); hideInstall(true); scrollTo(0,0); }, $("#crew"), true);
   } catch(e){ clearTimeout(giveUp); crewLoad = null; unveil(); open("Team", `<div><h2 id="dlgTitle">No <em>connection</em></h2><p class="lede">The team workspace could not be loaded. Check the internet connection and try again.</p></div><button class="btn out" data-act="close">Close</button>`); }
 }
 /* Used by the workspace after the server confirms a publish, and when a newer program arrives. */
