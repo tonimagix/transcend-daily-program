@@ -31,6 +31,8 @@ em{font-style:italic}
 .bar{background:var(--butter);height:60px;display:flex;align-items:center;flex:none}
 .bar img{height:28px;width:auto;display:block}
 .hero{background:linear-gradient(rgb(8 26 61/.6),rgb(8 26 61/.84)),var(--navy) url(/img/water.jpg) center/cover;color:#fff;padding:40px 0 36px;flex:none}
+@media (min-width:700px){.hero{background-image:linear-gradient(rgb(8 26 61/.6),rgb(8 26 61/.84)),url(/img/water-wide.jpg)}}
+@media (min-width:1600px),(min-width:700px) and (min-resolution:1.5dppx){.hero{background-image:linear-gradient(rgb(8 26 61/.6),rgb(8 26 61/.84)),url(/img/water-xl.jpg)}}
 .hero :focus-visible{outline-color:#fff}
 .hero .caps{color:var(--butter)}
 .hero h1{font-family:var(--display);font-size:clamp(34px,9.6vw,50px);line-height:1.08;margin-top:12px;text-wrap:balance;font-variant-numeric:lining-nums}
