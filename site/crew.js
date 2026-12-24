@@ -231,12 +231,13 @@ function cityHTML(d){
   const found = S.cityFound && S.cityFound.key === TC.portKey(d.port) ? S.cityFound.list : [], picked = own ? own.photos || [] : [], rest = found.filter(f => !picked.some(x => x.src === f.src));
   const shot = (f, on, n) => `<button class="shot ${on ? "on" : ""}" data-c="cityshot" data-src="${esc(f.src)}" aria-pressed="${on}" aria-label="Photo ${n + 1}${f.by ? " by " + esc(f.by) : ""}" title="${esc([f.by, f.lic].filter(Boolean).join(", "))}"><img src="${esc(small(f.src))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`;
   return `<div class="cw-city"><span class="caps">City page</span><p class="cw-hint">${say}</p>
+    ${own || built ? `<p class="cw-map"><b>Maps are built in.</b> On this city page guests get an Open in Google Maps button under every place worth seeing. One tap starts walking directions on their phone.</p>` : ""}
     <div class="acts"><button class="cw-btn" data-c="cityai" ${busy ? "disabled" : ""}>${busy ? "One moment" : noAI ? "Find photos" : own ? "Ask the AI again" : "Write with AI and find photos"}</button>${d.city && !busy ? `<button class="cw-link red" data-c="cityrm">Remove</button>` : ""}</div>
     ${own ? `${picked.length || rest.length ? `<span class="caps lb">Photos guests see: ${picked.length} of 6. Click to add or take out.</span>${picked.length && TC.isUrl(TC.imgOf(d)) ? `<p class="cw-hint">The first photo is also the photo of this day. To change it, take the first one out: the next one moves up.</p>` : ""}<div class="shots">${picked.map((f, n) => shot(f, true, n)).join("")}${rest.map((f, n) => shot(f, false, picked.length + n)).join("")}</div>` : ""}
       <span class="caps lb">In one sentence</span><p class="cw-ed" contenteditable="true" spellcheck="true" data-cf="lead" data-ph="What this place is">${esc(own.lead || "")}</p>
       <label class="caps lb" for="cityKnow${S.cityRev}">Good to know, one fact per line</label><textarea class="in cw-ta" id="cityKnow${S.cityRev}" data-cf="know" rows="5">${esc((own.know || []).join("\n"))}</textarea>
       <label class="caps lb" for="citySee${S.cityRev}">Worth seeing, one per line. Name: what it is</label><textarea class="in cw-ta" id="citySee${S.cityRev}" data-cf="see" rows="5">${esc((own.see || []).map(x => x[0] + (x[1] ? ": " + x[1] : "")).join("\n"))}</textarea>
-      <p class="cw-hint">Guests get an Open in Google Maps button under each place. Google looks for the name in ${port}, so write the name as it is found on a map.</p>` : ""}</div>`;
+      <p class="cw-hint">Google looks for each name in ${port}, so write the name as it is found on a map.</p>` : ""}</div>`;
 }
 /* The photo search. Two looks into Wikimedia Commons: its "Quality images" first, then a plain search. Only landscape photos,
    large enough, under a license that allows use with the photographer's name. Maps, flags and coats of arms are left out. */
@@ -456,7 +457,7 @@ function partHTML(isDemo){
 function teamHTML(){
   const y = '<td>Yes</td>', n = '<td class="n">No</td>', v = '<td>View only</td>';
   return `<div class="pg"><span class="caps">Team</span><h1>Team <em>access</em></h1><p class="rp-lede">Who can sign in here, and what each person can do. Each person gets the level that fits the job.</p>
-    ${LIVE() ? `<h2 class="h2">The <em>team</em></h2>${peopleHTML()}`
+    ${LIVE() ? `<h2 class="h2">The <em>team</em></h2>${peopleHTML()}${aiKeyHTML()}`
       : `<h2 class="h2">How people <em>sign in</em></h2><p class="body"><b>In this preview</b> a demo PIN decides the level.</p><p class="body"><b>On the live site</b> every person signs in with their own email and password. Management adds people on this page and chooses their level. Each person gets a one-time code and then chooses a password.</p>`}
     <h2 class="h2">What each level <em>can do</em></h2>
     <table class="mx"><thead><tr><th><span class="vh">What each level can do</span></th><th>Ship team</th><th>Management</th><th>Executive</th><th>Admin</th></tr></thead><tbody>
@@ -473,7 +474,10 @@ function teamHTML(){
       <tr><th>Add people and set their level</th>${n}${y}${n}${y}</tr>
       <tr><th>Insights: what guests open and tap</th>${n}${n}${v}${y}</tr>
       ${LIVE() ? `<tr><th>Client brand of a cruise, and the list of ships</th>${n}${n}${n}${y}</tr>` : ""}
-      <tr><th>Give or remove admin access</th>${n}${n}${n}${y}</tr></tbody></table>
+      </tbody></table>
+    <h2 class="h2">Admin and <em>master admin</em></h2>
+    <p class="body"><b>Master admin:</b> one person only. Gives and removes admin access, can remove anyone, and is the only one who enters the Claude API key that powers the AI in this app. This access cannot be removed.</p>
+    <p class="body"><b>Admin:</b> as many as needed. Everything in the Admin column above. Admins cannot remove or change each other.</p>
     <p class="body">Sign in is hidden from guests on phones. Add <b>#crew</b> to the end of the guest address, or use the small Team link at the bottom of the page on a laptop.</p></div>`;
 }
 
@@ -1391,7 +1395,7 @@ function alerts(){
   if (LIVE() && S.openFraud && TC.role !== "ship" && me().sections.includes("fraud")) out.push({t:`${S.openFraud} ${S.openFraud === 1 ? "rating needs" : "ratings need"} a fraud check.`, sub:"It came from a crew phone, or from a phone that sent too many surveys. It counts in the numbers until you decide.", c:"nav", s:"fraud", go:"Open FraudProt"});
   return out;
 }
-const ACT = {survey_link:"changed a survey link", brand:"changed the client brand", cruise_ship:"moved a cruise to another ship", ship:"changed the ships", crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
+const ACT = {ai_key:"changed the Claude API key", survey_link:"changed a survey link", brand:"changed the client brand", cruise_ship:"moved a cruise to another ship", ship:"changed the ships", crew_code:"signed out every crew phone", ai_eo:"read an Event Order with the AI", cruise_removed:"took a cruise off the list", times:"changed when guests see a cruise", report:"issued an official report", ai_city:"asked the AI for a city page", published:"published the program", user_added:"added a person", user_changed:"changed an access level", user_removed:"removed access", password_reset:"made a new sign in code", followup:"handled a low rating", setup:"set up the workspace"};
 function alertSheet(){
   const a = alerts(), log = S.activity.slice(0, 12);
   TC.sheet("Alerts", `<div><h2 id="dlgTitle">${a.length ? `Needs <em>attention</em>` : `All <em>clear</em>`}</h2><p class="lede">${a.length ? "Nothing here reaches guests by itself. You decide." : "Nothing needs you right now."}</p></div>
@@ -1401,7 +1405,7 @@ function alertSheet(){
 }
 function acctSheet(){
   const u = TC.store.user;
-  TC.sheet("Account", u ? `<div><h2 id="dlgTitle">${esc(u.name)}</h2><p class="lede">${esc(me().label)} access</p></div>
+  TC.sheet("Account", u ? `<div><h2 id="dlgTitle">${esc(u.name)}</h2><p class="lede">${u.master ? "Master admin" : esc(me().label)} access</p></div>
       <dl class="kv"><div><dt class="caps">Signed in as</dt><dd>${esc(u.email)}</dd></div></dl>
       <button class="btn" data-c="chpass">Change my password</button><button class="btn out" data-c="signout">Sign out</button>`
     : `<div><h2 id="dlgTitle">Preview <em>mode</em></h2><p class="lede">${esc(me().label)} access, opened with a demo PIN. On the live site every person signs in with their own email and password.</p></div><button class="btn out" data-c="exit" data-close="1">Leave the workspace</button>`);
@@ -1430,13 +1434,13 @@ async function uShipGo(b){
 }
 function peopleHTML(){
   if (!S.users){ loadUsers(); return `<p class="cw-hint">Loading the team</p>`; }
-  const mine = TC.store.user && TC.store.user.id, iAmAdmin = TC.role === "admin", opt = r => Object.entries(ROLES).filter(([k]) => k !== "admin" || iAmAdmin || r === "admin").map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v.label}</option>`).join("");
+  const mine = TC.store.user && TC.store.user.id, iAmMaster = isMaster(), opt = r => Object.entries(ROLES).filter(([k]) => k !== "admin" || iAmMaster || r === "admin").map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v.label}</option>`).join("");
   const many = S.ships.length > 1, head = (t, sub) => `<tr class="grp"><th colspan="5">${t}<small>${sub}</small></th></tr>`, line = u => `<tr data-id="${esc(u.id)}" class="${u.active ? "" : "off"}">
       <th>${esc(u.name)}${u.id === mine ? " (you)" : ""}<small>${esc(u.email)}</small></th>
-      <td><select class="in" data-u="role" aria-label="Access level for ${esc(u.name)}" ${u.id === mine || !u.active || (u.role === "admin" && !iAmAdmin) ? "disabled" : ""}>${opt(u.role)}</select></td>
+      <td>${u.master ? `<span class="mst">Master admin</span>` : `<select class="in" data-u="role" aria-label="Access level for ${esc(u.name)}" ${u.id === mine || !u.active || (u.role === "admin" && !iAmMaster) ? "disabled" : ""}>${opt(u.role)}</select>`}</td>
       <td data-l="Ship">${u.role !== "ship" ? "Whole fleet" : many ? `<select class="in" data-u="ship" aria-label="Ship of ${esc(u.name)}" ${u.active ? "" : "disabled"}>${S.ships.map(x => `<option value="${esc(x.id)}" ${x.id === crewOf(u) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : esc(shipOf(crewOf(u)))}</td>
       <td>${!u.active ? "Access removed" : u.mustChange ? "Has a code, not signed in yet" : u.lastLogin ? "Last sign in " + esc(dayClock(u.lastLogin)) : "Active"}</td>
-      <td class="r">${u.id === mine || (u.role === "admin" && !iAmAdmin) ? "" : u.active ? `<button class="cw-link" data-c="ureset">New code</button><button class="cw-link red" data-c="uoff">Remove access</button>` : `<button class="cw-link" data-c="uon">Give access back</button>`}</td></tr>`;
+      <td class="r">${u.id === mine || u.master || (u.role === "admin" && !iAmMaster) ? "" : u.active ? `<button class="cw-link" data-c="ureset">New code</button><button class="cw-link red" data-c="uoff">Remove access</button>` : `<button class="cw-link" data-c="uon">Give access back</button>`}</td></tr>`;
   const office = S.users.filter(u => u.role !== "ship");
   return `<table class="mx people"><thead><tr><th>Person</th><th>Access level</th><th>Ship</th><th>Status</th><th><span class="vh">Actions</span></th></tr></thead><tbody>
     ${S.ships.map(x => { const l = S.users.filter(u => u.role === "ship" && crewOf(u) === x.id); return head(esc(x.name), "Sees only this ship") + (l.map(line).join("") || `<tr class="none"><td colspan="5">No one yet.</td></tr>`); }).join("")}
@@ -1474,6 +1478,43 @@ function sure(b, label, el){
 const BR = {edit:null, busy:""};
 const LOOKJS = () => (window.TC_LOOK ? Promise.resolve() : lib("brand.js"));
 const isAdmin = () => TC.role === "admin";
+const isMaster = () => isAdmin() && !!(TC.store.user && TC.store.user.master);
+
+/* ---------- the Claude API key: one key powers every AI feature of the app. Every admin sees whether there is one.
+   Only the master admin enters, tests, replaces or removes it, and each time types the own password again.
+   The key is never shown again after it is saved: only its last four characters come back from the server. ---------- */
+const KEYUSE = "the assistant, city pages, the Event Order import, guest lists, the ship location and FraudProt";
+function aiKeyHTML(){
+  if (!isAdmin() || !LIVE()) return "";
+  if (!S.aikey){ loadAiKey(); return `<h2 class="h2">The <em>AI key</em></h2><p class="cw-hint">Loading</p>`; }
+  const k = S.aikey, m = isMaster(), dots = "\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ";
+  const state = !k.set ? `<span class="kst off">No key saved</span>` : !k.readable ? `<span class="kst bad">Saved, but it cannot be opened. Enter it again.</span>` : `<span class="kst ok">Active</span>`;
+  const runs = k.via === "vault" ? "Every AI feature runs on this key." : k.via ? "No key of your own is in use. The AI runs on the Netlify account for now." : "The AI is switched off until a key is saved.";
+  return `<h2 class="h2">The <em>AI key</em></h2><p class="body">One Claude API key powers every AI feature of this app: ${KEYUSE}. It is billed to the Claude account the key belongs to.</p>
+    <div class="keycard"><div class="keytop"><span class="caps">Claude API key</span>${state}</div>
+      <p class="keyval">${k.set ? `sk-ant-${dots}<b>${esc(k.hint)}</b>` : "Not entered yet"}</p>
+      <dl class="kv">${k.set ? `<div><dt class="caps">Saved by</dt><dd>${esc(k.by)}, ${esc(dayClock(k.at))}</dd></div><div><dt class="caps">Last checked with Claude</dt><dd>${k.checked ? esc(dayClock(k.checked)) : "Not yet"}</dd></div>` : ""}<div><dt class="caps">In use now</dt><dd>${runs}</dd></div></dl>
+      <p class="keysafe">Stored encrypted. Never shown again, never sent to a browser, never in a report or a log.</p>
+      ${m ? `<div class="acts"><button class="cw-btn" data-c="keyset">${k.set ? "Replace the key" : "Enter the key"}</button>${k.set ? `<button class="cw-btn out" data-c="keytest">Test it now</button><button class="cw-link red" data-c="keyrm">Remove the key</button>` : ""}</div>` : `<p class="cw-hint">Only the master admin can enter or change this key.</p>`}</div>`;
+}
+async function loadAiKey(){ try { S.aikey = await TC.api("GET", "aikey"); } catch(e){ S.aikey = {set:false, master:isMaster(), via:""}; if (e.status !== 403) toast(e.message); } if (section === "team") renderMain(); }
+function keySheet(what){
+  const k = S.aikey || {}, T = {set:[k.set ? `Replace the <em>key?</em>` : `Enter the <em>key</em>`, k.set ? "The new key takes over at once. The old one is no longer used here." : "Copy it from the Claude Console and paste it here. It is checked with Claude before it is saved.", k.set ? "Yes, replace the key" : "Check and save the key"],
+    test:[`Test the <em>key</em>`, "Claude is asked whether it still accepts this key. The test costs nothing.", "Test it now"], rm:[`Remove the <em>key?</em>`, "Every AI feature of the app stops using it at once. You can enter a key again at any time.", "Yes, remove the key"]}[what];
+  TC.sheet("Claude API key", `<div><h2 id="dlgTitle">${T[0]}</h2><p class="lede">${T[1]}</p></div>
+    ${what === "set" ? `<div class="field"><label class="caps" for="keyNew">Claude API key</label><input id="keyNew" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-"></div>` : ""}
+    <div class="field"><label class="caps" for="keyPass">Your password, to confirm it is you</label><input id="keyPass" type="password" autocomplete="current-password"></div>
+    <p class="err" id="err" role="alert"></p><button class="btn" data-c="keygo" data-v="${what}">${T[2]}</button><button class="btn out" data-act="close">${what === "test" ? "Close" : "No, leave it as it is"}</button>`);
+}
+async function keyGo(b){
+  if (b.disabled) return; const what = b.dataset.v, key = what === "set" ? document.getElementById("keyNew").value.trim() : "", password = document.getElementById("keyPass").value;
+  if (what === "set" && !key) return TC.fail("Paste the key first."); if (!password) return TC.fail("Type your password.");
+  if (what !== "test" && !sure(b, what === "rm" ? "Click again to remove it" : "Click again to save it")) return;
+  b.disabled = true; const was = b.textContent; b.textContent = "One moment";
+  try { const r = await TC.api(what === "set" ? "PUT" : what === "rm" ? "DELETE" : "POST", "aikey", {password, ...(key ? {key} : {})}); S.aikey = r; S.ai = !!r.via; TC.closeSheet(); renderMain();
+    toast(what === "set" ? "The key is saved. Claude accepted it." : what === "rm" ? "The key is removed." : r.test === "ok" ? "The key works. Claude accepted it." : r.test === "refused" ? "Claude refused this key. Replace it." : "Claude could not be reached. Try again in a minute."); }
+  catch(e){ if (e.status === 401){ TC.closeSheet(); return signedOut(); } b.disabled = false; b.textContent = was; TC.fail(e.message); }
+}
 const brandOf = () => { const c = cruiseOf(S.cur); return (c && c.brand) || null; };
 const HEADN = {accent:"Light color", white:"White", main:"Dark color"};
 /* A small picture of what guests get: the sign in page and a day, with the first real day of this cruise. */
@@ -1863,6 +1904,8 @@ function onClick(ev){
   else if (c === "flship"){ S.fleet = false; if (b.dataset.v === S.ship) renderMain(null, true); else openShip(b.dataset.v); }
   else if (c === "ushipgo") uShipGo(b);
   else if (c === "shipadd" || c === "shipname") shipSave(b, c);
+  else if (c === "keyset" || c === "keytest" || c === "keyrm") keySheet(c.slice(3));
+  else if (c === "keygo") keyGo(b);
   else if (c === "movego") moveGo(b);
   else if (c.startsWith("br")) brandClick(b, c);
   else if (c.startsWith("lk")) linkClick(b, c);
@@ -2022,7 +2065,7 @@ function onChange(ev){
 TC.crewStart = async function(){
   if (!mounted){ mount(); mounted = true; document.getElementById("dlg").addEventListener("click", onClick); }
   if (LIVE()){
-    BR.edit = null; LK.v = {}; LK.edit = ""; S.links = null; S.cl = null; S.users = null; S.fb = null; S.ins = null; S.reports = null; S.sailings = null; S.cur = ""; S.example = S.insExample = false;
+    BR.edit = null; LK.v = {}; LK.edit = ""; S.links = null; S.cl = null; S.users = null; S.aikey = null; S.fb = null; S.ins = null; S.reports = null; S.sailings = null; S.cur = ""; S.example = S.insExample = false;
     const quiet = p => p.catch(() => null), can = k => me().sections.includes(k), q = encodeURIComponent(pref());
     /* The numbers are asked for at the same moment as the workspace, for the cruise that was open last time (none: the one guests see). */
     const extra = Promise.all([quiet(TC.api("GET", "feedback?sid=" + q)), quiet(TC.api("GET", "sailings")), can("team") ? quiet(TC.api("GET", "users")) : null, can("insights") ? quiet(TC.api("GET", "insights?sid=" + q)) : null]);

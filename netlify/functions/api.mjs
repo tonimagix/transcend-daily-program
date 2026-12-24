@@ -23,6 +23,7 @@ import { clock, shipNow, toUtc, windowOf, choose, nearest, opensNext, stateOf, b
 import "../../site/brand.js";
 import { weatherOf, CREDIT as WX_CREDIT } from "../../server/weather.mjs";
 import { assistRules, toolsFor, cleanMessages, step } from "../../server/assist.mjs";
+import * as V from "../../server/vault.mjs";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -117,7 +118,10 @@ const AI_TRIES = [["claude-haiku-5-5", 2000, { thinking: { type: "disabled" } }]
 //   netlify  Netlify's AI gateway, which needs no key and is billed in Netlify credits.
 // If the own key is refused, out of credit, too busy or unreachable, the other door is tried, so the button keeps working.
 // The key is never written into this code, never sent to a browser and never shown in an answer.
+//   vault    the Claude API key the master admin entered in the workspace (server/vault.mjs). When there is one, it is asked first
+//            and it powers every AI feature of the app. The two doors below only stand in while it is refused or cannot be reached.
 const doors = () => [
+  ...(V.current() ? [{ name: "vault", url: "https://api.anthropic.com", key: V.current() }] : []),
   ...(String(process.env.TC_CLAUDE_KEY || "").trim() ? [{ name: "own", url: "https://api.anthropic.com", key: String(process.env.TC_CLAUDE_KEY).trim() }] : []),
   ...(process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_API_KEY ? [{ name: "netlify", url: process.env.ANTHROPIC_BASE_URL.replace(/\/+$/, ""), key: process.env.ANTHROPIC_API_KEY }] : [])];
 const aiOn = () => doors().length > 0;
@@ -659,6 +663,7 @@ export default async (req, context) => {
       const u = await one(`INSERT INTO users (email, name, role, pass, must_change) VALUES ($1, $2, 'admin', $3, false)
                            ON CONFLICT (email) DO UPDATE SET role = 'admin', pass = EXCLUDED.pass, must_change = false, active = true, name = EXCLUDED.name
                            RETURNING id, email, name, role, must_change AS "mustChange"`, [email, str(b.name, 80) || email, await A.hashPassword(b.password)]);
+      await q(`UPDATE users SET master = true WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM users WHERE master)`, [u.id]); u.master = true;       // the first account is the master admin
       await log(u.name, "setup", "Admin account created");
       return json({ user: A.publicUser(u) }, 201, { "set-cookie": A.cookieFor(req, await A.startSession(u.id)) });
     }
@@ -669,7 +674,7 @@ export default async (req, context) => {
       const tries = await one(`SELECT count(*) FILTER (WHERE email = $1 AND src = $2)::int AS es, count(*) FILTER (WHERE email = $1)::int AS e, count(*) FILTER (WHERE src = $2)::int AS s
                                FROM login_attempts WHERE NOT ok AND at > now() - interval '15 minutes'`, [email, src]);
       if (tries.es >= 8 || tries.s >= 30 || tries.e >= 40) return fail(429, "Too many tries. Wait 15 minutes, then try again.");
-      const u = await one(`SELECT id, email, name, role, pass, must_change AS "mustChange" FROM users WHERE email = $1 AND active`, [email]);
+      const u = await one(`SELECT id, email, name, role, master, pass, must_change AS "mustChange" FROM users WHERE email = $1 AND active`, [email]);
       // The check runs even when the email is unknown, so the answer takes the same time either way.
       const ok = await A.checkPassword(String(b.password ?? ""), u ? u.pass : "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=") && !!u;
       await q(`INSERT INTO login_attempts (email, src, ok) VALUES ($1, $2, $3)`, [email, src, ok]);
@@ -698,7 +703,8 @@ export default async (req, context) => {
       return json({ user: A.publicUser({ ...me, mustChange: false }) });
     }
     if (me.mustChange) return fail(403, "Choose your own password first.", { mustChange: true });
-    const can = (...roles) => roles.includes(me.role), editor = can("ship", "management", "admin"), isAdmin = me.role === "admin";
+    const can = (...roles) => roles.includes(me.role), editor = can("ship", "management", "admin"), isAdmin = me.role === "admin", isMaster = isAdmin && me.master === true;
+    await V.load();       // the Claude API key of the master admin, for every AI feature below
     // Each ship is a workspace of its own, with a crew of its own. Someone of the ship team works on exactly one ship and gets nothing
     // of any other: no cruise, guest, rating, report or activity. Management, executives and the admin have the whole fleet.
     // A ship team login without a ship (added by an older version of this app) belongs to the first ship, never to all of them.
@@ -708,6 +714,36 @@ export default async (req, context) => {
     const NOTMINE = () => fail(403, "This cruise belongs to a ship you do not work on.");
     const askedShip = () => { const x = slug(url.searchParams.get("ship")); return sees(x) ? x : ""; };
     if (!myShips.length) return fail(403, "Your login is not assigned to a ship yet. Ask your manager.");
+    /* ---------- the Claude API key that powers every AI feature. Admins see whether there is one. Only the master admin enters,
+       replaces, tests or removes it, and each of those asks for the master admin's own password again. The key itself never
+       leaves the server: the workspace gets its last four characters and nothing more. ---------- */
+    if (path === "aikey") {
+      if (!isAdmin) return fail(403, "Only the admin can see this.");
+      const view = async () => ({ ...(await V.status()), master: isMaster, ready: V.ready(), via: (doors()[0] || {}).name || "" });
+      if (m === "GET") return json(await view());
+      if (!isMaster) return fail(403, "Only the master admin can change the Claude API key.");
+      if (m !== "PUT" && m !== "POST" && m !== "DELETE") return fail(405, "Not allowed.");
+      const b = await body(req);
+      // The password again, with the same limit as the sign in: 8 wrong tries in 15 minutes.
+      const tries = (await one(`SELECT count(*)::int AS n FROM login_attempts WHERE email = $1 AND NOT ok AND at > now() - interval '15 minutes'`, [me.email])).n;
+      if (tries >= 8) return fail(429, "Too many tries. Wait 15 minutes, then try again.");
+      const row = await one(`SELECT pass FROM users WHERE id = $1`, [me.id]);
+      if (!(await A.checkPassword(String(b.password ?? ""), row.pass))) { await q(`INSERT INTO login_attempts (email, src, ok) VALUES ($1, $2, false)`, [me.email, src]); return fail(403, "Your password is not right."); }
+      if (m === "POST") {                              // test the key that is stored
+        const k = await V.load(true); if (!k) return fail(400, "There is no key to test.");
+        const a = await V.ask(k); if (a.ok) await V.checkedNow();
+        return json({ ...(await view()), test: a.ok ? "ok" : a.bad ? "refused" : "unreachable" });
+      }
+      if (m === "DELETE") { await V.remove(); await log(me.name, "ai_key", "Claude API key removed"); return json(await view()); }
+      const key = String(b.key ?? "").trim();
+      if (!V.ready()) return fail(503, "The safe for the key is not set up on this site yet. Tell Claude: the vault secret is missing in Netlify.");
+      if (!V.looksRight(key)) return fail(400, "That does not look like a Claude API key. It starts with sk-ant- and has no spaces.");
+      const a = await V.ask(key);
+      if (a.bad) return fail(400, "Claude does not accept this key. Check that you copied all of it and that it is still active in the Claude Console.");
+      if (!a.ok) return fail(502, "Claude could not be reached to check the key. Nothing was saved. Try again in a minute.");
+      await V.store(key, me.name); await log(me.name, "ai_key", `Claude API key saved, ending in ${V.hintOf(key)}`);
+      return json(await view());
+    }
     // The crew code: the ship team reads it to give it to the crew, management and admin set a new one.
     if (path === "crewcode") {
       const at = askedShip() || myShips[0].id;                  // every ship has a crew key of its own
@@ -1232,14 +1268,14 @@ export default async (req, context) => {
       // A workspace that was open before there were ships does not say it: then it is the first ship.
       const shipPick = (role, v, was) => { if (role !== "ship") return []; const l = Array.isArray(v) ? v.map(String) : was && was.length ? was : [FIRST]; return l.length === 1 && SH.some(x => x.id === l[0]) ? l : null; };
       const whereOf = p => (p.role === "ship" ? (p.ships || [])[0] || FIRST : ""), shipName = id => (SH.find(y => y.id === id) || { name: id }).name;       // the activity of a person belongs to the ship of that person
-      const list = async () => (await q(`SELECT id, email, name, role, active, ships, must_change AS "mustChange", last_login AS "lastLogin" FROM users ORDER BY active DESC, role, name`)).map(u => ({ ...u, ships: u.role === "ship" ? (u.ships.length ? u.ships.slice(0, 1) : [FIRST]) : [], id: String(u.id), lastLogin: u.lastLogin ? new Date(u.lastLogin).getTime() : null }));
+      const list = async () => (await q(`SELECT id, email, name, role, master, active, ships, must_change AS "mustChange", last_login AS "lastLogin" FROM users ORDER BY active DESC, role, master DESC, name`)).map(u => ({ ...u, master: u.role === "admin" && u.master === true, ships: u.role === "ship" ? (u.ships.length ? u.ships.slice(0, 1) : [FIRST]) : [], id: String(u.id), lastLogin: u.lastLogin ? new Date(u.lastLogin).getTime() : null }));
       if (path === "users" && m === "GET") return json({ users: await list() });
       if (path === "users" && m === "POST") {
         const b = await body(req), email = str(b.email, 200).toLowerCase(), name = str(b.name, 80), role = ROLES.includes(b.role) ? b.role : "";
         if (!name) return fail(400, "Enter the person's name.");
         if (!EMAIL.test(email)) return fail(400, "Enter a valid email address.");
         if (!role) return fail(400, "Choose an access level.");
-        if (role === "admin" && !isAdmin) return fail(403, "Only an admin can give admin access.");
+        if (role === "admin" && !isMaster) return fail(403, "Only the master admin can give admin access.");
         const at = shipPick(role, b.ships); if (at === null) return fail(400, "Choose the one ship this person works on.");
         if (await one(`SELECT 1 AS x FROM users WHERE email = $1`, [email])) return fail(409, "That email already has a login.");
         const code = A.tempCode();
@@ -1247,12 +1283,15 @@ export default async (req, context) => {
         await log(me.name, "user_added", `${name}, ${role}${at.length ? ", " + shipName(at[0]) : ""}`, at[0] || "");
         return json({ users: await list(), code, email }, 201);
       }
-      const id = path.split("/")[1], u = await one(`SELECT id, name, role, active, ships FROM users WHERE id = $1`, [id]);
+      const id = path.split("/")[1], u = await one(`SELECT id, name, role, master, active, ships FROM users WHERE id = $1`, [id]);
       if (!u) return fail(404, "That person no longer exists.");
       if (m === "PATCH") {
         const b = await body(req), self = String(u.id) === String(me.id); let code = null;
-        // Admin accounts can only be touched by an admin. Nobody can lock themselves out, and one admin must always remain.
-        if ((u.role === "admin" || b.role === "admin") && !isAdmin) return fail(403, "Only an admin can change admin access.");
+        // There is one master admin, and that account stays as it is: nobody lowers it or removes it, not even the master admin.
+        // Admins can be several, and they can never remove or change each other: only the master admin touches an admin account.
+        if ((u.role === "admin" || b.role === "admin") && !isMaster && !(self && u.role === "admin" && (b.role === undefined || b.role === "admin"))) return fail(403, "Only the master admin can change an admin.");
+        if (u.master && !self) return fail(403, "Only the master admin can change this account.");
+        if (u.master && ((ROLES.includes(b.role) && b.role !== "admin") || b.active === false)) return fail(400, "The master admin always keeps this access.");
         const top = ["management", "admin"], loses = (ROLES.includes(b.role) && top.indexOf(b.role) < top.indexOf(u.role)) || (b.active === false && top.includes(u.role));
         if (loses && self) return fail(400, "You cannot lower or remove your own access.");
         if (u.role === "admin" && u.active && ((ROLES.includes(b.role) && b.role !== "admin") || b.active === false) && (await admins()) <= 1) return fail(400, "There must always be one admin.");

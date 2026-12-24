@@ -38,7 +38,22 @@ Everything runs on GitHub and Netlify. Nothing else.
 | After the cruise: make, change and close the two survey links | No | Yes | No | Yes |
 | Read what the client answered | No | Yes | Yes | Yes |
 | Client brand of a cruise, the list of ships | No | No | No | Yes |
-| Give or remove admin access | No | No | No | Yes |
+| Give or remove admin access | No | No | No | Master admin only |
+| Enter, test, replace or remove the Claude API key | No | No | No | Master admin only |
+
+### Admin and master admin
+
+- There is exactly one master admin: the first admin of the app. The database refuses a second one. This access cannot be lowered or removed.
+- Admins can be several. They cannot remove, lower or reset each other, and they cannot touch the master admin. Only the master admin does that.
+- Only the master admin gives admin access.
+
+### The Claude API key
+
+- The master admin enters one Claude API key on the Team page. It powers every AI feature: the assistant, city pages, the Event Order import, guest lists, the ship location and FraudProt.
+- Before it is saved the key is checked with Claude. Saving, testing, replacing and removing each ask for the master admin's password again.
+- It is stored encrypted (AES-256-GCM, `server/vault.mjs`). The secret that opens it is the Netlify setting `TC_VAULT_KEY`, or `TC_SETUP_CODE` when that one is not set. If that setting is ever changed, the key must be entered again.
+- The key is never sent to a browser, a report or a log. The workspace shows its last four characters only.
+- While no key is saved, or while Claude refuses it, the AI falls back to `TC_CLAUDE_KEY` and then to Netlify's AI gateway, so the buttons keep working. The card on the Team page says which one is in use.
 
 The ship team works on one ship and sees nothing of the others. Management, executives and the admin have the whole fleet (see "Several ships").
 
