@@ -120,8 +120,11 @@ const AI_TRIES = [["claude-haiku-5-5", 2000, { thinking: { type: "disabled" } }]
 // The key is never written into this code, never sent to a browser and never shown in an answer.
 //   vault    the Claude API key the master admin entered in the workspace (server/vault.mjs). When there is one, it is asked first
 //            and it powers every AI feature of the app. The two doors below only stand in while it is refused or cannot be reached.
+//            The master admin can switch that backup off: then the AI runs on the vault key only, and stops when that key stops.
 const doors = () => [
   ...(V.current() ? [{ name: "vault", url: "https://api.anthropic.com", key: V.current() }] : []),
+  ...(V.backup() ? spare() : [])];
+const spare = () => [
   ...(String(process.env.TC_CLAUDE_KEY || "").trim() ? [{ name: "own", url: "https://api.anthropic.com", key: String(process.env.TC_CLAUDE_KEY).trim() }] : []),
   ...(process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_API_KEY ? [{ name: "netlify", url: process.env.ANTHROPIC_BASE_URL.replace(/\/+$/, ""), key: process.env.ANTHROPIC_API_KEY }] : [])];
 const aiOn = () => doors().length > 0;
@@ -719,16 +722,23 @@ export default async (req, context) => {
        leaves the server: the workspace gets its last four characters and nothing more. ---------- */
     if (path === "aikey") {
       if (!isAdmin) return fail(403, "Only the admin can see this.");
-      const view = async () => ({ ...(await V.status()), master: isMaster, ready: V.ready(), via: (doors()[0] || {}).name || "" });
+      const view = async () => ({ ...(await V.status()), master: isMaster, ready: V.ready(), via: (doors()[0] || {}).name || "", spare: spare().map(x => x.name) });
       if (m === "GET") return json(await view());
       if (!isMaster) return fail(403, "Only the master admin can change the Claude API key.");
-      if (m !== "PUT" && m !== "POST" && m !== "DELETE") return fail(405, "Not allowed.");
+      if (m !== "PUT" && m !== "POST" && m !== "DELETE" && m !== "PATCH") return fail(405, "Not allowed.");
       const b = await body(req);
       // The password again, with the same limit as the sign in: 8 wrong tries in 15 minutes.
       const tries = (await one(`SELECT count(*)::int AS n FROM login_attempts WHERE email = $1 AND NOT ok AND at > now() - interval '15 minutes'`, [me.email])).n;
       if (tries >= 8) return fail(429, "Too many tries. Wait 15 minutes, then try again.");
       const row = await one(`SELECT pass FROM users WHERE id = $1`, [me.id]);
       if (!(await A.checkPassword(String(b.password ?? ""), row.pass))) { await q(`INSERT INTO login_attempts (email, src, ok) VALUES ($1, $2, false)`, [me.email, src]); return fail(403, "Your password is not right."); }
+      if (m === "PATCH") {                             // the backup: on or off
+        if (typeof b.backup !== "boolean") return fail(400, "Say whether the backup is on or off.");
+        // Off only while a key is stored and can be opened. Otherwise the AI of the whole app would stop with one click.
+        if (!b.backup && !(await V.load(true))) return fail(400, "Enter your Claude API key first. Without it the AI would stop.");
+        await V.setBackup(b.backup); await log(me.name, "ai_key", b.backup ? "AI backup switched on" : "AI backup switched off");
+        return json(await view());
+      }
       if (m === "POST") {                              // test the key that is stored
         const k = await V.load(true); if (!k) return fail(400, "There is no key to test.");
         const a = await V.ask(k); if (a.ok) await V.checkedNow();

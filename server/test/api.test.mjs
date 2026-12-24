@@ -177,7 +177,7 @@ test("one master admin: admins never remove each other, and only the master admi
   const KEY = "sk-ant-api03-" + "aB3_".repeat(10) + "WXYZ";
   try {
     assert.equal((await guest("GET", "aikey")).status, 401); assert.equal((await exec("GET", "aikey")).status, 403);
-    assert.deepEqual((await adm("GET", "aikey")).body, { set: false, master: false, ready: true, via: "" });                                 // an admin sees the state
+    assert.deepEqual((await adm("GET", "aikey")).body, { set: false, backup: true, master: false, ready: true, via: "", spare: [] });                                 // an admin sees the state
     assert.equal((await adm("PUT", "aikey", { key: KEY, password: "carmens-password-1" })).status, 403);                                   // and cannot enter a key
     assert.equal((await boss("PUT", "aikey", { key: KEY, password: "wrong" })).status, 403);                                              // the password again
     assert.equal((await boss("PUT", "aikey", { key: "hello", password: "first-password-1" })).status, 400);
@@ -192,11 +192,21 @@ test("one master admin: admins never remove each other, and only the master admi
     const ws = (await boss("GET", "workspace")).body; assert.equal(ws.ai, true); assert.equal(ws.aiVia, "vault");                        // it powers the AI of the app
     asked.length = 0; assert.equal((await boss("POST", "aikey", { password: "first-password-1" })).body.test, "ok"); assert.deepEqual(asked[0], ["https://api.anthropic.com/v1/models?limit=1", KEY]);
     verdict = 401; assert.equal((await boss("POST", "aikey", { password: "first-password-1" })).body.test, "refused");
+    // the backup: the key kept in the Netlify settings stands in, until the master admin switches it off
+    process.env.TC_CLAUDE_KEY = "spare-key"; const on = (await boss("GET", "aikey")).body; assert.equal(on.backup, true); assert.deepEqual(on.spare, ["own"]);
+    assert.equal((await adm("PATCH", "aikey", { backup: false, password: "carmens-password-1" })).status, 403); assert.equal((await boss("PATCH", "aikey", { backup: false, password: "wrong" })).status, 403);
+    const off = await boss("PATCH", "aikey", { backup: false, password: "first-password-1" }); assert.equal(off.body.backup, false); assert.equal(off.body.via, "vault");
+    // off: a city page is asked of the key of the master admin and of nothing else, also when Claude refuses that key
+    asked.length = 0; await boss("POST", "city", { port: "Bamberg", country: "Germany", titles: [] }); assert.ok(asked.length > 0 && asked.every(a => a[1] === KEY), JSON.stringify(asked.map(a => a[1])));
+    await boss("PATCH", "aikey", { backup: true, password: "first-password-1" });
+    asked.length = 0; await boss("POST", "city", { port: "Bamberg", country: "Germany", titles: [] }); assert.ok(asked.some(a => a[1] === "spare-key"));      // on: the spare key gets its turn
+    await boss("PATCH", "aikey", { backup: false, password: "first-password-1" });
     assert.equal((await adm("DELETE", "aikey", { password: "carmens-password-1" })).status, 403);
-    const gone = await boss("DELETE", "aikey", { password: "first-password-1" }); assert.equal(gone.body.set, false); assert.equal(gone.body.via, "");
+    const gone = await boss("DELETE", "aikey", { password: "first-password-1" }); assert.equal(gone.body.set, false); assert.equal(gone.body.via, "own"); assert.equal(gone.body.backup, true);      // without a key the backup is on again
+    assert.equal((await boss("PATCH", "aikey", { backup: false, password: "first-password-1" })).status, 400); delete process.env.TC_CLAUDE_KEY;                             // and cannot be switched off
     assert.equal((await one(`SELECT count(*)::int AS n FROM vault`)).n, 0);
     const acts = (await (await import("../db.mjs")).q(`SELECT detail FROM activity WHERE kind = 'ai_key' ORDER BY id`)).map(x => x.detail);
-    assert.deepEqual(acts, ["Claude API key saved, ending in WXYZ", "Claude API key removed"]);
+    assert.deepEqual(acts, ["Claude API key saved, ending in WXYZ", "AI backup switched off", "AI backup switched on", "AI backup switched off", "Claude API key removed"]);
   } finally { globalThis.fetch = real; }
 });
 test("usage counts: sent without a login, read by executives and the admin only", async () => {

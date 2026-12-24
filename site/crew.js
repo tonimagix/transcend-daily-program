@@ -1489,18 +1489,21 @@ function aiKeyHTML(){
   if (!S.aikey){ loadAiKey(); return `<h2 class="h2">The <em>AI key</em></h2><p class="cw-hint">Loading</p>`; }
   const k = S.aikey, m = isMaster(), dots = "\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ";
   const state = !k.set ? `<span class="kst off">No key saved</span>` : !k.readable ? `<span class="kst bad">Saved, but it cannot be opened. Enter it again.</span>` : `<span class="kst ok">Active</span>`;
-  const runs = k.via === "vault" ? "Every AI feature runs on this key." : k.via ? "No key of your own is in use. The AI runs on the Netlify account for now." : "The AI is switched off until a key is saved.";
+  const runs = k.via === "vault" ? "Every AI feature runs on this key." : k.via ? "No key is entered here. The AI runs on the backup in the Netlify settings for now." : "The AI is switched off until a key is saved.";
+  const has = (k.spare || []).length > 0, bk = !k.set ? (has ? "On. It runs the AI until a key is entered here." : "Nothing is stored in the Netlify settings.") : k.backup ? (has ? "On. If this key stops working, the AI carries on with the key in the Netlify settings." : "On, but nothing is stored in the Netlify settings.") : "Off. The AI runs on this key only. If this key stops, the AI stops.";
   return `<h2 class="h2">The <em>AI key</em></h2><p class="body">One Claude API key powers every AI feature of this app: ${KEYUSE}. It is billed to the Claude account the key belongs to.</p>
     <div class="keycard"><div class="keytop"><span class="caps">Claude API key</span>${state}</div>
       <p class="keyval">${k.set ? `sk-ant-${dots}<b>${esc(k.hint)}</b>` : "Not entered yet"}</p>
-      <dl class="kv">${k.set ? `<div><dt class="caps">Saved by</dt><dd>${esc(k.by)}, ${esc(dayClock(k.at))}</dd></div><div><dt class="caps">Last checked with Claude</dt><dd>${k.checked ? esc(dayClock(k.checked)) : "Not yet"}</dd></div>` : ""}<div><dt class="caps">In use now</dt><dd>${runs}</dd></div></dl>
+      <dl class="kv">${k.set ? `<div><dt class="caps">Saved by</dt><dd>${esc(k.by)}, ${esc(dayClock(k.at))}</dd></div><div><dt class="caps">Last checked with Claude</dt><dd>${k.checked ? esc(dayClock(k.checked)) : "Not yet"}</dd></div>` : ""}<div><dt class="caps">In use now</dt><dd>${runs}</dd></div><div><dt class="caps">Backup</dt><dd>${bk}</dd></div></dl>
       <p class="keysafe">Stored encrypted. Never shown again, never sent to a browser, never in a report or a log.</p>
-      ${m ? `<div class="acts"><button class="cw-btn" data-c="keyset">${k.set ? "Replace the key" : "Enter the key"}</button>${k.set ? `<button class="cw-btn out" data-c="keytest">Test it now</button><button class="cw-link red" data-c="keyrm">Remove the key</button>` : ""}</div>` : `<p class="cw-hint">Only the master admin can enter or change this key.</p>`}</div>`;
+      ${m ? `<div class="acts"><button class="cw-btn" data-c="keyset">${k.set ? "Replace the key" : "Enter the key"}</button>${k.set ? `<button class="cw-btn out" data-c="keytest">Test it now</button><button class="cw-btn out" data-c="key${k.backup ? "bkoff" : "bkon"}">Switch the backup ${k.backup ? "off" : "on"}</button><button class="cw-link red" data-c="keyrm">Remove the key</button>` : ""}</div>` : `<p class="cw-hint">Only the master admin can enter or change this key.</p>`}</div>`;
 }
 async function loadAiKey(){ try { S.aikey = await TC.api("GET", "aikey"); } catch(e){ S.aikey = {set:false, master:isMaster(), via:""}; if (e.status !== 403) toast(e.message); } if (section === "team") renderMain(); }
 function keySheet(what){
   const k = S.aikey || {}, T = {set:[k.set ? `Replace the <em>key?</em>` : `Enter the <em>key</em>`, k.set ? "The new key takes over at once. The old one is no longer used here." : "Copy it from the Claude Console and paste it here. It is checked with Claude before it is saved.", k.set ? "Yes, replace the key" : "Check and save the key"],
-    test:[`Test the <em>key</em>`, "Claude is asked whether it still accepts this key. The test costs nothing.", "Test it now"], rm:[`Remove the <em>key?</em>`, "Every AI feature of the app stops using it at once. You can enter a key again at any time.", "Yes, remove the key"]}[what];
+    test:[`Test the <em>key</em>`, "Claude is asked whether it still accepts this key. The test costs nothing.", "Test it now"], bkoff:[`Switch the backup <em>off?</em>`, "From then on the AI runs on the key entered here and on nothing else. The key in the Netlify settings is no longer used. If the key here stops working or runs out of credit, the AI stops until it is fixed.", "Yes, switch the backup off"],
+    bkon:[`Switch the backup <em>on?</em>`, "If the key entered here stops working, the AI carries on with the key in the Netlify settings.", "Yes, switch the backup on"],
+    rm:[`Remove the <em>key?</em>`, "Every AI feature of the app stops using it at once, and the backup is switched on again. You can enter a key again at any time.", "Yes, remove the key"]}[what];
   TC.sheet("Claude API key", `<div><h2 id="dlgTitle">${T[0]}</h2><p class="lede">${T[1]}</p></div>
     ${what === "set" ? `<div class="field"><label class="caps" for="keyNew">Claude API key</label><input id="keyNew" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-"></div>` : ""}
     <div class="field"><label class="caps" for="keyPass">Your password, to confirm it is you</label><input id="keyPass" type="password" autocomplete="current-password"></div>
@@ -1509,10 +1512,10 @@ function keySheet(what){
 async function keyGo(b){
   if (b.disabled) return; const what = b.dataset.v, key = what === "set" ? document.getElementById("keyNew").value.trim() : "", password = document.getElementById("keyPass").value;
   if (what === "set" && !key) return TC.fail("Paste the key first."); if (!password) return TC.fail("Type your password.");
-  if (what !== "test" && !sure(b, what === "rm" ? "Click again to remove it" : "Click again to save it")) return;
+  if (what !== "test" && !sure(b, what === "rm" ? "Click again to remove it" : what === "set" ? "Click again to save it" : "Click again to confirm")) return;
   b.disabled = true; const was = b.textContent; b.textContent = "One moment";
-  try { const r = await TC.api(what === "set" ? "PUT" : what === "rm" ? "DELETE" : "POST", "aikey", {password, ...(key ? {key} : {})}); S.aikey = r; S.ai = !!r.via; TC.closeSheet(); renderMain();
-    toast(what === "set" ? "The key is saved. Claude accepted it." : what === "rm" ? "The key is removed." : r.test === "ok" ? "The key works. Claude accepted it." : r.test === "refused" ? "Claude refused this key. Replace it." : "Claude could not be reached. Try again in a minute."); }
+  try { const r = await TC.api(what === "set" ? "PUT" : what === "rm" ? "DELETE" : what === "test" ? "POST" : "PATCH", "aikey", {password, ...(key ? {key} : {}), ...(what === "bkoff" ? {backup:false} : what === "bkon" ? {backup:true} : {})}); S.aikey = r; S.ai = !!r.via; TC.closeSheet(); renderMain();
+    toast(what === "set" ? "The key is saved. Claude accepted it." : what === "rm" ? "The key is removed." : what === "bkoff" ? "The backup is off. The AI runs on this key only." : what === "bkon" ? "The backup is on." : r.test === "ok" ? "The key works. Claude accepted it." : r.test === "refused" ? "Claude refused this key. Replace it." : "Claude could not be reached. Try again in a minute."); }
   catch(e){ if (e.status === 401){ TC.closeSheet(); return signedOut(); } b.disabled = false; b.textContent = was; TC.fail(e.message); }
 }
 const brandOf = () => { const c = cruiseOf(S.cur); return (c && c.brand) || null; };
@@ -1904,7 +1907,7 @@ function onClick(ev){
   else if (c === "flship"){ S.fleet = false; if (b.dataset.v === S.ship) renderMain(null, true); else openShip(b.dataset.v); }
   else if (c === "ushipgo") uShipGo(b);
   else if (c === "shipadd" || c === "shipname") shipSave(b, c);
-  else if (c === "keyset" || c === "keytest" || c === "keyrm") keySheet(c.slice(3));
+  else if (c === "keyset" || c === "keytest" || c === "keyrm" || c === "keybkoff" || c === "keybkon") keySheet(c.slice(3));
   else if (c === "keygo") keyGo(b);
   else if (c === "movego") moveGo(b);
   else if (c.startsWith("br")) brandClick(b, c);

@@ -31,25 +31,29 @@ export const looksRight = k => /^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(k);
 export const hintOf = k => k.slice(-4);
 
 // The key in use. Read from the database at most every 30 seconds for each running copy of the server.
-let cur = { key: "", at: 0 };
+// backup: may the AI fall back to the Netlify settings while this key is missing or refused. The master admin switches it.
+// It can only be off while a key is stored: without a row in the safe there is nothing to run on, so the backup is on.
+let cur = { key: "", backup: true, at: 0 };
 export const current = () => cur.key;
+export const backup = () => cur.backup || !cur.key;
 export async function load(force = false) {
   if (!force && Date.now() - cur.at < 30000) return cur.key;
-  try { const r = await one(`SELECT secret FROM vault WHERE name = $1`, [NAME]); cur = { key: r ? open(r.secret) : "", at: Date.now() }; }
+  try { const r = await one(`SELECT secret, backup FROM vault WHERE name = $1`, [NAME]); cur = { key: r ? open(r.secret) : "", backup: r ? r.backup : true, at: Date.now() }; }
   catch (e) { console.error("vault not readable", String(e && e.message).slice(0, 120)); }       // the last known key stays in use
   return cur.key;
 }
 export async function status() {
-  const r = await one(`SELECT secret, hint, set_by AS "by", set_at AS "at", checked_at AS "checked" FROM vault WHERE name = $1`, [NAME]);
-  if (!r) return { set: false };
-  return { set: true, hint: r.hint, by: r.by, at: new Date(r.at).getTime(), checked: r.checked ? new Date(r.checked).getTime() : null, readable: !!open(r.secret) };
+  const r = await one(`SELECT secret, backup, hint, set_by AS "by", set_at AS "at", checked_at AS "checked" FROM vault WHERE name = $1`, [NAME]);
+  if (!r) return { set: false, backup: true };
+  return { set: true, backup: r.backup || !open(r.secret), hint: r.hint, by: r.by, at: new Date(r.at).getTime(), checked: r.checked ? new Date(r.checked).getTime() : null, readable: !!open(r.secret) };
 }
 export async function store(key, by) {
   await q(`INSERT INTO vault (name, secret, hint, set_by, set_at, checked_at) VALUES ($1, $2, $3, $4, now(), now())
            ON CONFLICT (name) DO UPDATE SET secret = EXCLUDED.secret, hint = EXCLUDED.hint, set_by = EXCLUDED.set_by, set_at = now(), checked_at = now()`, [NAME, seal(key), hintOf(key), by]);
-  cur = { key, at: Date.now() };
+  cur = { key, backup: cur.backup, at: Date.now() }; await load(true);
 }
-export async function remove() { await q(`DELETE FROM vault WHERE name = $1`, [NAME]); cur = { key: "", at: Date.now() }; }
+export async function setBackup(on) { await q(`UPDATE vault SET backup = $2 WHERE name = $1`, [NAME, !!on]); await load(true); }
+export async function remove() { await q(`DELETE FROM vault WHERE name = $1`, [NAME]); cur = { key: "", backup: true, at: Date.now() }; }
 export const checkedNow = () => q(`UPDATE vault SET checked_at = now() WHERE name = $1`, [NAME]);
 
 // Asks Claude whether it accepts the key. Listing the models costs nothing.

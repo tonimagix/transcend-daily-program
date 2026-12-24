@@ -54,6 +54,7 @@ Everything runs on GitHub and Netlify. Nothing else.
 - It is stored encrypted (AES-256-GCM, `server/vault.mjs`). The secret that opens it is the Netlify setting `TC_VAULT_KEY`, or `TC_SETUP_CODE` when that one is not set. If that setting is ever changed, the key must be entered again.
 - The key is never sent to a browser, a report or a log. The workspace shows its last four characters only.
 - While no key is saved, or while Claude refuses it, the AI falls back to `TC_CLAUDE_KEY` and then to Netlify's AI gateway, so the buttons keep working. The card on the Team page says which one is in use.
+- That backup has a switch on the same card, for the master admin only. Off: the AI runs on the key of the master admin and on nothing else. It can only be off while a key is stored. To cut the old key off for good, also delete `TC_CLAUDE_KEY` in the Netlify settings.
 
 The ship team works on one ship and sees nothing of the others. Management, executives and the admin have the whole fleet (see "Several ships").
 
