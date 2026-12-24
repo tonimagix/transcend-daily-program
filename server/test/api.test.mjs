@@ -152,6 +152,53 @@ test("admin level: only an admin gives it, and one admin always remains", async 
   assert.equal((await boss("PATCH", "users/" + cid, { role: "admin" })).body.users.find(u => u.id === cid).role, "admin");
   assert.equal((await mgr("GET", "insights")).status, 200);
 });
+test("one master admin: admins never remove each other, and only the master admin holds the Claude API key", async () => {
+  const { one } = await import("../db.mjs"), list = (await boss("GET", "users")).body.users, me = list.find(u => u.email === "boss@ship.co"), carmen = list.find(u => u.email === "carmen@hq.co");
+  assert.equal(me.master, true); assert.equal(carmen.master, false); assert.equal(list.filter(u => u.master).length, 1);                    // the first account is the master admin, and the only one
+  assert.equal((await boss("GET", "me")).body.user.master, true);
+  await assert.rejects(() => one(`UPDATE users SET master = true WHERE id = $1 RETURNING id`, [carmen.id]));                                // the database refuses a second one
+  const adm = browser(); await adm("POST", "login", { email: "carmen@hq.co", password: "carmens-password-1" });
+  assert.equal((await adm("GET", "me")).body.user.master, false);
+  // a second admin, added by the master admin
+  const b2 = await boss("POST", "users", { name: "Second", email: "second@hq.co", role: "admin" }), sid = b2.body.users.find(u => u.email === "second@hq.co").id;
+  assert.equal(b2.status, 201);
+  // admins: cannot hand out admin, cannot remove, lower or reset each other, cannot touch the master admin
+  assert.equal((await adm("POST", "users", { name: "Y", email: "y3@hq.co", role: "admin" })).status, 403);
+  assert.equal((await adm("PATCH", "users/" + shipId, { role: "admin" })).status, 403);
+  for (const change of [{ active: false }, { role: "management" }, { reset: true }, { name: "Renamed" }]) { assert.equal((await adm("PATCH", "users/" + sid, change)).status, 403, JSON.stringify(change)); assert.equal((await adm("PATCH", "users/" + me.id, change)).status, 403, JSON.stringify(change)); }
+  assert.equal((await adm("PATCH", "users/" + shipId, {})).status, 200);                                               // everyone below admin: as before
+  // the master admin: can remove any admin, and can never lose the own access
+  assert.equal((await boss("PATCH", "users/" + me.id, { active: false })).status, 400); assert.equal((await boss("PATCH", "users/" + me.id, { role: "management" })).status, 400);
+  assert.equal((await boss("PATCH", "users/" + sid, { active: false })).body.users.find(u => u.id === sid).active, false);
+
+  // the Claude API key
+  const real = globalThis.fetch, asked = []; let verdict = 200;
+  globalThis.fetch = async (u, o = {}) => { asked.push([String(u), o.headers && o.headers["x-api-key"]]); return new Response("{}", { status: verdict }); };
+  const KEY = "sk-ant-api03-" + "aB3_".repeat(10) + "WXYZ";
+  try {
+    assert.equal((await guest("GET", "aikey")).status, 401); assert.equal((await exec("GET", "aikey")).status, 403);
+    assert.deepEqual((await adm("GET", "aikey")).body, { set: false, master: false, ready: true, via: "" });                                 // an admin sees the state
+    assert.equal((await adm("PUT", "aikey", { key: KEY, password: "carmens-password-1" })).status, 403);                                   // and cannot enter a key
+    assert.equal((await boss("PUT", "aikey", { key: KEY, password: "wrong" })).status, 403);                                              // the password again
+    assert.equal((await boss("PUT", "aikey", { key: "hello", password: "first-password-1" })).status, 400);
+    verdict = 401; assert.equal((await boss("PUT", "aikey", { key: KEY, password: "first-password-1" })).status, 400);                    // Claude refuses it: not saved
+    verdict = 500; assert.equal((await boss("PUT", "aikey", { key: KEY, password: "first-password-1" })).status, 502);                    // Claude not reachable: not saved
+    assert.equal((await boss("GET", "aikey")).body.set, false);
+    verdict = 200; const saved = await boss("PUT", "aikey", { key: KEY, password: "first-password-1" });
+    assert.equal(saved.status, 200); assert.equal(saved.body.set, true); assert.equal(saved.body.hint, "WXYZ"); assert.equal(saved.body.via, "vault"); assert.equal(saved.body.by, "Antonio");
+    assert.ok(!JSON.stringify(saved.body).includes(KEY)); assert.ok(!JSON.stringify((await adm("GET", "aikey")).body).includes(KEY));     // the key never comes back
+    const row = await one(`SELECT secret FROM vault WHERE name = 'claude'`);
+    assert.ok(row.secret.startsWith("v1.") && !row.secret.includes("sk-ant") && !row.secret.includes("WXYZ"));                           // and is not readable in the database
+    const ws = (await boss("GET", "workspace")).body; assert.equal(ws.ai, true); assert.equal(ws.aiVia, "vault");                        // it powers the AI of the app
+    asked.length = 0; assert.equal((await boss("POST", "aikey", { password: "first-password-1" })).body.test, "ok"); assert.deepEqual(asked[0], ["https://api.anthropic.com/v1/models?limit=1", KEY]);
+    verdict = 401; assert.equal((await boss("POST", "aikey", { password: "first-password-1" })).body.test, "refused");
+    assert.equal((await adm("DELETE", "aikey", { password: "carmens-password-1" })).status, 403);
+    const gone = await boss("DELETE", "aikey", { password: "first-password-1" }); assert.equal(gone.body.set, false); assert.equal(gone.body.via, "");
+    assert.equal((await one(`SELECT count(*)::int AS n FROM vault`)).n, 0);
+    const acts = (await (await import("../db.mjs")).q(`SELECT detail FROM activity WHERE kind = 'ai_key' ORDER BY id`)).map(x => x.detail);
+    assert.deepEqual(acts, ["Claude API key saved, ending in WXYZ", "Claude API key removed"]);
+  } finally { globalThis.fetch = real; }
+});
 test("usage counts: sent without a login, read by executives and the admin only", async () => {
   const send = (dev, events, extra = {}) => api(new Request("https://app.test/api/track", { method: "POST", headers: { origin: "https://app.test", "content-type": "text/plain" }, body: JSON.stringify({ sid: "2026-12-05-test", dev, form: "phone", app: false, events, ...extra }) }), { ip: "10.0.0.9" });
   assert.equal((await send("dev-a", [{ k: "open", d: "2026-12-05", h: 9 }, { k: "tab", n: "health", d: "2026-12-05", h: 9 }, { k: "event", n: "Lunch", r: "a", d: "2026-12-05", h: 12 }, { k: "yhc", n: "open", d: "2026-12-05", h: 9 }, { k: "city", n: "Bamberg", r: "6", d: "2026-12-05", h: 9 }, { k: "map", n: "Bamberg Cathedral", r: "Bamberg", d: "2026-12-05", h: 9 }, { k: "hack", n: "x" }])).status, 201);

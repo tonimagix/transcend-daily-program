@@ -18,7 +18,8 @@
 <link rel="preload" href="fonts/gelasio-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/carlito-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/logo.png" as="image">
-<link rel="preload" href="img/water.jpg" as="image">
+<link rel="preload" href="img/water.jpg" as="image" media="(max-width:699px)">
+<link rel="preload" href="img/water-wide.jpg" as="image" media="(min-width:700px) and (max-width:1599px) and (max-resolution:1.49dppx)">
 <script>
 /* Launch state, set before the first frame. The page is shown in one move once its fonts and first photo are ready,
    so nothing jumps after it appears. The team link gets its own quiet launch screen instead of the guest app.
@@ -53,6 +54,7 @@
   --navy-rgb:8 26 61;  /* the same two colors as numbers, for see-through areas. A client brand changes all of these together (dress) */
   --butter-rgb:248 224 146;
   --water:url(img/water.jpg);      /* a client brand puts its own color on a grey copy of the same water */
+  --water-grey:url(img/water-grey.jpg);
   --mark:url(img/mark.png);        /* the small mark on the water and on days without a photo */
   --mist:#F1F2F2;      /* brand light grey */
   --taupe-ink:#75613F; /* brand taupe, darkened so it reads as text */
@@ -809,6 +811,11 @@ body.inst #view{padding-bottom:170px}
   #p-program .dayGrid>.photo{height:clamp(200px,calc((100dvh - 440px)/var(--zoom)),540px)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* The water on larger screens. The phone file is a narrow band: sharp on a phone, soft when it has to fill a laptop.
+   From a tablet up the whole frame is used, at the full sharpness of its source. Wide monitors and sharp laptop screens
+   (two device pixels for one) get a larger copy, so the browser never has to stretch a small picture over a large area. */
+@media (min-width:700px){:root{--water:url(img/water-wide.jpg);--water-grey:url(img/water-grey-wide.jpg)}}
+@media (min-width:1600px),(min-width:700px) and (min-resolution:1.5dppx){:root{--water:url(img/water-xl.jpg);--water-grey:url(img/water-grey-xl.jpg)}}
 </style>
 </head>
 <body>
@@ -1733,7 +1740,7 @@ function dress(){
   const b = lookNow(), k = JSON.stringify([b, shipName()]); if (k === worn) return; worn = k;
   const d = document.documentElement, set = (n, v) => (v === null ? d.style.removeProperty(n) : d.style.setProperty(n, v)), num = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(" "), head = b ? (b.head === "main" ? b.main : b.head === "white" ? "#FFFFFF" : b.accent) : null, img = $("#bar img"), src = b && b.logo ? "/brand/" + b.logo + ".png" : "img/logo.png";
   set("--navy", b && b.main); set("--ink", b && b.main); set("--butter", b && b.accent); set("--taupe-ink", b && b.em); set("--navy-rgb", b && num(b.main)); set("--butter-rgb", b && num(b.accent));
-  set("--water", b && "url(img/water-grey.jpg)"); set("--mark", b && (b.logo ? `url(/brand/${b.logo}.png)` : "none")); set("--head", head); set("--ask", b && (b.head === "main" ? b.accent : b.main)); set("--askq", b && (b.head === "main" ? b.main : b.accent));
+  set("--water", b && "var(--water-grey)"); set("--mark", b && (b.logo ? `url(/brand/${b.logo}.png)` : "none")); set("--head", head); set("--ask", b && (b.head === "main" ? b.accent : b.main)); set("--askq", b && (b.head === "main" ? b.main : b.accent));
   d.classList.toggle("brand", !!b); d.classList.toggle("solid", !!b && (!!b.solid || !b.logo)); d.classList.toggle("nologo", !!b && !b.logo); for (const h of ["white", "main"]) d.classList.toggle("hd-" + h, !!b && b.head === h);
   if (img.getAttribute("src") !== src){ img.src = src; if (b && b.logo){ img.width = b.w; img.height = b.h; } else { img.removeAttribute("width"); img.removeAttribute("height"); } } img.alt = b ? b.name || "" : "Transcend";
   const who = b && b.name ? b.name : shipName(), t = document.querySelector('meta[name="theme-color"]'), ic = document.querySelector('link[rel="apple-touch-icon"]'), ti = document.querySelector('meta[name="apple-mobile-web-app-title"]');

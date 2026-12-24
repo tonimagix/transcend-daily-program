@@ -57,8 +57,8 @@ export const tokenOf = req => {
 export async function currentUser(req) {
   const token = tokenOf(req);
   if (!token) return null;
-  return one(`SELECT u.id, u.email, u.name, u.role, u.ships, u.must_change AS "mustChange"
+  return one(`SELECT u.id, u.email, u.name, u.role, u.master, u.ships, u.must_change AS "mustChange"
               FROM sessions s JOIN users u ON u.id = s.user_id
               WHERE s.token = $1 AND s.expires_at > now() AND u.active`, [sha(token)]);
 }
-export const publicUser = u => u && ({ id: String(u.id), email: u.email, name: u.name, role: u.role, ships: Array.isArray(u.ships) ? u.ships : [], mustChange: !!u.mustChange });
+export const publicUser = u => u && ({ id: String(u.id), email: u.email, name: u.name, role: u.role, master: u.role === "admin" && u.master === true, ships: Array.isArray(u.ships) ? u.ships : [], mustChange: !!u.mustChange });
